@@ -1,8 +1,8 @@
 "use client";
 
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
-import type { Locale, TranslationKey } from "@/lib/types";
-import { translate } from "@/lib/i18n";
+import type { Locale } from "@/lib/types";
+import { translate, type TranslationKey } from "@/lib/i18n";
 
 type LocaleContextValue = {
   locale: Locale;
