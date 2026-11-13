@@ -1,15 +1,117 @@
 # Atelier Roman
 
-Private repository for the Atelier Roman writing studio.
+**De l'idée au livre terminé.** Atelier Roman est un studio local-first de création littéraire assistée par IA. Il démarre comme une application web exécutée sur le PC de l'auteur, avec une interface en français, anglais et russe. L'architecture est préparée pour une future synchronisation cloud, qui n'est pas encore activée.
 
-## Import initial de la source
+## Ce qui est déjà implémenté
 
-The verified source import workflow is configured at `.github/workflows/import-source.yml`.
+### Création
+- Bibliothèque de projets et sauvegarde/restauration JSON.
+- **Mode Simple** pour démarrer avec les paramètres essentiels.
+- **Mode Avancé** pour accéder à tous les paramètres littéraires.
+- Proposition IA individuelle pour chaque champ affiché.
+- Action globale pour compléter les champs vides sans écraser les choix de l'auteur.
+- La langue de l'interface est indépendante de la langue du roman.
 
-1. Upload the provided `atelier-roman-source-clean.zip` into `bootstrap/` on branch `main`.
-2. GitHub Actions verifies the archive SHA-256 and extracts the application to the repository root.
-3. The workflow commits the imported source to `main`.
+### Construction du roman
+- Génération IA d'un plan de chapitres par lots, avec sauvegarde de chaque lot.
+- Fiches de personnages et de lieux.
+- Proposition IA pour chaque champ de personnage et de lieu, plus complétion globale des fiches.
+- Ajout, modification, suppression et déplacement des chapitres et scènes.
+- Proposition IA champ par champ pour les titres, résumés, objectifs et points de bascule des chapitres/scènes.
+- Projet organisé en chapitres et scènes plutôt qu'en un seul bloc de texte.
 
-The import workflow requires GitHub Actions to be enabled and the repository's Actions token to have `contents: write` permission.
+### Rédaction
+- Studio d'écriture avec sélection du manuscrit libre ou d'une scène.
+- Vue livre avec rendu typographique sur papier.
+- Sauvegarde automatique locale du Studio.
+- Continuation IA depuis le document sélectionné.
+- Réécriture IA d’un passage sélectionné, avec comparaison original/proposition et remplacement strictement limité à la sélection.
+- Génération scène par scène, sur un chapitre ou sur tout le plan.
+- Sauvegarde après chaque scène générée ; les scènes déjà rédigées sont ignorées lors de la reprise.
 
-See [bootstrap/README.md](bootstrap/README.md) for the expected checksum.
+### Analyse et publication
+- Tableau de bord structurel et analyse IA du plan.
+- Export EPUB 3 généré localement.
+- Préparation d'un PDF paginé via la fenêtre d'impression du navigateur (choisir « Enregistrer au format PDF »).
+- Export TXT et Markdown.
+- Conversion MOBI déclenchable depuis l'application si Calibre est installé sur le PC.
+
+## Ce qui reste à développer
+
+Cette version est un premier incrément fonctionnel, pas encore la version finale du produit. Les briques suivantes restent à construire ou à approfondir : éditeur riche Tiptap (la sélection/réécriture actuelle est opérationnelle dans le textarea, Tiptap permettra les annotations et la mise en forme), mémoire narrative persistante avancée, suivi des fils d'intrigue et de la chronologie, gestion complète des tomes/sagas, file de génération exécutée côté serveur après fermeture de l'onglet, historique/branches de versions, contrôle approfondi de cohérence, couverture, export DOCX, validation EPUBCheck et synchronisation cloud.
+
+Le MOBI est un format ancien ; l'EPUB est le format numérique principal. La conversion MOBI requiert Calibre installé localement. Le PDF utilise pour l'instant l'impression du navigateur et non un moteur PDF serveur.
+
+## Prérequis Windows
+
+- Windows 10 ou 11.
+- Node.js 22 ou plus récent (Node 22 LTS recommandé).
+- npm fourni avec Node.
+- Une clé API Gemini obtenue dans Google AI Studio pour activer les fonctions IA.
+- Calibre uniquement si l'export MOBI est nécessaire.
+
+## Démarrer l'application
+
+1. Extraire le dossier `atelier-roman` à l'endroit souhaité.
+2. Ouvrir le dossier dans PowerShell ou Windows Terminal.
+3. Installer les dépendances :
+
+   ```powershell
+   npm install
+   ```
+
+4. Copier `.env.example` vers `.env.local`.
+5. Ouvrir `.env.local` et renseigner la clé :
+
+   ```env
+   GEMINI_API_KEY=COLLER_LA_CLE_ICI
+   GEMINI_MODEL=gemini-3.8-flash
+   ```
+
+6. Démarrer :
+
+   ```powershell
+   npm run dev
+   ```
+
+7. Ouvrir <http://127.0.0.1:3000>.
+
+Tu peux aussi lancer `START-WINDOWS.bat`, qui installe les dépendances si nécessaire et démarre l'application.
+
+## Configuration MOBI facultative
+
+Installe Calibre depuis <https://calibre-ebook.com/download>. Si `ebook-convert.exe` n'est pas disponible dans le `PATH`, ajoute son chemin complet dans `.env.local` :
+
+```env
+CALIBRE_EBOOK_CONVERT="C:\\Program Files\\Calibre2\\ebook-convert.exe"
+```
+
+## Clé API et confidentialité
+
+La clé Gemini est lue uniquement côté serveur. Ne jamais la placer dans une variable `NEXT_PUBLIC_*`, dans un fichier du dépôt ou dans GitHub.
+
+Les projets sont stockés dans IndexedDB du navigateur utilisé sur ce PC. Ils ne sont pas envoyés à GitHub. **La suppression des données du navigateur peut supprimer les projets : exporte régulièrement la sauvegarde JSON depuis la bibliothèque.** Les opérations IA envoient à Gemini le contexte nécessaire à la demande. Les appels Interactions utilisent `store: false` pour ne pas conserver un historique de conversation côté application Gemini ; cela ne doit pas être interprété comme une garantie d’absence de tout traitement ou journal technique par le fournisseur. Consulte ses conditions de conservation avant d’envoyer un manuscrit confidentiel.
+
+Le dépôt doit rester privé. Les manuscrits, exports et sauvegardes sont exclus de Git.
+
+## Scripts
+
+```powershell
+npm run dev       # serveur local de développement
+npm run build     # compilation de production
+npm run start     # serveur local de production
+npm run typecheck # vérification TypeScript
+```
+
+## Architecture en bref
+
+```text
+src/
+  app/                 Pages Next.js et routes API
+  components/          Navigation, onglets et composants partagés
+  lib/                 Types, traductions, stockage et adaptateur Gemini
+  app/api/ai/          Routes de génération et d'analyse
+  app/api/export/      Conversion MOBI via Calibre
+```
+
+La persistance et le fournisseur IA sont isolés dans `src/lib/storage.ts` et `src/lib/gemini.ts`. Cela prépare leur remplacement par une base de données locale dédiée ou un backend cloud.

@@ -1,0 +1,163 @@
+export type Locale = "fr" | "en" | "ru";
+export type CreationMode = "simple" | "advanced";
+
+export type BookDraft = {
+  title: string;
+  subtitle: string;
+  pitch: string;
+  synopsis: string;
+  genre: string;
+  subgenre: string;
+  themes: string;
+  tone: string;
+  pointOfView: string;
+  tense: string;
+  setting: string;
+  era: string;
+  targetAudience: string;
+  protagonistName: string;
+  protagonistAge: string;
+  protagonistProfession: string;
+  centralConflict: string;
+  ending: string;
+  styleNotes: string;
+  targetWords: string;
+  targetChapters: string;
+  storyLanguage: string;
+};
+
+export type SceneStatus = "planned" | "draft" | "approved";
+
+export type Scene = {
+  id: string;
+  title: string;
+  summary: string;
+  objective: string;
+  text: string;
+  status: SceneStatus;
+  wordCount: number;
+};
+
+export type Chapter = {
+  id: string;
+  number: number;
+  title: string;
+  summary: string;
+  objective: string;
+  turningPoint: string;
+  wordTarget: number;
+  status: SceneStatus;
+  scenes: Scene[];
+};
+
+export type Character = {
+  id: string;
+  name: string;
+  role: string;
+  age: string;
+  gender: string;
+  profession: string;
+  appearance: string;
+  personality: string;
+  motivation: string;
+  fear: string;
+  flaw: string;
+  secret: string;
+  arc: string;
+  voice: string;
+  notes: string;
+};
+
+export type Location = {
+  id: string;
+  name: string;
+  type: string;
+  description: string;
+  atmosphere: string;
+  history: string;
+  rules: string;
+  notes: string;
+};
+
+export type PlotThread = {
+  id: string;
+  title: string;
+  description: string;
+  startChapter: number | null;
+  targetResolution: string;
+  status: "open" | "resolved" | "paused";
+};
+
+export type TimelineEvent = {
+  id: string;
+  label: string;
+  date: string;
+  description: string;
+  chapterId: string | null;
+  characterIds: string[];
+};
+
+export type BookProject = BookDraft & {
+  id: string;
+  createdAt: string;
+  updatedAt: string;
+  mode: CreationMode;
+  wordCount: number;
+  status: "idea" | "planning" | "writing" | "editing" | "finished";
+  manuscript: string;
+  chapters: Chapter[];
+  characters: Character[];
+  locations: Location[];
+  plotThreads: PlotThread[];
+  timelineEvents: TimelineEvent[];
+};
+
+export const EMPTY_DRAFT: BookDraft = {
+  title: "",
+  subtitle: "",
+  pitch: "",
+  synopsis: "",
+  genre: "",
+  subgenre: "",
+  themes: "",
+  tone: "",
+  pointOfView: "",
+  tense: "",
+  setting: "",
+  era: "",
+  targetAudience: "",
+  protagonistName: "",
+  protagonistAge: "",
+  protagonistProfession: "",
+  centralConflict: "",
+  ending: "",
+  styleNotes: "",
+  targetWords: "80000",
+  targetChapters: "30",
+  storyLanguage: "Français",
+};
+
+export const FIELD_LABELS: Record<keyof BookDraft, string> = {
+  title: "Title",
+  subtitle: "Subtitle",
+  pitch: "Story pitch",
+  synopsis: "Synopsis",
+  genre: "Genre",
+  subgenre: "Subgenre",
+  themes: "Themes",
+  tone: "Tone and atmosphere",
+  pointOfView: "Point of view",
+  tense: "Narrative tense",
+  setting: "Main setting",
+  era: "Period",
+  targetAudience: "Target audience",
+  protagonistName: "Protagonist name",
+  protagonistAge: "Protagonist age",
+  protagonistProfession: "Protagonist profession",
+  centralConflict: "Central conflict",
+  ending: "Ending direction",
+  styleNotes: "Literary style notes",
+  targetWords: "Target word count",
+  targetChapters: "Target chapter count",
+  storyLanguage: "Book language",
+};
