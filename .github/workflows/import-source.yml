@@ -1,0 +1,54 @@
+name: Import Atelier Roman source
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "bootstrap/atelier-roman-source-clean.zip"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  import-source:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Verify source archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          ARCHIVE="bootstrap/atelier-roman-source-clean.zip"
+          test -f "$ARCHIVE"
+          echo "88a321d22018e1e87e080b8b519557acd2911430bd58f364e0bb673dc524bd61  $ARCHIVE" | sha256sum --check -
+
+      - name: Extract application source
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/atelier-roman-import
+          unzip -q bootstrap/atelier-roman-source-clean.zip -d /tmp/atelier-roman-import
+          SOURCE="/tmp/atelier-roman-import/atelier-roman"
+          test -f "$SOURCE/package.json"
+          test -f "$SOURCE/README.md"
+          rsync -a --exclude='.git/' "$SOURCE/" ./
+          rm -rf bootstrap
+
+      - name: Commit imported source
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet && { echo "No source changes to import"; exit 0; }
+          git commit -m "Import Atelier Roman application source"
+          git push origin HEAD:main
