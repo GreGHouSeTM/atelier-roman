@@ -1,10 +1,15 @@
 # Atelier Roman
 
-Private project repository for the Atelier Roman writing studio.
+Private repository for the Atelier Roman writing studio.
 
-This first commit prepares an import workflow. The complete source snapshot is stored in
-`bootstrap/atelier-roman-source.tar.gz` and will be expanded into the repository root
-by GitHub Actions. The import workflow requires repository Actions to be enabled and
-`contents: write` permission.
+## Import initial de la source
 
-See the project README after the import completes.
+The verified source import workflow is configured at `.github/workflows/import-source.yml`.
+
+1. Upload the provided `atelier-roman-source-clean.zip` into `bootstrap/` on branch `main`.
+2. GitHub Actions verifies the archive SHA-256 and extracts the application to the repository root.
+3. The workflow commits the imported source to `main`.
+
+The import workflow requires GitHub Actions to be enabled and the repository's Actions token to have `contents: write` permission.
+
+See [bootstrap/README.md](bootstrap/README.md) for the expected checksum.
