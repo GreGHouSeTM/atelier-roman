@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { ArrowUpRight, BookOpen, Clock3, Download, Plus, Search, Sparkles, Upload } from "lucide-react";
+import { ArrowUpRight, BookOpen, Clock3, Download, Plus, Search, Upload } from "lucide-react";
 import { useLocale } from "@/components/Providers";
 import { getProjects, saveProject } from "@/lib/storage";
 import type { BookProject } from "@/lib/types";
@@ -96,7 +96,6 @@ export default function LibraryPage() {
             <Upload size={14} /> {t("importBackup")}
             <input type="file" accept="application/json,.json" hidden onChange={(e) => { void importBackup(e.target.files?.[0]); e.currentTarget.value = ""; }} />
           </label>
-          <Link href="/projects/new" className="button button-secondary"><Plus size={16} /> {t("newBook")}</Link>
         </div>
       </div>
       {backupMessage && <div className="backup-message">{backupMessage}</div>}
@@ -108,7 +107,6 @@ export default function LibraryPage() {
           <div className="empty-icon"><BookOpen size={27} /></div>
           <h3>{projects.length ? t("noProjects") : t("noProjects")}</h3>
           <p>{projects.length ? t("noSearchResults") : t("noProjectsBody")}</p>
-          {!projects.length && <Link href="/projects/new" className="button button-primary"><Sparkles size={16} /> {t("createFirst")}</Link>}
         </div>
       ) : (
         <div className="project-grid">
