@@ -245,6 +245,22 @@ export default function ProjectStudioPage() {
       return;
     }
     const existing = activeScene.annotations || [];
+    const replacingExisting = Boolean(annotationAnchor.annotationId);
+    const openCount = existing.filter((item) => item.status === "open" && item.id !== annotationAnchor.annotationId).length;
+    if (!replacingExisting && openCount >= 12) {
+      setError(tr("Limite de 12 notes ouvertes par scène. Traite ou supprime certaines notes avant d'en ajouter d'autres.", "A scene can have up to 12 open notes. Process or remove some before adding more.", "В одной сцене может быть не более 12 открытых заметок. Сначала обработайте или удалите некоторые."));
+      return;
+    }
+    const overlaps = existing.some((item) =>
+      item.id !== annotationAnchor.annotationId
+      && item.status === "open"
+      && annotationAnchor.start < item.end
+      && item.start < annotationAnchor.end,
+    );
+    if (overlaps) {
+      setError(tr("Ce passage chevauche une note déjà existante. Choisis un extrait distinct ou modifie la note précédente.", "This passage overlaps an existing note. Select a separate excerpt or edit the existing note.", "Этот фрагмент пересекается с существующей заметкой. Выберите другой отрывок или измените предыдущую заметку."));
+      return;
+    }
     const annotation: SceneAnnotation = {
       id: annotationAnchor.annotationId || crypto.randomUUID(),
       createdAt: existing.find((item) => item.id === annotationAnchor.annotationId)?.createdAt || new Date().toISOString(),
