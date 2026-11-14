@@ -530,9 +530,13 @@ export default function ChapterRevisionPage() {
             text: proposal.proposedText,
             status: "draft" as const,
             wordCount: wordCount(proposal.proposedText),
-            annotations: (scene.annotations || []).map((annotation) => annotationIds.includes(annotation.id)
-              ? { ...annotation, status: "applied" as const }
-              : annotation),
+            annotations: proposal.source === "annotations"
+              ? relocateTextAnnotations(scene.text, proposal.proposedText, scene.annotations || []).map((annotation) =>
+                  annotationIds.includes(annotation.id)
+                    ? { ...annotation, status: "applied" as const }
+                    : annotation,
+                )
+              : relocateTextAnnotations(scene.text, proposal.proposedText, scene.annotations || []),
             revisionHistory: [...(scene.revisionHistory || []), revision].slice(-5),
           };
         }),
@@ -613,10 +617,15 @@ export default function ChapterRevisionPage() {
           text: latestRevision.originalText,
           status: "draft" as const,
           wordCount: wordCount(latestRevision.originalText),
-          annotations: (currentScene.annotations || []).map((annotation) =>
-            (latestRevision.appliedAnnotationIds || []).includes(annotation.id)
-              ? { ...annotation, status: "open" as const }
-              : annotation,
+          annotations: relocateTextAnnotations(
+            currentScene.text,
+            latestRevision.originalText,
+            (currentScene.annotations || []).map((annotation) => ({
+              ...annotation,
+              start: -1,
+              end: -1,
+              status: (latestRevision.appliedAnnotationIds || []).includes(annotation.id) ? "open" as const : annotation.status,
+            })),
           ),
           revisionHistory: [...(currentScene.revisionHistory || []), historyEntry].slice(-5),
         }),
