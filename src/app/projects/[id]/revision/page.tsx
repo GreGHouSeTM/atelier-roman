@@ -827,7 +827,7 @@ export default function ChapterRevisionPage() {
                 <div className="revision-annotation-summary">
                   <div><strong>{pendingAnnotationCount}</strong><span>{tr("passage(s) prêt(s) à traiter", "passage(s) ready to process", "фрагментов готовы к обработке")}</span></div>
                   <div><strong>{unresolvedAnnotationCount}</strong><span>{tr("note(s) à retrouver", "note(s) to relocate", "заметок нужно найти заново")}</span></div>
-                  <button className="button button-ai" onClick={rewriteAnnotatedPassages} disabled={!pendingAnnotationCount || rewriteBusy || applying || reviewBusy}>
+                  <button className="button button-ai" onClick={() => rewriteAnnotatedPassages()} disabled={!pendingAnnotationCount || rewriteBusy || applying || reviewBusy}>
                     {rewriteBusy ? <LoaderCircle size={14} className="spin"/> : <WandSparkles size={14}/>}
                     {tr("Traiter toutes les notes du chapitre", "Rewrite all annotated passages", "Обработать все заметки главы")}
                   </button>
