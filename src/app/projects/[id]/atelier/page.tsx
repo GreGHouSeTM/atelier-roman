@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
-  ArrowLeft, ArrowRight, BookOpen, Check, ChevronRight, Clock3, Compass,
+  ArrowLeft, ArrowRight, Check, ChevronRight, Compass,
   FileText, LoaderCircle, MapPin, Plus, Save, Sparkles, Trash2, UserRound,
   WandSparkles, X,
 } from "lucide-react";
@@ -327,6 +327,15 @@ export default function AtelierPage() {
     </div>
   );
 
+  const completedParts = [
+    Boolean(project.characters?.length),
+    Boolean(project.locations?.length),
+    Boolean(project.synopsis.trim() || project.centralConflict.trim()),
+    Boolean(project.chapters?.length),
+    Boolean(project.manuscript.trim() || project.wordCount > 0),
+  ].filter(Boolean).length;
+  const atelierProgress = Math.round((completedParts / 5) * 100);
+
   const modalTitle = modal === "characters"
     ? tr("Personnages", "Characters", "Персонажи")
     : modal === "places" ? tr("Lieux et univers", "Places and world", "Места и мир")
@@ -347,7 +356,7 @@ export default function AtelierPage() {
           <p>{project.pitch || tr("Développe les éléments de ton roman à ton rythme. Chaque carte est un espace indépendant que tu peux compléter ou faire enrichir par l'IA.", "Develop your novel at your own pace. Each card is an independent space you can fill in or ask AI to enrich.", "Развивайте роман в своём темпе. Каждая карточка — отдельный раздел, который можно заполнить самостоятельно или попросить ИИ дополнить.")}</p>
         </div>
         <div className="atelier-progress">
-          <div className="atelier-progress-ring"><span>{Math.min(100, Math.round(((project.characters?.length || 0) + (project.locations?.length || 0) + (project.chapters?.length || 0) ? 3 : 0) / 3 * 100))}%</span></div>
+          <div className="atelier-progress-ring"><span>{atelierProgress}%</span></div>
           <small>{tr("Univers en construction", "World in progress", "Мир создаётся")}</small>
         </div>
       </section>
