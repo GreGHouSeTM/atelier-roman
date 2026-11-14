@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useLocale } from "@/components/Providers";
 
 const tabs = [
+  { suffix: "/atelier", fr: "Atelier", en: "Workshop", ru: "Мастерская" },
   { suffix: "", fr: "Studio", en: "Studio", ru: "Студия" },
   { suffix: "/planning", fr: "Plan du roman", en: "Story plan", ru: "План романа" },
   { suffix: "/generate", fr: "Génération", en: "Generation", ru: "Генерация" },
