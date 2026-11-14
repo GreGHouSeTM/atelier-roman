@@ -26,9 +26,9 @@ function getGeminiClient(apiKey: string): GoogleGenAI {
 function safeErrorDetail(error: unknown): string {
   return getErrorMessage(error)
     .replace(/AIza[0-9A-Za-z_-]{20,}/g, "[clé masquée]")
-    .replace(/Bearer\\s+[^\\s"']+/gi, "Bearer [masqué]")
-    .replace(/([?&](?:key|api_key)=)[^&\\s]+/gi, "$1[masqué]")
-    .replace(/\\s+/g, " ")
+    .replace(/Bearer\s+[^\s"']+/gi, "Bearer [masqué]")
+    .replace(/([?&](?:key|api_key)=)[^&\s]+/gi, "$1[masqué]")
+    .replace(/\s+/g, " ")
     .trim()
     .slice(0, 360) || "Erreur fournisseur sans détail.";
 }
@@ -60,7 +60,7 @@ function getErrorStatus(error: unknown): number {
     response?: { status?: unknown };
     message?: unknown;
   };
-  const rawStatus = candidate?.status ?? candidate?.statusCode ?? candidate?.response?.status;
+  const rawStatus = candidate?.status ?? candidate?.statusCode ?? candidate?.response?.status ?? (typeof candidate?.code === "number" ? candidate.code : undefined);
   const status = Number(rawStatus);
   if (Number.isInteger(status) && status >= 400 && status <= 599) return status;
 
@@ -69,8 +69,11 @@ function getErrorStatus(error: unknown): number {
   if (/API_KEY_INVALID|INVALID_API_KEY|API key not valid|invalid api key|unauthorized/i.test(message)) return 401;
   if (/429|rate.?limit|quota|resource_exhausted|too many requests|RESOURCE_EXHAUSTED/i.test(message)) return 429;
   if (/403|forbidden|permission denied|PERMISSION_DENIED|SERVICE_DISABLED|API_KEY_SERVICE_BLOCKED/i.test(message)) return 403;
+  if (/400|INVALID_ARGUMENT|invalid argument|bad request/i.test(message)) return 400;
+  if (/404|NOT_FOUND|not found/i.test(message)) return 404;
+  if (/422|unprocessable/i.test(message)) return 422;
   if (/timeout|timed out|aborted|aborterror/i.test(message)) return 504;
-  if (/503|502|504|temporarily unavailable|service unavailable|overloaded/i.test(message)) return 503;
+  if (/503|502|504|temporarily unavailable|service unavailable|overloaded|500|INTERNAL/i.test(message)) return 503;
   return 502;
 }
 
