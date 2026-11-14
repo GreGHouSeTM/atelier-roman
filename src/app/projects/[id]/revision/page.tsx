@@ -12,7 +12,7 @@ import { useLocale } from "@/components/Providers";
 import { ProjectTabs } from "@/components/ProjectTabs";
 import { getProject, saveProject } from "@/lib/storage";
 import type { BookProject, SceneAnnotation, SceneRevision } from "@/lib/types";
-import { resolveAnnotationRange } from "@/lib/text-annotations";
+import { relocateTextAnnotations, resolveAnnotationRange } from "@/lib/text-annotations";
 
 type ReviewIssue = {
   severity: "priority" | "consider" | "optional";
