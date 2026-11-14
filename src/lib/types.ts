@@ -50,6 +50,7 @@ export type SceneRevision = {
   intensity: "light" | "deep" | "bold";
   length: "shorter" | "similar" | "longer";
   action: "rewrite" | "restore" | "annotation";
+  appliedAnnotationIds?: string[];
 };
 
 export type Scene = {
