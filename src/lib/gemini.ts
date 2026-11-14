@@ -228,8 +228,9 @@ function classifyHealthError(provider: ProviderName, error: unknown): AIProvider
     ? process.env.GEMINI_MODEL || "gemini-3.8-flash"
     : process.env.GROQ_MODEL || "openai/gpt-oss-120b";
 
+  const errorMessage = getErrorMessage(error);
   let healthStatus: AIProviderHealthStatus = "error";
-  if (status === 401 || status === 403) healthStatus = "invalid";
+  if (/API_KEY_INVALID|API key not valid|invalid API key|invalid api key/i.test(errorMessage) || status === 401 || status === 403) healthStatus = "invalid";
   else if (status === 429) healthStatus = "limited";
   else if (status === 504 || status >= 500) healthStatus = "unavailable";
   else if (status === 400 || status === 404 || status === 422) healthStatus = "configuration";
