@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { askGemini, extractJson } from "@/lib/gemini";
+import { askGemini, extractJson, getAIHttpStatus } from "@/lib/gemini";
 import type { BookProject, Locale } from "@/lib/types";
 
 export const runtime = "nodejs";
@@ -72,6 +72,6 @@ RULES:
     return NextResponse.json({ chapters: result.chapters });
   } catch (error) {
     const message = error instanceof Error ? error.message : "UNKNOWN_AI_ERROR";
-    return NextResponse.json({ error: message }, { status: message === "GEMINI_API_KEY_MISSING" ? 503 : 502 });
+    return NextResponse.json({ error: message }, { status: getAIHttpStatus(error) });
   }
 }
