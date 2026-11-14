@@ -10,9 +10,9 @@ type CharacterProposal = Omit<Character, "id">;
 function comparableName(value: string): string {
   return value
     .normalize("NFKD")
-    .replace(/\\p{Diacritic}/gu, "")
+    .replace(/\p{Diacritic}/gu, "")
     .toLocaleLowerCase()
-    .replace(/[^\\p{L}\\p{N}]/gu, "");
+    .replace(/[^\p{L}\p{N}]/gu, "");
 }
 
 function hasDuplicateFullName(character: CharacterProposal, existing: Character[]): boolean {
@@ -116,7 +116,7 @@ export async function POST(request: Request) {
       "- The secret must create potential story consequences, not just be decorative.",
       "- The arc describes a possible evolution, not a predetermined personality change.",
       "- JSON only. No Markdown fences or commentary.",
-    ].join("\\n");
+    ].join("\n");
 
     let character = extractJson<CharacterProposal>(await askGemini(prompt));
     if (hasDuplicateFullName(character, existingCharacters)) {
@@ -128,7 +128,7 @@ export async function POST(request: Request) {
         "Generate a completely different full name and a genuinely distinct character concept.",
         "Do not reuse any of these names: " + existingCast.map((item) => item.name).filter(Boolean).join(", "),
         "Return the complete corrected JSON object only.",
-      ].join("\\n");
+      ].join("\n");
       character = extractJson<CharacterProposal>(await askGemini(retryPrompt));
       if (hasDuplicateFullName(character, existingCharacters)) {
         return NextResponse.json({ error: "AI_CHARACTER_DUPLICATE_NAME: the AI repeated an existing character name. Please try again or enter a name manually." }, { status: 502 });
