@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, LoaderCircle, Plus, Save, Sparkles, Trash2, UserRound } from "lucide-react";
@@ -36,6 +36,7 @@ export default function CharactersPage() {
   const [project, setProject] = useState<BookProject | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [draft, setDraft] = useState<Character | null>(null);
+  const originalCharacterRef = useRef<Character | null>(null);
   const [instruction, setInstruction] = useState("");
   const [busy, setBusy] = useState(false);
   const [busyField, setBusyField] = useState<string | null>(null);
@@ -48,8 +49,8 @@ export default function CharactersPage() {
   function update(key: keyof Character, value: string) {
     setDraft((current) => {
       if (!current) return current;
-      if (key === "firstName") return withUpdatedCharacterName(current, value, current.lastName || "");
-      if (key === "lastName") return withUpdatedCharacterName(current, current.firstName || "", value);
+      if (key === "firstName") return withUpdatedCharacterName(current, value, current.lastName || "", originalCharacterRef.current || undefined);
+      if (key === "lastName") return withUpdatedCharacterName(current, current.firstName || "", value, originalCharacterRef.current || undefined);
       return { ...current, [key]: value };
     });
     setSaved(false);
@@ -108,6 +109,7 @@ export default function CharactersPage() {
     await saveProject(updated);
     setProject(updated);
     setDraft(null);
+    originalCharacterRef.current = null;
     setSaved(true);
     setError("");
   }
@@ -130,7 +132,7 @@ export default function CharactersPage() {
       <div className="page-topline"><Link href="/" className="back-link"><ArrowLeft size={15} /> {tr("Bibliothèque", "Library", "Библиотека")}</Link><span className="eyebrow">{project.title}</span></div>
       <ProjectTabs projectId={project.id} />
       {saved && <div className="message message-success">{tr("Fiche enregistrée. Les références textuelles du projet ont été synchronisées.", "Character sheet saved. Text references across the project have been synchronized.", "Карточка персонажа сохранена. Текстовые упоминания в проекте синхронизированы.")}</div>}
-      <div className="project-page-heading"><div><div className="eyebrow">{tr("BIBLE NARRATIVE", "CHARACTER BIBLE", "БИБЛИЯ ПЕРСОНАЖЕЙ")}</div><h1>{tr("Personnages", "Characters", "Персонажи")}</h1><p>{tr("Créez des personnages profonds et suivez leurs motivations, secrets et évolutions.", "Build layered characters and track their motivations, secrets and arcs.", "Создавайте многогранных персонажей и отслеживайте их мотивы, секреты и развитие.")}</p></div><button className="button button-secondary" onClick={() => { setDraft(emptyCharacter()); setSaved(false); setError(""); }}><Plus size={15} /> {tr("Ajouter", "Add character", "Добавить")}</button></div>
+      <div className="project-page-heading"><div><div className="eyebrow">{tr("BIBLE NARRATIVE", "CHARACTER BIBLE", "БИБЛИЯ ПЕРСОНАЖЕЙ")}</div><h1>{tr("Personnages", "Characters", "Персонажи")}</h1><p>{tr("Créez des personnages profonds et suivez leurs motivations, secrets et évolutions.", "Build layered characters and track their motivations, secrets and arcs.", "Создавайте многогранных персонажей и отслеживайте их мотивы, секреты и развитие.")}</p></div><button className="button button-secondary" onClick={() => { originalCharacterRef.current = null; setDraft(emptyCharacter()); setSaved(false); setError(""); }}><Plus size={15} /> {tr("Ajouter", "Add character", "Добавить")}</button></div>
 
       {draft && (
         <section className="entity-editor">
@@ -176,7 +178,7 @@ export default function CharactersPage() {
         {(project.characters || []).map((character) => (
           <article className="entity-card" key={character.id}>
             <div className="entity-card-icon"><UserRound size={20} /></div><div className="entity-card-body"><h3>{getCharacterFullName(character) || character.name}</h3><span>{character.role || character.profession}</span><p>{character.motivation || character.personality || character.appearance}</p><div className="entity-card-tags">{character.age && <small>{character.age}</small>}{character.profession && <small>{character.profession}</small>}</div></div>
-            <div className="entity-card-actions"><button onClick={() => setDraft(normalizeCharacterForEditing(character))}>{tr("Modifier", "Edit", "Изменить")}</button><button onClick={() => removeCharacter(character.id)} aria-label={tr("Supprimer", "Delete", "Удалить")}><Trash2 size={14} /></button></div>
+            <div className="entity-card-actions"><button onClick={() => { originalCharacterRef.current = character; setDraft(normalizeCharacterForEditing(character)); }}>{tr("Modifier", "Edit", "Изменить")}</button><button onClick={() => removeCharacter(character.id)} aria-label={tr("Supprimer", "Delete", "Удалить")}><Trash2 size={14} /></button></div>
           </article>
         ))}
       </div>
