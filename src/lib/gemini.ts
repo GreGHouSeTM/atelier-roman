@@ -14,7 +14,24 @@ class AIProviderError extends Error {
   }
 }
 
-let geminiClient: GoogleGenAI | undefined;
+let geminiClient: { apiKey: string; client: GoogleGenAI } | undefined;
+
+function getGeminiClient(apiKey: string): GoogleGenAI {
+  if (!geminiClient || geminiClient.apiKey !== apiKey) {
+    geminiClient = { apiKey, client: new GoogleGenAI({ apiKey }) };
+  }
+  return geminiClient.client;
+}
+
+function safeErrorDetail(error: unknown): string {
+  return getErrorMessage(error)
+    .replace(/AIza[0-9A-Za-z_-]{20,}/g, "[clé masquée]")
+    .replace(/Bearer\\s+[^\\s"']+/gi, "Bearer [masqué]")
+    .replace(/([?&](?:key|api_key)=)[^&\\s]+/gi, "$1[masqué]")
+    .replace(/\\s+/g, " ")
+    .trim()
+    .slice(0, 360) || "Erreur fournisseur sans détail.";
+}
 
 const AI_REQUEST_TIMEOUT_MS = 45_000;
 
@@ -49,9 +66,9 @@ function getErrorStatus(error: unknown): number {
 
   const message = getErrorMessage(error);
   if (/AI_KEYS_MISSING|GEMINI_API_KEY_MISSING|GROQ_API_KEY_MISSING/i.test(message)) return 503;
-  if (/429|rate.?limit|quota|resource_exhausted|too many requests/i.test(message)) return 429;
-  if (/401|unauthorized|invalid api key/i.test(message)) return 401;
-  if (/403|forbidden|permission denied/i.test(message)) return 403;
+  if (/API_KEY_INVALID|INVALID_API_KEY|API key not valid|invalid api key|unauthorized/i.test(message)) return 401;
+  if (/429|rate.?limit|quota|resource_exhausted|too many requests|RESOURCE_EXHAUSTED/i.test(message)) return 429;
+  if (/403|forbidden|permission denied|PERMISSION_DENIED|SERVICE_DISABLED|API_KEY_SERVICE_BLOCKED/i.test(message)) return 403;
   if (/timeout|timed out|aborted|aborterror/i.test(message)) return 504;
   if (/503|502|504|temporarily unavailable|service unavailable|overloaded/i.test(message)) return 503;
   return 502;
@@ -74,17 +91,16 @@ async function askWithGemini(prompt: string): Promise<string> {
   }
 
   try {
-    if (!geminiClient) geminiClient = new GoogleGenAI({ apiKey });
+    const client = getGeminiClient(apiKey);
     const model = process.env.GEMINI_MODEL || "gemini-3.8-flash";
-    const response = await geminiClient.interactions.create({
+    const response = await client.models.generateContent({
       model,
-      input: prompt,
-      // Atelier Roman keeps its own narrative memory; it does not need provider-side conversation history.
-      store: false,
-    }, {
-      timeout_ms: AI_REQUEST_TIMEOUT_MS,
+      contents: prompt,
+      config: {
+        httpOptions: { timeout: AI_REQUEST_TIMEOUT_MS },
+      },
     });
-    const text = response.output_text?.trim();
+    const text = response.text?.trim();
     if (!text) throw new AIProviderError("Gemini", 502, "EMPTY_AI_RESPONSE");
     return text;
   } catch (error) {
@@ -197,6 +213,8 @@ export type AIProviderHealth = {
   status: AIProviderHealthStatus;
   latencyMs?: number;
   model?: string;
+  detail?: string;
+  keyConfigured: boolean;
 };
 
 function classifyHealthError(provider: ProviderName, error: unknown): AIProviderHealth {
@@ -205,11 +223,19 @@ function classifyHealthError(provider: ProviderName, error: unknown): AIProvider
     ? process.env.GEMINI_MODEL || "gemini-3.8-flash"
     : process.env.GROQ_MODEL || "openai/gpt-oss-120b";
 
-  if (status === 401 || status === 403) return { provider, status: "invalid", model };
-  if (status === 429) return { provider, status: "limited", model };
-  if (status === 504 || status >= 500) return { provider, status: "unavailable", model };
-  if (status === 400 || status === 404 || status === 422) return { provider, status: "configuration", model };
-  return { provider, status: "error", model };
+  let healthStatus: AIProviderHealthStatus = "error";
+  if (status === 401 || status === 403) healthStatus = "invalid";
+  else if (status === 429) healthStatus = "limited";
+  else if (status === 504 || status >= 500) healthStatus = "unavailable";
+  else if (status === 400 || status === 404 || status === 422) healthStatus = "configuration";
+
+  return {
+    provider,
+    status: healthStatus,
+    model,
+    keyConfigured: true,
+    detail: `HTTP ${status} · ${safeErrorDetail(error)}`,
+  };
 }
 
 /**
@@ -220,17 +246,18 @@ export async function testAIProviders(): Promise<AIProviderHealth[]> {
   const tests = await Promise.all([
     (async (): Promise<AIProviderHealth> => {
       const model = process.env.GEMINI_MODEL || "gemini-3.8-flash";
-      if (!process.env.GEMINI_API_KEY) return { provider: "Gemini", status: "missing", model };
+      const apiKey = process.env.GEMINI_API_KEY;
+      if (!apiKey) return { provider: "Gemini", status: "missing", model, keyConfigured: false };
       const startedAt = Date.now();
       try {
-        if (!geminiClient) geminiClient = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
-        const response = await geminiClient.interactions.create({
+        const client = getGeminiClient(apiKey);
+        const response = await client.models.generateContent({
           model,
-          input: "Reply with OK only.",
-          store: false,
-        }, { timeout_ms: 12_000 });
-        if (!response.output_text?.trim()) throw new AIProviderError("Gemini", 502, "EMPTY_AI_RESPONSE");
-        return { provider: "Gemini", status: "valid", latencyMs: Date.now() - startedAt, model };
+          contents: "Reply with OK only.",
+          config: { httpOptions: { timeout: 12_000 } },
+        });
+        if (!response.text?.trim()) throw new AIProviderError("Gemini", 502, "EMPTY_AI_RESPONSE");
+        return { provider: "Gemini", status: "valid", latencyMs: Date.now() - startedAt, model, keyConfigured: true };
       } catch (error) {
         return classifyHealthError("Gemini", error);
       }
@@ -238,7 +265,7 @@ export async function testAIProviders(): Promise<AIProviderHealth[]> {
     (async (): Promise<AIProviderHealth> => {
       const model = process.env.GROQ_MODEL || "openai/gpt-oss-120b";
       const apiKey = process.env.GROQ_API_KEY;
-      if (!apiKey) return { provider: "Groq", status: "missing", model };
+      if (!apiKey) return { provider: "Groq", status: "missing", model, keyConfigured: false };
       const startedAt = Date.now();
       try {
         const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
@@ -261,7 +288,7 @@ export async function testAIProviders(): Promise<AIProviderHealth[]> {
         }
         const payload = await response.json() as { choices?: Array<{ message?: { content?: string | null } }> };
         if (!payload.choices?.length) throw new AIProviderError("Groq", 502, "EMPTY_AI_RESPONSE");
-        return { provider: "Groq", status: "valid", latencyMs: Date.now() - startedAt, model };
+        return { provider: "Groq", status: "valid", latencyMs: Date.now() - startedAt, model, keyConfigured: true };
       } catch (error) {
         return classifyHealthError("Groq", error);
       }
