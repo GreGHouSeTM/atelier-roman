@@ -90,14 +90,14 @@ function isTemporaryProviderFailure(error: unknown): boolean {
 }
 
 async function askWithGemini(prompt: string): Promise<string> {
-  const apiKey = process.env.GEMINI_API_KEY;
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey) {
     throw new AIProviderError("Gemini", 503, "GEMINI_API_KEY_MISSING");
   }
 
   try {
     const client = getGeminiClient(apiKey);
-    const model = process.env.GEMINI_MODEL || "gemini-3.8-flash";
+    const model = process.env.GEMINI_MODEL?.trim() || "gemini-3.8-flash";
     const response = await client.models.generateContent({
       model,
       contents: prompt,
@@ -114,12 +114,12 @@ async function askWithGemini(prompt: string): Promise<string> {
 }
 
 async function askWithGroq(prompt: string): Promise<string> {
-  const apiKey = process.env.GROQ_API_KEY;
+  const apiKey = process.env.GROQ_API_KEY?.trim();
   if (!apiKey) {
     throw new AIProviderError("Groq", 503, "GROQ_API_KEY_MISSING");
   }
 
-  const model = process.env.GROQ_MODEL || "openai/gpt-oss-120b";
+  const model = process.env.GROQ_MODEL?.trim() || "openai/gpt-oss-120b";
 
   try {
     const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
@@ -164,8 +164,8 @@ async function askWithGroq(prompt: string): Promise<string> {
  */
 export async function askGemini(prompt: string): Promise<string> {
   const preference = getProviderPreference();
-  const hasGemini = Boolean(process.env.GEMINI_API_KEY);
-  const hasGroq = Boolean(process.env.GROQ_API_KEY);
+  const hasGemini = Boolean(process.env.GEMINI_API_KEY?.trim());
+  const hasGroq = Boolean(process.env.GROQ_API_KEY?.trim());
 
   if (preference === "gemini") return askWithGemini(prompt);
   if (preference === "groq") return askWithGroq(prompt);
@@ -251,8 +251,8 @@ function classifyHealthError(provider: ProviderName, error: unknown): AIProvider
 export async function testAIProviders(): Promise<AIProviderHealth[]> {
   const tests = await Promise.all([
     (async (): Promise<AIProviderHealth> => {
-      const model = process.env.GEMINI_MODEL || "gemini-3.8-flash";
-      const apiKey = process.env.GEMINI_API_KEY;
+      const model = process.env.GEMINI_MODEL?.trim() || "gemini-3.8-flash";
+      const apiKey = process.env.GEMINI_API_KEY?.trim();
       if (!apiKey) return { provider: "Gemini", status: "missing", model, keyConfigured: false };
       const startedAt = Date.now();
       try {
@@ -270,7 +270,7 @@ export async function testAIProviders(): Promise<AIProviderHealth[]> {
     })(),
     (async (): Promise<AIProviderHealth> => {
       const model = process.env.GROQ_MODEL || "openai/gpt-oss-120b";
-      const apiKey = process.env.GROQ_API_KEY;
+      const apiKey = process.env.GROQ_API_KEY?.trim();
       if (!apiKey) return { provider: "Groq", status: "missing", model, keyConfigured: false };
       const startedAt = Date.now();
       try {
