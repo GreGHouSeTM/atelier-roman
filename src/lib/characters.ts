@@ -49,7 +49,7 @@ function replaceWholeName(text: string, oldValue: string, newValue: string): str
 function replaceNamesInContent<T>(value: T, aliases: Array<[string, string]>, key = ""): { value: T; changed: number } {
   if (typeof value === "string") {
     if (key === "id" || key === "firstName" || key === "lastName") return { value, changed: 0 };
-    let result = value;
+    let result: string = value;
     for (const [oldValue, newValue] of aliases) result = replaceWholeName(result, oldValue, newValue);
     return { value: result as T, changed: result === value ? 0 : 1 };
   }
