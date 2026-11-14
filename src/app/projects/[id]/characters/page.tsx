@@ -68,8 +68,8 @@ export default function CharactersPage() {
         let next = { ...current };
         for (const key of ["firstName", "lastName", "role", "age", "gender", "profession", "appearance", "personality", "motivation", "fear", "flaw", "secret", "arc", "voice", "notes"] as const) {
           if (!String(current[key] || "").trim() && data.character?.[key]) {
-            if (key === "firstName") next = withUpdatedCharacterName(next, String(data.character[key]), next.lastName || "");
-            else if (key === "lastName") next = withUpdatedCharacterName(next, next.firstName || "", String(data.character[key]));
+            if (key === "firstName") next = withUpdatedCharacterName(next, String(data.character[key]), next.lastName || "", originalCharacterRef.current || undefined);
+            else if (key === "lastName") next = withUpdatedCharacterName(next, next.firstName || "", String(data.character[key]), originalCharacterRef.current || undefined);
             else next = { ...next, [key]: String(data.character[key]) };
           }
         }
