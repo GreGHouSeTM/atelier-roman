@@ -1007,3 +1007,15 @@ input::placeholder, textarea::placeholder { color: #667168; }
   .api-health-trigger { padding: 0 9px; gap: 6px; }
   .api-health-panel { right: -105px; }
 }
+
+
+.api-provider-copy .api-provider-detail {
+  overflow: visible;
+  color: #d3aa7e;
+  font-family: 'Segoe UI', Inter, system-ui, sans-serif;
+  font-size: 9px;
+  line-height: 1.45;
+  text-overflow: clip;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
