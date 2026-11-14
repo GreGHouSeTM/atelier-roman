@@ -1238,3 +1238,13 @@ input::placeholder, textarea::placeholder { color: #667168; }
   .revision-annotation-summary { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .revision-annotation-summary .button { grid-column:1/-1; width:100%; }
 }
+
+
+.scene-annotation-empty { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; }
+.scene-annotation-empty .button { min-height:30px; padding:0 9px; font-size:8px; }
+.scene-annotation-reanchor-hint { color:#c99c8d; font-size:8px; line-height:1.4; }
+.revision-annotation-applied-preview { display:grid; gap:8px; padding:10px 11px; margin:9px 0 11px; border:1px solid rgba(198,167,123,.1); border-radius:7px; background:rgba(198,167,123,.035); }
+.revision-annotation-applied-preview>strong { color:#cdb68d; font-size:8px; text-transform:uppercase; letter-spacing:.6px; }
+.revision-annotation-applied-preview>div { display:grid; gap:5px; }
+.revision-annotation-applied-preview blockquote { margin:0; padding-left:8px; border-left:2px solid rgba(198,167,123,.45); color:#c8b797; font:italic 9px/1.5 Georgia,serif; }
+.revision-annotation-applied-preview p { margin:0; color:#9eaa9f; font-size:8px; line-height:1.5; }
