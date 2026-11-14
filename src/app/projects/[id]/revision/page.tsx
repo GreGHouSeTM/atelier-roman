@@ -5,13 +5,13 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import {
   AlertCircle, AlertTriangle, ArrowLeft, BookOpen, Check, CheckCircle2,
-  Clock3, FileText, LoaderCircle, MessageSquareText, RotateCcw, Save,
+  Clock3, FileText, LoaderCircle, MessageSquareText, RotateCcw, Save, Search,
   ShieldCheck, Sparkles, WandSparkles, X,
 } from "lucide-react";
 import { useLocale } from "@/components/Providers";
 import { ProjectTabs } from "@/components/ProjectTabs";
 import { getProject, saveProject } from "@/lib/storage";
-import type { BookProject, Chapter, Scene, SceneRevision } from "@/lib/types";
+import type { BookProject, SceneRevision } from "@/lib/types";
 
 type ReviewIssue = {
   severity: "priority" | "consider" | "optional";
@@ -336,7 +336,7 @@ export default function ChapterRevisionPage() {
     setSaveError("");
     setNotice("");
     try {
-      const chosen = currentProposals.filter((item) => sceneIds.includes(item.sceneId) && item.selected && !item.stale);
+      const chosen = currentProposals.filter((item) => sceneIds.includes(item.sceneId) && (item.selected || sceneIds.length === 1) && !item.stale);
       if (!chosen.length) return;
 
       const staleIds = chosen.filter((proposal) => {
@@ -582,7 +582,7 @@ export default function ChapterRevisionPage() {
                 </div>
                 <div className="revision-controls">
                   <button className="button button-secondary" onClick={analyzeChapter} disabled={reviewBusy || rewriteBusy || !writtenScenes.length}>
-                    {reviewBusy ? <LoaderCircle size={15} className="spin" /> : <SearchIcon />}
+                    {reviewBusy ? <LoaderCircle size={15} className="spin" /> : <Search size={15} />}
                     {reviewBusy ? tr("Analyse du chapitre…", "Reviewing chapter…", "Анализ главы…") : tr("Analyser le chapitre", "Review chapter", "Анализировать главу")}
                   </button>
                   <button className="button button-ai" onClick={() => prepareRewrite()} disabled={reviewBusy || rewriteBusy || !selectedSceneIds.length}>
@@ -745,9 +745,6 @@ export default function ChapterRevisionPage() {
   );
 }
 
-function SearchIcon() {
-  return <AlertCircle size={15} />;
-}
 
 function RefreshIcon() {
   return <RotateCcw size={13} />;
