@@ -569,7 +569,8 @@ export default function ChapterRevisionPage() {
       const latestProject = await getProject(project.id);
       if (!latestProject) throw new Error("PROJECT_NOT_FOUND");
       const latestChapter = latestProject.chapters.find((item) => item.id === chapterId);
-      const scene = latestChapter?.scenes.find((item) => item.id === sceneId);
+      if (!latestChapter) throw new Error("CHAPTER_NOT_FOUND");
+      const scene = latestChapter.scenes.find((item) => item.id === sceneId);
       const latestRevision = scene?.revisionHistory?.find((item) => item.id === revision.id);
       if (!scene || !latestRevision) throw new Error("REVISION_NOT_FOUND");
 
