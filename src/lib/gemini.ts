@@ -16,6 +16,8 @@ class AIProviderError extends Error {
 
 let geminiClient: GoogleGenAI | undefined;
 
+const AI_REQUEST_TIMEOUT_MS = 45_000;
+
 function getProviderPreference(): ProviderPreference {
   const value = process.env.AI_PROVIDER?.trim().toLowerCase();
   return value === "gemini" || value === "groq" || value === "auto" ? value : "auto";
@@ -50,6 +52,7 @@ function getErrorStatus(error: unknown): number {
   if (/429|rate.?limit|quota|resource_exhausted|too many requests/i.test(message)) return 429;
   if (/401|unauthorized|invalid api key/i.test(message)) return 401;
   if (/403|forbidden|permission denied/i.test(message)) return 403;
+  if (/timeout|timed out|aborted|aborterror/i.test(message)) return 504;
   if (/503|502|504|temporarily unavailable|service unavailable|overloaded/i.test(message)) return 503;
   return 502;
 }
@@ -78,6 +81,8 @@ async function askWithGemini(prompt: string): Promise<string> {
       input: prompt,
       // Atelier Roman keeps its own narrative memory; it does not need provider-side conversation history.
       store: false,
+    }, {
+      timeout_ms: AI_REQUEST_TIMEOUT_MS,
     });
     const text = response.output_text?.trim();
     if (!text) throw new AIProviderError("Gemini", 502, "EMPTY_AI_RESPONSE");
@@ -107,6 +112,7 @@ async function askWithGroq(prompt: string): Promise<string> {
         messages: [{ role: "user", content: prompt }],
       }),
       cache: "no-store",
+      signal: AbortSignal.timeout(AI_REQUEST_TIMEOUT_MS),
     });
 
     const payload = await response.json().catch(() => null) as
