@@ -337,6 +337,7 @@ input::placeholder, textarea::placeholder { color: #667168; }
 .editorial-proposal-heading strong { color:#cbd8c9; font-size:10px; }
 .editorial-proposal-heading span { color:#91a393; font-size:9px; }
 .editorial-proposal-summary { color:#aebcaf!important; }
+.editorial-proposal-warning { margin:0; padding:8px 9px; color:#d9b77e; background:rgba(213,174,113,.08); border:1px solid rgba(213,174,113,.16); border-radius:6px; font-size:9px; line-height:1.5; }
 .editorial-change { display:grid; gap:8px; padding:11px; border:1px solid rgba(220,225,211,.09); border-radius:8px; background:rgba(8,13,10,.22); }
 .editorial-change-top { display:flex; justify-content:space-between; align-items:center; gap:10px; }
 .editorial-change-top strong { color:#e0dfd4; font-size:10px; }
