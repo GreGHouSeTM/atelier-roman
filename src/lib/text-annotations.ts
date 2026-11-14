@@ -41,7 +41,7 @@ export function relocateTextAnnotations(
   annotations: SceneAnnotation[] = [],
 ): SceneAnnotation[] {
   return annotations.map((annotation) => {
-    if (annotation.status !== "open") return annotation;
+    if (annotation.status === "applied") return annotation;
     if (nextText.slice(annotation.start, annotation.end) === annotation.quote) {
       return annotation;
     }
