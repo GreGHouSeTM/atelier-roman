@@ -798,9 +798,50 @@ export default function ChapterRevisionPage() {
                 </section>
               )}
 
+              <section className="revision-panel revision-annotations-panel">
+                <div className="revision-section-heading">
+                  <div><span className="eyebrow">{tr("ÉTAPE 3 · COMMENTAIRES CIBLÉS", "STEP 3 · TARGETED COMMENTS", "ШАГ 3 · ТОЧЕЧНЫЕ ЗАМЕТКИ")}</span><h2>{tr("Notes sur les passages", "Passage notes", "Заметки к фрагментам")}</h2></div>
+                  <MessageSquareText size={19} />
+                </div>
+                <p className="revision-help">{tr("Ces notes viennent directement de tes sélections dans le Studio. L'IA traite uniquement les extraits annotés ; le reste de chaque scène est conservé à l'identique.", "These notes come directly from your selections in the Studio. The AI only edits annotated excerpts; all other text in each scene stays exactly as it is.", "Эти заметки созданы для выделенных фрагментов в Студии. ИИ изменяет только отмеченные отрывки; остальной текст каждой сцены сохраняется без изменений.")}</p>
+                <div className="revision-annotation-summary">
+                  <div><strong>{pendingAnnotationCount}</strong><span>{tr("passage(s) prêt(s) à traiter", "passage(s) ready to process", "фрагментов готовы к обработке")}</span></div>
+                  <div><strong>{unresolvedAnnotationCount}</strong><span>{tr("note(s) à retrouver", "note(s) to relocate", "заметок нужно найти заново")}</span></div>
+                  <button className="button button-ai" onClick={rewriteAnnotatedPassages} disabled={!pendingAnnotationCount || rewriteBusy || applying || reviewBusy}>
+                    {rewriteBusy ? <LoaderCircle size={14} className="spin"/> : <WandSparkles size={14}/>}
+                    {tr("Traiter toutes les notes du chapitre", "Rewrite all annotated passages", "Обработать все заметки главы")}
+                  </button>
+                </div>
+                {chapterAnnotations.length ? (
+                  <div className="revision-annotation-list">
+                    {chapterAnnotations.map(({ sceneId, sceneTitle, annotation, resolvable }) => (
+                      <article className={"revision-annotation-card " + (resolvable ? "" : "is-unresolved")} key={annotation.id}>
+                        <div className="revision-annotation-top">
+                          <span>{sceneTitle}</span>
+                          <strong>{resolvable ? tr("Ancrage retrouvé", "Passage located", "Фрагмент найден") : tr("À retrouver", "Needs relocation", "Нужно найти")}</strong>
+                        </div>
+                        <blockquote>{annotation.quote}</blockquote>
+                        <p>{annotation.note}</p>
+                        <div className="revision-annotation-actions">
+                          <span>{tr("Note d'auteur", "Author note", "Заметка автора")}</span>
+                          <Link href={"/projects/" + project.id + "?scene=" + sceneId}>{tr("Ouvrir dans le Studio", "Open in Studio", "Открыть в Студии")}</Link>
+                        </div>
+                      </article>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="revision-no-annotations">
+                    <MessageSquareText size={20}/>
+                    <p>{tr("Aucune note en attente dans ce chapitre. Dans le Studio, sélectionne une phrase ou un paragraphe, puis ajoute une note.", "No pending notes in this chapter. In the Studio, select a sentence or paragraph, then add a note.", "В этой главе нет ожидающих заметок. В Студии выделите предложение или абзац и добавьте заметку.")}</p>
+                    {chapter.scenes[0] && <Link className="text-link" href={"/projects/" + project.id + "?scene=" + chapter.scenes[0].id}>{tr("Ouvrir le Studio", "Open Studio", "Открыть Студию")}</Link>}
+                  </div>
+                )}
+                {unresolvedAnnotationCount > 0 && <div className="revision-warning">{tr("Certaines notes ne sont plus attachées à un passage identifiable. Ouvre la scène concernée dans le Studio, retrouve le passage, puis réenregistre la note. Elles ne seront jamais appliquées à un texte approximatif.", "Some notes are no longer attached to an identifiable passage. Open the scene in the Studio, select the passage again and save the note. They will never be applied to an approximate match.", "Некоторые заметки больше не привязаны к определённому фрагменту. Откройте сцену в Студии, выделите фрагмент заново и сохраните заметку. Они никогда не будут применены к приблизительно совпадающему тексту.")}</div>}
+              </section>
+
               <section className="revision-panel">
                 <div className="revision-section-heading">
-                  <div><span className="eyebrow">{tr("ÉTAPE 3", "STEP 3", "ШАГ 3")}</span><h2>{tr("Choisir les scènes à retravailler", "Choose scenes to revise", "Выберите сцены для переработки")}</h2></div>
+                  <div><span className="eyebrow">{tr("ÉTAPE 4", "STEP 4", "ШАГ 4")}</span><h2>{tr("Choisir les scènes à retravailler", "Choose scenes to revise", "Выберите сцены для переработки")}</h2></div>
                   <FileText size={19} />
                 </div>
                 <div className="revision-scene-selection-bar">
@@ -829,7 +870,7 @@ export default function ChapterRevisionPage() {
               {(currentProposals.length > 0 || appliedProposals.length > 0) && (
                 <section className="revision-panel revision-proposals">
                   <div className="revision-section-heading">
-                    <div><span className="eyebrow">{tr("ÉTAPE 4", "STEP 4", "ШАГ 4")}</span><h2>{tr("Comparer les versions", "Compare versions", "Сравните версии")}</h2></div>
+                    <div><span className="eyebrow">{tr("ÉTAPE 5", "STEP 5", "ШАГ 5")}</span><h2>{tr("Comparer les versions", "Compare versions", "Сравните версии")}</h2></div>
                     <Clock3 size={19} />
                   </div>
                   <p className="revision-help">{tr("Chaque proposition est séparée du manuscrit. Coche uniquement les scènes dont tu préfères la nouvelle version.", "Every proposal is separate from the manuscript. Select only the scenes whose new version you prefer.", "Каждое предложение отделено от рукописи. Отметьте только те сцены, в которых новая версия вам больше нравится.")}</p>
