@@ -34,7 +34,9 @@ export type SceneRevision = {
   originalText: string;
   revisedText: string;
   authorNotes: string;
+  preserveNotes: string;
   intensity: "light" | "deep" | "bold";
+  length: "shorter" | "similar" | "longer";
   action: "rewrite" | "restore";
 };
 
