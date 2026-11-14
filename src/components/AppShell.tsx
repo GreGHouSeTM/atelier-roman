@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
-import { Activity, BookOpen, CheckCircle2, CircleAlert, Clock3, Library, Languages, LoaderCircle, RefreshCw, XCircle } from "lucide-react";
+import { BookOpen, CheckCircle2, CircleAlert, Library, Languages, LoaderCircle, RefreshCw } from "lucide-react";
 import { useLocale } from "@/components/Providers";
 import type { Locale } from "@/lib/types";
 
@@ -31,6 +31,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const tr = (fr: string, en: string, ru: string) => locale === "fr" ? fr : locale === "ru" ? ru : en;
 
   async function testApiConnections() {
+    setApiProviders(null);
     setApiTesting(true);
     setApiTestError("");
     try {
