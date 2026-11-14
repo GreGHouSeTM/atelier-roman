@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { askGemini, extractJson } from "@/lib/gemini";
+import { askGemini, extractJson, getAIHttpStatus } from "@/lib/gemini";
 import type { BookProject, Character } from "@/lib/types";
 
 export const runtime = "nodejs";
@@ -8,13 +8,16 @@ type CharacterProposal = Omit<Character, "id">;
 
 export async function POST(request: Request) {
   try {
-    const body = (await request.json()) as { project?: Partial<BookProject>; instruction?: string; existing?: Character[] };
+    const body = (await request.json()) as { project?: Partial<BookProject>; draft?: Partial<Character>; instruction?: string; existing?: Character[] };
     if (!body.project) return NextResponse.json({ error: "Project context is required." }, { status: 400 });
     const language = body.project.storyLanguage || "French";
     const prompt = `You are a professional character designer for a literary novel.
 
 NOVEL CONTEXT:
 ${JSON.stringify({ title: body.project.title, pitch: body.project.pitch, synopsis: body.project.synopsis, genre: body.project.genre, tone: body.project.tone, setting: body.project.setting, centralConflict: body.project.centralConflict }, null, 2)}
+
+PARTIAL CHARACTER SHEET (preserve every non-empty value exactly):
+${JSON.stringify(body.draft || {}, null, 2)}
 
 EXISTING CHARACTERS (avoid duplicating their names, roles and narrative functions):
 ${JSON.stringify((body.existing || []).map(({ name, role, motivation }) => ({ name, role, motivation })), null, 2)}
@@ -26,6 +29,7 @@ Return one JSON object with exactly these string fields: name, role, age, gender
 
 Rules:
 - Write in ${language}.
+- Preserve the author's non-empty character fields exactly. Complete only missing fields.
 - Create a psychologically nuanced character with contradictions, agency and a clear narrative function.
 - Avoid generic traits and clichés. Make each detail usable in scenes.
 - The secret must create potential story consequences, not just be decorative.
@@ -37,6 +41,6 @@ Rules:
     return NextResponse.json({ character });
   } catch (error) {
     const message = error instanceof Error ? error.message : "UNKNOWN_AI_ERROR";
-    return NextResponse.json({ error: message }, { status: message === "GEMINI_API_KEY_MISSING" ? 503 : 502 });
+    return NextResponse.json({ error: message }, { status: getAIHttpStatus(error) });
   }
 }
