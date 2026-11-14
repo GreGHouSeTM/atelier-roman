@@ -9,6 +9,7 @@ const tabs = [
   { suffix: "", fr: "Studio", en: "Studio", ru: "Студия" },
   { suffix: "/planning", fr: "Plan du roman", en: "Story plan", ru: "План романа" },
   { suffix: "/generate", fr: "Génération", en: "Generation", ru: "Генерация" },
+  { suffix: "/revision", fr: "Révision", en: "Revision", ru: "Редактура" },
   { suffix: "/characters", fr: "Personnages", en: "Characters", ru: "Персонажи" },
   { suffix: "/world", fr: "Univers", en: "Worldbuilding", ru: "Мир" },
   { suffix: "/editorial", fr: "Analyse", en: "Analysis", ru: "Анализ" },
