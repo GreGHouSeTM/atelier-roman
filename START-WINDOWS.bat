@@ -42,13 +42,13 @@ if not exist .env.local (
   copy .env.example .env.local >nul
   echo.
   echo Fichier .env.local cree depuis .env.example.
-  echo Ajoute ta cle GEMINI_API_KEY dans ce fichier pour activer l'IA.
+  echo Ajoute GEMINI_API_KEY et/ou GROQ_API_KEY dans ce fichier pour activer l'IA.
 )
 
 echo.
 echo Lancement d'Atelier Roman...
 echo Laisse cette fenetre ouverte pendant l'utilisation.
 echo Adresse : http://127.0.0.1:3000
-start "" cmd /c "timeout /t 5 >nul & start http://127.0.0.1:3000"
+start "" /b powershell.exe -NoProfile -WindowStyle Hidden -Command "Start-Sleep -Seconds 5; Start-Process 'http://127.0.0.1:3000'"
 call npm run dev
 pause
