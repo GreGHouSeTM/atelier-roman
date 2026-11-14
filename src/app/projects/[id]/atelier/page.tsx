@@ -5,7 +5,7 @@ import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
   ArrowLeft, ArrowRight, Check, ChevronRight, Compass,
-  FileText, LoaderCircle, MapPin, Plus, Save, Sparkles, Trash2, UserRound,
+  FileText, LoaderCircle, MapPin, PenLine, Plus, Save, Sparkles, Trash2, UserRound,
   WandSparkles, X,
 } from "lucide-react";
 import { useLocale } from "@/components/Providers";
