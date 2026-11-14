@@ -702,3 +702,128 @@ input::placeholder, textarea::placeholder { color: #667168; }
     opacity: 1;
   }
 }
+
+
+/* Full-book translation workflow */
+.studio-heading-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.translation-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(15, 13, 18, 0.72);
+  backdrop-filter: blur(8px);
+}
+.translation-dialog {
+  width: min(100%, 560px);
+  max-height: min(90vh, 820px);
+  overflow: auto;
+  padding: 30px;
+  color: var(--ink, #29232a);
+  background: var(--paper, #fbf8f4);
+  border: 1px solid rgba(85, 64, 75, 0.16);
+  border-radius: 22px;
+  box-shadow: 0 28px 90px rgba(0, 0, 0, 0.32);
+  animation: translation-dialog-in 180ms ease-out;
+}
+.translation-dialog-topline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--accent, #946b72);
+}
+.translation-dialog h2 {
+  margin: 12px 0 8px;
+  font-family: var(--font-display, Georgia, serif);
+  font-size: clamp(1.65rem, 4vw, 2.2rem);
+  line-height: 1.1;
+}
+.translation-dialog > p {
+  color: var(--muted, #746a70);
+  line-height: 1.65;
+}
+.translation-language-label {
+  display: grid;
+  gap: 8px;
+  margin-top: 22px;
+  font-weight: 600;
+}
+.translation-language-label select {
+  width: 100%;
+  padding: 12px 14px;
+  color: inherit;
+  background: rgba(255, 255, 255, 0.76);
+  border: 1px solid rgba(85, 64, 75, 0.2);
+  border-radius: 10px;
+}
+.translation-note {
+  margin-top: 16px;
+  padding: 13px 15px;
+  color: var(--muted, #746a70);
+  background: rgba(148, 107, 114, 0.08);
+  border-left: 3px solid var(--accent, #946b72);
+  border-radius: 8px;
+  font-size: 0.9rem;
+  line-height: 1.55;
+}
+.translation-progress {
+  margin-top: 20px;
+}
+.translation-progress-label {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  font-size: 0.9rem;
+}
+.translation-progress-track {
+  height: 8px;
+  overflow: hidden;
+  background: rgba(85, 64, 75, 0.12);
+  border-radius: 99px;
+}
+.translation-progress-track > div {
+  height: 100%;
+  background: var(--accent, #946b72);
+  border-radius: inherit;
+  transition: width 180ms ease;
+}
+.translation-message {
+  margin-top: 16px;
+  overflow-wrap: anywhere;
+  font-size: 0.9rem;
+}
+.translation-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 24px;
+}
+@keyframes translation-dialog-in {
+  from { opacity: 0; transform: translateY(8px) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@media (max-width: 640px) {
+  .studio-heading-actions {
+    width: 100%;
+  }
+  .studio-heading-actions .button {
+    flex: 1;
+    justify-content: center;
+  }
+  .translation-overlay {
+    padding: 12px;
+  }
+  .translation-dialog {
+    padding: 22px;
+    border-radius: 16px;
+  }
+}
