@@ -28,6 +28,16 @@ export type BookDraft = {
 
 export type SceneStatus = "planned" | "draft" | "approved";
 
+export type SceneRevision = {
+  id: string;
+  createdAt: string;
+  originalText: string;
+  revisedText: string;
+  authorNotes: string;
+  intensity: "light" | "deep" | "bold";
+  action: "rewrite" | "restore";
+};
+
 export type Scene = {
   id: string;
   title: string;
@@ -36,6 +46,8 @@ export type Scene = {
   text: string;
   status: SceneStatus;
   wordCount: number;
+  /** A small local history that makes accepted AI rewrites reversible. */
+  revisionHistory?: SceneRevision[];
 };
 
 export type Chapter = {
