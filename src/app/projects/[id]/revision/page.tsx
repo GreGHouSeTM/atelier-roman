@@ -524,6 +524,12 @@ export default function ChapterRevisionPage() {
             length,
             action: proposal.source === "annotations" ? "annotation" : "rewrite",
             appliedAnnotationIds: annotationIds,
+            annotationState: (scene.annotations || []).map((annotation) => ({
+              id: annotation.id,
+              start: annotation.start,
+              end: annotation.end,
+              status: annotation.status,
+            })),
           };
           return {
             ...scene,
@@ -608,7 +614,13 @@ export default function ChapterRevisionPage() {
         intensity: "light",
         length: "similar",
         action: "restore",
-        appliedAnnotationIds: latestRevision.appliedAnnotationIds || [],
+        appliedAnnotationIds: [],
+        annotationState: (scene.annotations || []).map((annotation) => ({
+          id: annotation.id,
+          start: annotation.start,
+          end: annotation.end,
+          status: annotation.status,
+        })),
       };
       const updatedChapters = latestProject.chapters.map((item) => item.id !== latestChapter.id ? item : {
         ...item,
@@ -620,12 +632,23 @@ export default function ChapterRevisionPage() {
           annotations: relocateTextAnnotations(
             currentScene.text,
             latestRevision.originalText,
-            (currentScene.annotations || []).map((annotation) => ({
-              ...annotation,
-              start: -1,
-              end: -1,
-              status: (latestRevision.appliedAnnotationIds || []).includes(annotation.id) ? "open" as const : annotation.status,
-            })),
+            (currentScene.annotations || []).map((annotation) => {
+              const savedState = latestRevision.annotationState?.find((item) => item.id === annotation.id);
+              if (savedState) {
+                return {
+                  ...annotation,
+                  start: savedState.start,
+                  end: savedState.end,
+                  status: savedState.status,
+                };
+              }
+              return {
+                ...annotation,
+                start: -1,
+                end: -1,
+                status: (latestRevision.appliedAnnotationIds || []).includes(annotation.id) ? "open" as const : annotation.status,
+              };
+            }),
           ),
           revisionHistory: [...(currentScene.revisionHistory || []), historyEntry].slice(-5),
         }),
