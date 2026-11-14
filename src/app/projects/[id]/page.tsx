@@ -510,7 +510,7 @@ export default function ProjectStudioPage() {
 
       <div className={`manuscript-stage ${view === "book" ? "book-preview-stage" : ""}`}>
         {view === "write" ? (
-          <textarea ref={manuscriptRef} className="manuscript-textarea" value={currentText} readOnly={busy} onChange={(e) => updateCurrentText(e.target.value)} placeholder={tr("Votre histoire commence ici… Écrivez librement ou demandez à l'IA de continuer.", "Your story begins here… Write freely or ask AI to continue.", "Ваша история начинается здесь… Пишите сами или попросите ИИ продолжить.")} />
+          <textarea ref={manuscriptRef} className="manuscript-textarea" value={currentText} readOnly={busy} onMouseUp={captureAnnotationSelection} onKeyUp={captureAnnotationSelection} onChange={(e) => updateCurrentText(e.target.value)} placeholder={tr("Votre histoire commence ici… Écrivez librement ou demandez à l'IA de continuer.", "Your story begins here… Write freely or ask AI to continue.", "Ваша история начинается здесь… Пишите сами или попросите ИИ продолжить.")} />
         ) : (
           <article className="book-preview">
             <div className="book-chapter-label">{activeChapter ? `${tr("CHAPITRE", "CHAPTER", "ГЛАВА")} ${activeChapter.number}` : tr("MANUSCRIT", "MANUSCRIPT", "РУКОПИСЬ")}</div>
@@ -522,6 +522,51 @@ export default function ProjectStudioPage() {
           </article>
         )}
       </div>
+
+      {view === "write" && activeScene && (
+        <section className="scene-annotations-panel">
+          {annotationAnchor && annotationAnchor.documentId === selectedSceneId && (
+            <div className="scene-annotation-popover">
+              <div className="scene-annotation-popover-heading">
+                <strong>{annotationAnchor.annotationId ? tr("Modifier la note", "Edit note", "Изменить заметку") : tr("Ajouter une note sur ce passage", "Add a note to this passage", "Добавить заметку к фрагменту")}</strong>
+                <button type="button" className="icon-button" onClick={() => { setAnnotationAnchor(null); setAnnotationNote(""); }} aria-label={tr("Fermer", "Close", "Закрыть")}><X size={14}/></button>
+              </div>
+              <blockquote>{annotationAnchor.quote}</blockquote>
+              <textarea rows={3} value={annotationNote} onChange={(event) => setAnnotationNote(event.target.value)} placeholder={tr("Ex. : Rendre cette réaction plus crédible. Jennifer devrait hésiter avant de répondre, car elle vient de comprendre le risque…", "e.g. Make this reaction more believable. Jennifer should hesitate before answering because she has just realized the risk…", "Например: Сделать эту реакцию убедительнее. Дженнифер должна замешкаться, прежде чем ответить…")} />
+              <div className="scene-annotation-actions">
+                <button type="button" className="button button-secondary" onClick={() => { setAnnotationAnchor(null); setAnnotationNote(""); }}>{tr("Annuler", "Cancel", "Отмена")}</button>
+                <button type="button" className="button button-primary" onClick={saveAnnotation} disabled={!annotationNote.trim()}><Save size={13}/>{tr("Enregistrer la note", "Save note", "Сохранить заметку")}</button>
+              </div>
+            </div>
+          )}
+          {activeAnnotations.length > 0 && (
+            <div className="scene-annotation-list">
+              <div className="scene-annotation-list-heading">
+                <div><strong><MessageSquarePlus size={15}/> {tr("Notes sur ce texte", "Notes on this text", "Заметки к тексту")}</strong><span>{activeAnnotations.filter((item) => item.status === "open").length} {tr("à traiter", "to review", "к обработке")}</span></div>
+                {activeChapter && openAnnotationCount > 0 && (
+                  <button type="button" className="button button-ai" onClick={() => router.push("/projects/" + project.id + "/revision?chapter=" + activeChapter.id)}>
+                    <Sparkles size={14}/>{tr("Réviser toutes les notes du chapitre", "Revise all chapter notes", "Обработать все заметки главы")}
+                  </button>
+                )}
+              </div>
+              {activeAnnotations.map((annotation) => (
+                <article className={"scene-annotation-item status-" + annotation.status} key={annotation.id}>
+                  <button type="button" className="scene-annotation-quote" onClick={() => jumpToAnnotation(annotation)} disabled={annotation.status === "orphaned"}>{annotation.quote}</button>
+                  <p>{annotation.note}</p>
+                  <div className="scene-annotation-item-actions">
+                    <span>{annotation.status === "open" ? tr("À traiter", "Pending", "Ожидает") : annotation.status === "applied" ? tr("Traité", "Applied", "Обработано") : tr("Passage à retrouver", "Passage not found", "Фрагмент не найден")}</span>
+                    {annotation.status !== "applied" && <button type="button" onClick={() => openAnnotationEditor(annotation)}><Pencil size={12}/>{tr("Modifier", "Edit", "Изменить")}</button>}
+                    <button type="button" onClick={() => removeAnnotation(annotation.id)}><Trash2 size={12}/>{tr("Supprimer", "Delete", "Удалить")}</button>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
+          {!activeAnnotations.length && !annotationAnchor && (
+            <p className="scene-annotation-hint">{tr("Sélectionne un passage dans le texte pour ajouter une note destinée à l'assistant IA.", "Select a passage in the text to add a note for the AI writing assistant.", "Выделите фрагмент текста, чтобы добавить заметку для ИИ-помощника.")}</p>
+          )}
+        </section>
+      )}
 
       <section className="ai-writing-bar">
         <div className="ai-writing-icon"><Sparkles size={18} /></div>
