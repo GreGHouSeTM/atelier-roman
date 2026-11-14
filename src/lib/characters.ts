@@ -62,8 +62,8 @@ export function withUpdatedCharacterName(
   const originalFullName = [originalParts.firstName, originalParts.lastName].filter(Boolean).join(" ");
   addAlias(originalFullName, newFullName);
   addAlias(previousFullName, newFullName);
-  addAlias(String(originalCharacter?.name || "").trim().replace(/\\s+/g, " "), newFullName);
-  addAlias(String(character.name || "").trim().replace(/\\s+/g, " "), newFullName);
+  addAlias(String(originalCharacter?.name || "").trim().replace(/\s+/g, " "), newFullName);
+  addAlias(String(character.name || "").trim().replace(/\s+/g, " "), newFullName);
   addAlias(originalParts.firstName, normalizedFirst);
   addAlias(currentParts.firstName, normalizedFirst);
   addAlias(originalParts.lastName, normalizedLast);
