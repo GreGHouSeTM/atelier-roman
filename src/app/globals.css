@@ -548,7 +548,7 @@ input::placeholder, textarea::placeholder { color: #667168; }
 
 /* Animated modal cards: restrained movement, no distracting page-wide motion */
 .atelier-modal-backdrop { position:fixed; z-index:60; inset:0; display:flex; align-items:center; justify-content:center; padding:26px; background:rgba(5,9,7,.76); backdrop-filter:blur(11px); animation:atelierFade .18s ease-out both; }
-.atelier-modal { width:min(100%,920px); max-height:min(92vh,940px); display:flex; flex-direction:column; overflow:hidden; border:1px solid rgba(213,190,151,.25); border-radius:17px; background:linear-gradient(145deg,#202821,#171d19 62%,#171c19); box-shadow:0 28px 90px rgba(0,0,0,.58); animation:atelierModalIn .28s cubic-bezier(.2,.85,.2,1) both; }
+.atelier-modal { position:relative; width:min(100%,920px); max-height:min(92vh,940px); display:flex; flex-direction:column; overflow:hidden; border:1px solid rgba(213,190,151,.25); border-radius:17px; background:linear-gradient(145deg,#202821,#171d19 62%,#171c19); box-shadow:0 28px 90px rgba(0,0,0,.58); animation:atelierModalIn .28s cubic-bezier(.2,.85,.2,1) both; }
 .atelier-modal-header { flex:0 0 auto; display:flex; justify-content:space-between; align-items:flex-start; gap:20px; padding:23px 26px 18px; border-bottom:1px solid var(--border); background:radial-gradient(ellipse at 82% 0%,rgba(198,167,123,.11),transparent 42%); }
 .atelier-modal-eyebrow { color:#b99a70; font:8px 'Cascadia Mono',Consolas,monospace; letter-spacing:1.5px; }
 .atelier-modal-header h2 { margin:7px 0 6px; color:#f0ece2; font:600 25px Georgia,serif; }
@@ -557,6 +557,7 @@ input::placeholder, textarea::placeholder { color: #667168; }
 .atelier-modal-close:hover { color:#f0e8d8; border-color:rgba(198,167,123,.4); background:rgba(198,167,123,.1); }
 .atelier-modal-close:disabled { opacity:.45; cursor:not-allowed; }
 .atelier-modal-body { overflow:auto; padding:20px 25px 24px; overscroll-behavior:contain; }
+.atelier-modal:has(.atelier-modal-footer) .atelier-modal-body { padding-bottom:112px; }
 .atelier-modal-toolbar { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:16px; color:#8d998e; font-size:10px; }
 .atelier-entity-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
 .atelier-entity-card { min-width:0; overflow:hidden; display:grid; grid-template-columns:105px minmax(0,1fr); grid-template-rows:1fr auto; border:1px solid var(--border); border-radius:11px; background:rgba(255,255,255,.018); transition:border-color .18s,transform .18s; }
@@ -594,7 +595,7 @@ input::placeholder, textarea::placeholder { color: #667168; }
 .atelier-modal-field input { min-height:36px; }
 .atelier-modal-field textarea { min-height:75px; resize:vertical; }
 .atelier-modal-field input:focus,.atelier-modal-field textarea:focus { border-color:rgba(205,171,120,.5); box-shadow:0 0 0 3px rgba(198,167,123,.07); }
-.atelier-modal-footer { display:flex; justify-content:flex-end; gap:10px; margin-top:18px; padding-top:15px; border-top:1px solid var(--border); }
+.atelier-modal-footer { position:absolute; z-index:8; right:0; bottom:0; left:0; display:flex; justify-content:flex-end; gap:10px; margin:0; padding:14px 25px; border-top:1px solid var(--border); background:rgba(23,29,25,.97); backdrop-filter:blur(12px); box-shadow:0 -12px 28px rgba(0,0,0,.16); }
 .atelier-modal-footer .button { min-height:38px; }
 @keyframes ideaReveal { from { opacity:0; transform:translateY(13px); } to { opacity:1; transform:translateY(0); } }
 @keyframes atelierFade { from { opacity:0; } to { opacity:1; } }
