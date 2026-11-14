@@ -139,7 +139,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       </div>
                     );
                   })}
-                  <div className="api-health-footnote">{tr("Le test envoie une requête très courte. Les clés restent sur le serveur et ne sont jamais affichées.", "The test sends a very short request. Keys stay on the server and are never displayed.", "Проверка отправляет очень короткий запрос. Ключи остаются на сервере и не отображаются.")}</div>
+                  <div className="api-health-footnote">{tr("Le test envoie une requête réelle. Les clés restent sur le serveur. Après une modification de .env.local, arrête puis relance Atelier Roman.", "The test sends a real request. Keys stay on the server. After editing .env.local, stop and restart Atelier Roman.", "Проверка отправляет реальный запрос. Ключи остаются на сервере. После изменения .env.local перезапустите Atelier Roman.")}</div>
                   {apiTestError && <p className="api-health-error">{apiTestError}</p>}
                   <button type="button" className="api-health-test-button" onClick={testApiConnections} disabled={apiTesting}>
                     {apiTesting ? <LoaderCircle size={14} className="spin" /> : <RefreshCw size={14} />}
