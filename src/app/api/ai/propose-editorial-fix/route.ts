@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { askGemini, extractJson, getAIHttpStatus } from "@/lib/gemini";
 import type { BookProject, Chapter, Location, PlotThread, Scene, TimelineEvent } from "@/lib/types";
-import { validateEditorialChange, type EditorialChange, type EditorialCollection } from "@/lib/editorial-changes";
+import { validateEditorialChange, type EditorialChange, type EditorialAppendChange, type EditorialCollection } from "@/lib/editorial-changes";
 
 export const runtime = "nodejs";
 
