@@ -148,7 +148,11 @@ export async function POST(request: Request) {
       text,
       annotationIds: ranges.map((item) => item.annotation.id),
       annotationCount: ranges.length,
-      notes: ranges.map((item) => item.annotation.note),
+      annotationSnapshot: ranges.map((item) => ({
+        id: item.annotation.id,
+        quote: item.annotation.quote,
+        note: item.annotation.note,
+      })),
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : "UNKNOWN_AI_ERROR";
