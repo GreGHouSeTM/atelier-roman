@@ -61,7 +61,7 @@ Le MOBI est un format ancien ; l'EPUB est le format numérique principal. La con
    ```
 
 4. Copier `.env.example` vers `.env.local` si ce fichier n'existe pas déjà.
-5. Ouvrir `.env.local` et configurer le fournisseur choisi. Exemple Groq :
+5. Ouvrir `.env.local` et configurer les fournisseurs. Configuration recommandée (Gemini prioritaire, Groq en secours) :
 
    ```env
    AI_PROVIDER=auto
