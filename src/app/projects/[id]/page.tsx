@@ -137,9 +137,13 @@ export default function ProjectStudioPage() {
       setProject(value);
       const sourceLanguage = languageCode(value.storyLanguage || "");
       setTranslationTarget(sourceLanguage === "fr" ? "en" : "fr");
+      const sceneFromLink = new URLSearchParams(window.location.search).get("scene");
+      const linkedScene = sceneFromLink
+        ? value.chapters?.flatMap((chapter) => chapter.scenes).find((scene) => scene.id === sceneFromLink)
+        : undefined;
       const firstWritten = value.chapters?.flatMap((chapter) => chapter.scenes).find((scene) => scene.text?.trim());
       const firstPlanned = value.chapters?.flatMap((chapter) => chapter.scenes)[0];
-      if (firstWritten || firstPlanned) setSelectedSceneId((firstWritten || firstPlanned)!.id);
+      if (linkedScene || firstWritten || firstPlanned) setSelectedSceneId((linkedScene || firstWritten || firstPlanned)!.id);
     }).finally(() => setLoaded(true));
   }, [params.id]);
 
