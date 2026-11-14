@@ -8,8 +8,27 @@ import { useLocale } from "@/components/Providers";
 import { ProjectTabs } from "@/components/ProjectTabs";
 import { getProject, saveProject } from "@/lib/storage";
 import type { BookProject, Character } from "@/lib/types";
+import { getCharacterFullName, normalizeCharacterForEditing, synchronizeCharacterRename, withUpdatedCharacterName } from "@/lib/characters";
 
-const emptyCharacter = (): Character => ({ id: crypto.randomUUID(), name: "", role: "", age: "", gender: "", profession: "", appearance: "", personality: "", motivation: "", fear: "", flaw: "", secret: "", arc: "", voice: "", notes: "" });
+const emptyCharacter = (): Character => ({ id: crypto.randomUUID(), name: "", firstName: "", lastName: "", role: "", age: "", gender: "", profession: "", appearance: "", personality: "", motivation: "", fear: "", flaw: "", secret: "", arc: "", voice: "", notes: "" });
+
+const characterFields: Array<{ key: keyof Character; label: string; multiline?: boolean }> = [
+  { key: "firstName", label: "Prénom" },
+  { key: "lastName", label: "Nom de famille" },
+  { key: "role", label: "Rôle narratif" },
+  { key: "age", label: "Âge" },
+  { key: "gender", label: "Sexe / identité" },
+  { key: "profession", label: "Profession" },
+  { key: "appearance", label: "Apparence", multiline: true },
+  { key: "personality", label: "Personnalité", multiline: true },
+  { key: "motivation", label: "Motivation", multiline: true },
+  { key: "fear", label: "Peur", multiline: true },
+  { key: "flaw", label: "Défaut", multiline: true },
+  { key: "secret", label: "Secret", multiline: true },
+  { key: "arc", label: "Arc narratif", multiline: true },
+  { key: "voice", label: "Voix et manière de parler", multiline: true },
+  { key: "notes", label: "Notes", multiline: true },
+];
 
 export default function CharactersPage() {
   const params = useParams<{ id: string }>();
@@ -26,20 +45,32 @@ export default function CharactersPage() {
 
   useEffect(() => { getProject(params.id).then((p) => setProject(p ?? null)).finally(() => setLoaded(true)); }, [params.id]);
 
-  function update(key: keyof Character, value: string) { setDraft((d) => d ? { ...d, [key]: value } : d); setSaved(false); }
+  function update(key: keyof Character, value: string) {
+    setDraft((current) => {
+      if (!current) return current;
+      if (key === "firstName") return withUpdatedCharacterName(current, value, current.lastName || "");
+      if (key === "lastName") return withUpdatedCharacterName(current, current.firstName || "", value);
+      return { ...current, [key]: value };
+    });
+    setSaved(false);
+  }
 
   async function generateCharacter() {
     if (!project || !draft) return;
     setBusy(true); setError("");
     try {
-      const response = await fetch("/api/ai/generate-character", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ project, instruction, existing: project.characters || [] }) });
+      const response = await fetch("/api/ai/generate-character", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ project, draft, instruction, existing: project.characters || [] }) });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "AI_ERROR");
       setDraft((current) => {
         if (!current) return current;
-        const next = { ...current };
-        for (const key of ["name", "role", "age", "gender", "profession", "appearance", "personality", "motivation", "fear", "flaw", "secret", "arc", "voice", "notes"] as const) {
-          if (!String(current[key] || "").trim() && data.character?.[key]) next[key] = String(data.character[key]);
+        let next = { ...current };
+        for (const key of ["firstName", "lastName", "role", "age", "gender", "profession", "appearance", "personality", "motivation", "fear", "flaw", "secret", "arc", "voice", "notes"] as const) {
+          if (!String(current[key] || "").trim() && data.character?.[key]) {
+            if (key === "firstName") next = withUpdatedCharacterName(next, String(data.character[key]), next.lastName || "");
+            else if (key === "lastName") next = withUpdatedCharacterName(next, next.firstName || "", String(data.character[key]));
+            else next = { ...next, [key]: String(data.character[key]) };
+          }
         }
         return next;
       });
@@ -65,12 +96,23 @@ export default function CharactersPage() {
   }
 
   async function saveCharacter() {
-    if (!project || !draft || !draft.name.trim()) return;
-    const list = [...(project.characters || [])];
-    const index = list.findIndex((c) => c.id === draft.id);
-    if (index >= 0) list[index] = draft; else list.push(draft);
-    const updated = { ...project, characters: list, updatedAt: new Date().toISOString() };
-    await saveProject(updated); setProject(updated); setDraft(null); setSaved(true);
+    if (!project || !draft) return;
+    const normalized = withUpdatedCharacterName(draft, draft.firstName || "", draft.lastName || "");
+    if (!normalized.firstName?.trim()) {
+      setError(tr("Le prénom est nécessaire pour enregistrer le personnage.", "A first name is required to save this character.", "Для сохранения персонажа необходимо имя."));
+      return;
+    }
+    const previous = (project.characters || []).find((character) => character.id === normalized.id);
+    const synchronized = synchronizeCharacterRename(project, previous, normalized);
+    const updated = { ...synchronized.project, updatedAt: new Date().toISOString() };
+    await saveProject(updated);
+    setProject(updated);
+    setDraft(null);
+    setSaved(true);
+    setError("");
+    if (synchronized.changedReferences > 0) {
+      setBackupMessage("");
+    }
   }
 
   async function removeCharacter(id: string) {
@@ -90,15 +132,42 @@ export default function CharactersPage() {
     <div className="project-page">
       <div className="page-topline"><Link href="/" className="back-link"><ArrowLeft size={15} /> {tr("Bibliothèque", "Library", "Библиотека")}</Link><span className="eyebrow">{project.title}</span></div>
       <ProjectTabs projectId={project.id} />
-      <div className="project-page-heading"><div><div className="eyebrow">{tr("BIBLE NARRATIVE", "CHARACTER BIBLE", "БИБЛИЯ ПЕРСОНАЖЕЙ")}</div><h1>{tr("Personnages", "Characters", "Персонажи")}</h1><p>{tr("Créez des personnages profonds et suivez leurs motivations, secrets et évolutions.", "Build layered characters and track their motivations, secrets and arcs.", "Создавайте многогранных персонажей и отслеживайте их мотивы, секреты и развитие.")}</p></div><button className="button button-secondary" onClick={() => { setDraft(emptyCharacter()); setSaved(false); }}><Plus size={15} /> {tr("Ajouter", "Add character", "Добавить")}</button></div>
+      <div className="project-page-heading"><div><div className="eyebrow">{tr("BIBLE NARRATIVE", "CHARACTER BIBLE", "БИБЛИЯ ПЕРСОНАЖЕЙ")}</div><h1>{tr("Personnages", "Characters", "Персонажи")}</h1><p>{tr("Créez des personnages profonds et suivez leurs motivations, secrets et évolutions.", "Build layered characters and track their motivations, secrets and arcs.", "Создавайте многогранных персонажей и отслеживайте их мотивы, секреты и развитие.")}</p></div><button className="button button-secondary" onClick={() => { setDraft(emptyCharacter()); setSaved(false); setError(""); }}><Plus size={15} /> {tr("Ajouter", "Add character", "Добавить")}</button></div>
 
       {draft && (
         <section className="entity-editor">
           <div className="entity-editor-top"><div><h2>{tr("Nouvelle fiche personnage", "New character sheet", "Новая карточка персонажа")}</h2><p>{tr("Remplissez les champs ou demandez à l'IA de proposer une fiche complète.", "Fill in the fields or ask AI to propose a complete character.", "Заполните поля или попросите ИИ создать полную карточку.")}</p></div><button className="button button-ai" onClick={generateCharacter} disabled={busy || busyField !== null}>{busy ? <LoaderCircle size={15} className="spin" /> : <Sparkles size={15} />}{tr("Compléter les champs vides", "Fill empty fields", "Заполнить пустые поля")}</button></div>
           <label className="form-field"><span>{tr("Consigne pour l'IA", "AI direction", "Указание для ИИ")}</span><input value={instruction} onChange={(e) => setInstruction(e.target.value)} placeholder={tr("Ex. : antagoniste ambigu, ancien médecin…", "e.g. morally ambiguous antagonist, former doctor…", "Например: неоднозначный антагонист, бывший врач…")} /></label>
           <div className="form-grid character-fields">
-            {field("name", tr("Nom", "Name", "Имя"))}{field("role", tr("Rôle narratif", "Narrative role", "Роль в сюжете"))}{field("age", tr("Âge", "Age", "Возраст"))}{field("gender", tr("Sexe / identité", "Sex / identity", "Пол / идентичность"))}{field("profession", tr("Profession", "Profession", "Профессия"))}
-            {field("appearance", tr("Apparence", "Appearance", "Внешность"), true)}{field("personality", tr("Personnalité", "Personality", "Характер"), true)}{field("motivation", tr("Motivation", "Motivation", "Мотивация"), true)}{field("fear", tr("Peur", "Fear", "Страх"), true)}{field("flaw", tr("Défaut", "Flaw", "Недостаток"), true)}{field("secret", tr("Secret", "Secret", "Секрет"), true)}{field("arc", tr("Arc narratif", "Character arc", "Арка персонажа"), true)}{field("voice", tr("Voix et manière de parler", "Voice and speech", "Речь и манера общения"), true)}{field("notes", tr("Notes", "Notes", "Заметки"), true)}
+            {characterFields.map((item) => field(item.key, item.key === "firstName"
+              ? tr("Prénom", "First name", "Имя")
+              : item.key === "lastName"
+                ? tr("Nom de famille", "Last name", "Фамилия")
+                : item.key === "role"
+                  ? tr("Rôle narratif", "Narrative role", "Роль в сюжете")
+                  : item.key === "age"
+                    ? tr("Âge", "Age", "Возраст")
+                    : item.key === "gender"
+                      ? tr("Sexe / identité", "Sex / identity", "Пол / идентичность")
+                      : item.key === "profession"
+                        ? tr("Profession", "Profession", "Профессия")
+                        : item.key === "appearance"
+                          ? tr("Apparence", "Appearance", "Внешность")
+                          : item.key === "personality"
+                            ? tr("Personnalité", "Personality", "Характер")
+                            : item.key === "motivation"
+                              ? tr("Motivation", "Motivation", "Мотивация")
+                              : item.key === "fear"
+                                ? tr("Peur", "Fear", "Страх")
+                                : item.key === "flaw"
+                                  ? tr("Défaut", "Flaw", "Недостаток")
+                                  : item.key === "secret"
+                                    ? tr("Secret", "Secret", "Секрет")
+                                    : item.key === "arc"
+                                      ? tr("Arc narratif", "Character arc", "Арка персонажа")
+                                      : item.key === "voice"
+                                        ? tr("Voix et manière de parler", "Voice and speech", "Речь и манера общения")
+                                        : tr("Notes", "Notes", "Заметки"), Boolean(item.multiline)))}
           </div>
           {error && <div className="message message-error">{error}</div>}
           <div className="entity-editor-footer"><button className="button button-ghost" onClick={() => setDraft(null)}>{tr("Annuler", "Cancel", "Отмена")}</button><button className="button button-primary" onClick={saveCharacter}><Save size={14} /> {tr("Enregistrer le personnage", "Save character", "Сохранить персонажа")}</button></div>
@@ -108,8 +177,8 @@ export default function CharactersPage() {
       <div className="entity-grid">
         {(project.characters || []).map((character) => (
           <article className="entity-card" key={character.id}>
-            <div className="entity-card-icon"><UserRound size={20} /></div><div className="entity-card-body"><h3>{character.name}</h3><span>{character.role || character.profession}</span><p>{character.motivation || character.personality || character.appearance}</p><div className="entity-card-tags">{character.age && <small>{character.age}</small>}{character.profession && <small>{character.profession}</small>}</div></div>
-            <div className="entity-card-actions"><button onClick={() => setDraft(character)}>{tr("Modifier", "Edit", "Изменить")}</button><button onClick={() => removeCharacter(character.id)} aria-label={tr("Supprimer", "Delete", "Удалить")}><Trash2 size={14} /></button></div>
+            <div className="entity-card-icon"><UserRound size={20} /></div><div className="entity-card-body"><h3>{getCharacterFullName(character) || character.name}</h3><span>{character.role || character.profession}</span><p>{character.motivation || character.personality || character.appearance}</p><div className="entity-card-tags">{character.age && <small>{character.age}</small>}{character.profession && <small>{character.profession}</small>}</div></div>
+            <div className="entity-card-actions"><button onClick={() => setDraft(normalizeCharacterForEditing(character))}>{tr("Modifier", "Edit", "Изменить")}</button><button onClick={() => removeCharacter(character.id)} aria-label={tr("Supprimer", "Delete", "Удалить")}><Trash2 size={14} /></button></div>
           </article>
         ))}
       </div>
