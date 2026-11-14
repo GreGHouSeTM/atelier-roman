@@ -555,7 +555,7 @@ export default function ProjectStudioPage() {
               </div>
               {activeAnnotations.map((annotation) => (
                 <article className={"scene-annotation-item status-" + annotation.status} key={annotation.id}>
-                  <button type="button" className="scene-annotation-quote" onClick={() => jumpToAnnotation(annotation)} disabled={annotation.status === "orphaned"}>{annotation.quote}</button>
+                  <button type="button" className="scene-annotation-quote" onClick={() => jumpToAnnotation(annotation)} disabled={annotation.status !== "open"}>{annotation.quote}</button>
                   <p>{annotation.note}</p>
                   <div className="scene-annotation-item-actions">
                     <span>{annotation.status === "open" ? tr("À traiter", "Pending", "Ожидает") : annotation.status === "applied" ? tr("Traité", "Applied", "Обработано") : tr("Passage à retrouver", "Passage not found", "Фрагмент не найден")}</span>
