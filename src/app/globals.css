@@ -1179,7 +1179,7 @@ input::placeholder, textarea::placeholder { color: #667168; }
 
 /* Passage annotations in the writing studio */
 .scene-annotations-panel { position:relative; display:grid; gap:12px; max-width:1000px; margin:13px auto 18px; padding:0 22px; }
-.scene-annotation-popover { position:sticky; bottom:16px; z-index:12; display:grid; gap:10px; padding:15px; border:1px solid rgba(200,171,125,.32); border-radius:11px; background:rgba(27,34,29,.98); box-shadow:0 18px 50px rgba(0,0,0,.36); backdrop-filter:blur(12px); }
+.scene-annotation-popover { position:fixed; right:22px; bottom:18px; z-index:80; display:grid; gap:10px; width:min(480px,calc(100vw - 44px)); padding:15px; border:1px solid rgba(200,171,125,.38); border-radius:11px; background:rgba(27,34,29,.985); box-shadow:0 18px 50px rgba(0,0,0,.48); backdrop-filter:blur(14px); }
 .scene-annotation-popover-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; }
 .scene-annotation-popover-heading strong { color:#e6dfce; font:600 14px Georgia,serif; }
 .scene-annotation-popover blockquote { max-height:105px; overflow:auto; margin:0; padding:9px 11px; border-left:2px solid #c6a77b; border-radius:0 6px 6px 0; color:#cfc7b5; background:rgba(198,167,123,.065); font:italic 11px/1.6 Georgia,serif; white-space:pre-wrap; }
@@ -1208,6 +1208,7 @@ input::placeholder, textarea::placeholder { color: #667168; }
   .scene-annotations-panel { padding:0 12px; }
   .scene-annotation-list-heading { align-items:stretch; flex-direction:column; }
   .scene-annotation-list-heading .button { width:100%; }
+  .scene-annotation-popover { right:10px; bottom:10px; left:10px; width:auto; padding:12px; }
   .scene-annotation-actions { flex-direction:column-reverse; }
   .scene-annotation-actions .button { width:100%; }
 }
