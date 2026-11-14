@@ -111,12 +111,24 @@ export function applyEditorialChanges(
   const project = JSON.parse(JSON.stringify(source)) as BookProject;
   const applied: string[] = [];
   const skipped: string[] = [];
+  const seenTargets = new Set<string>();
 
   for (const change of changes) {
-    if (!validateEditorialChange(project, change)) {
+    // Validate every proposed value against the same source snapshot shown to
+    // the author, not against a partially modified clone.
+    if (!validateEditorialChange(source, change)) {
       skipped.push(change.id);
       continue;
     }
+
+    const targetKey = change.kind === "append"
+      ? "append:" + change.collection
+      : change.collection + ":" + (change.entityId || "project") + ":" + change.field;
+    if (change.kind === "replace" && seenTargets.has(targetKey)) {
+      skipped.push(change.id);
+      continue;
+    }
+    seenTargets.add(targetKey);
 
     if (change.kind === "append") {
       appendItems(project, change);
