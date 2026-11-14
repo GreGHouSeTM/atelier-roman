@@ -12,11 +12,12 @@ import { useLocale } from "@/components/Providers";
 import { ProjectTabs } from "@/components/ProjectTabs";
 import { getProject, saveProject } from "@/lib/storage";
 import type { BookProject, Character, Location } from "@/lib/types";
+import { getCharacterFullName, normalizeCharacterForEditing, synchronizeCharacterRename, withUpdatedCharacterName } from "@/lib/characters";
 
 type ModalKind = "characters" | "places" | "plot" | null;
 
 const makeCharacter = (): Character => ({
-  id: crypto.randomUUID(), name: "", role: "", age: "", gender: "", profession: "",
+  id: crypto.randomUUID(), name: "", firstName: "", lastName: "", role: "", age: "", gender: "", profession: "",
   appearance: "", personality: "", motivation: "", fear: "", flaw: "", secret: "",
   arc: "", voice: "", notes: "",
 });
@@ -27,7 +28,8 @@ const makeLocation = (): Location => ({
 });
 
 const characterFields: Array<{ key: keyof Character; label: [string, string, string]; multiline?: boolean }> = [
-  { key: "name", label: ["Nom", "Name", "Имя"] },
+  { key: "firstName", label: ["Prénom", "First name", "Имя"] },
+  { key: "lastName", label: ["Nom de famille", "Last name", "Фамилия"] },
   { key: "role", label: ["Rôle dans le récit", "Story role", "Роль в истории"] },
   { key: "age", label: ["Âge", "Age", "Возраст"] },
   { key: "gender", label: ["Genre / identité", "Gender / identity", "Пол / идентичность"] },
@@ -128,7 +130,12 @@ export default function AtelierPage() {
   }
 
   function updateCharacter(key: keyof Character, value: string) {
-    setCharacterDraft((current) => current ? { ...current, [key]: value } : current);
+    setCharacterDraft((current) => {
+      if (!current) return current;
+      if (key === "firstName") return withUpdatedCharacterName(current, value, current.lastName || "");
+      if (key === "lastName") return withUpdatedCharacterName(current, current.firstName || "", value);
+      return { ...current, [key]: value };
+    });
   }
   function updateLocation(key: keyof Location, value: string) {
     setLocationDraft((current) => current ? { ...current, [key]: value } : current);
@@ -149,10 +156,14 @@ export default function AtelierPage() {
       if (!response.ok) throw new Error(data.error || "AI_ERROR");
       setCharacterDraft((current) => {
         if (!current) return current;
-        const next = { ...current };
+        let next = { ...current };
         for (const field of characterFields) {
           const key = field.key;
-          if (!String(current[key] || "").trim() && data.character?.[key]) next[key] = String(data.character[key]) as never;
+          if (!String(current[key] || "").trim() && data.character?.[key]) {
+            if (key === "firstName") next = withUpdatedCharacterName(next, String(data.character[key]), next.lastName || "");
+            else if (key === "lastName") next = withUpdatedCharacterName(next, next.firstName || "", String(data.character[key]));
+            else next = { ...next, [key]: String(data.character[key]) } as Character;
+          }
         }
         return next;
       });
@@ -178,14 +189,21 @@ export default function AtelierPage() {
 
   async function saveCharacter() {
     if (!project || !characterDraft) return;
-    if (!characterDraft.name.trim()) {
-      setError(tr("Ajoute au moins un nom pour ce personnage.", "Give this character a name first.", "Сначала укажите имя персонажа."));
+    const normalized = withUpdatedCharacterName(characterDraft, characterDraft.firstName || "", characterDraft.lastName || "");
+    if (!normalized.firstName?.trim()) {
+      setError(tr("Le prénom est nécessaire pour enregistrer le personnage.", "A first name is required to save this character.", "Для сохранения персонажа необходимо имя."));
       return;
     }
-    const characters = [...(project.characters || [])];
-    const index = characters.findIndex((item) => item.id === characterDraft.id);
-    if (index >= 0) characters[index] = characterDraft; else characters.push(characterDraft);
-    await persist({ ...project, characters }, tr("Personnage enregistré.", "Character saved.", "Персонаж сохранён."));
+    const previous = (project.characters || []).find((item) => item.id === normalized.id);
+    const synchronized = synchronizeCharacterRename(project, previous, normalized);
+    const noticeText = synchronized.changedReferences > 0
+      ? tr(
+          `Personnage enregistré. ${synchronized.changedReferences} champ(s) du projet mis à jour.`,
+          `Character saved. ${synchronized.changedReferences} project field(s) updated.`,
+          `Персонаж сохранён. Обновлено полей проекта: ${synchronized.changedReferences}.`,
+        )
+      : tr("Personnage enregistré.", "Character saved.", "Персонаж сохранён.");
+    await persist(synchronized.project, noticeText);
     setCharacterDraft(null); setError("");
   }
 
@@ -421,8 +439,8 @@ export default function AtelierPage() {
                         {(project.characters || []).map((character) => (
                           <article className="atelier-entity-card" key={character.id}>
                             <div className="atelier-entity-photo"><img src="/atelier/characters.svg" alt="" /></div>
-                            <div className="atelier-entity-copy"><strong>{character.name}</strong><span>{character.role || tr("Rôle à définir", "Role to define", "Роль не определена")}</span><p>{character.personality || character.motivation || tr("Fiche à compléter", "Sheet to complete", "Карточка не заполнена")}</p></div>
-                            <div className="atelier-entity-actions"><button onClick={() => setCharacterDraft(character)}>{tr("Ouvrir la fiche", "Open sheet", "Открыть карточку")} <ChevronRight size={14} /></button><button className="atelier-delete" onClick={() => deleteCharacter(character.id)} aria-label={tr("Supprimer", "Delete", "Удалить")}><Trash2 size={14} /></button></div>
+                            <div className="atelier-entity-copy"><strong>{getCharacterFullName(character) || character.name}</strong><span>{character.role || tr("Rôle à définir", "Role to define", "Роль не определена")}</span><p>{character.personality || character.motivation || tr("Fiche à compléter", "Sheet to complete", "Карточка не заполнена")}</p></div>
+                            <div className="atelier-entity-actions"><button onClick={() => setCharacterDraft(normalizeCharacterForEditing(character))}>{tr("Ouvrir la fiche", "Open sheet", "Открыть карточку")} <ChevronRight size={14} /></button><button className="atelier-delete" onClick={() => deleteCharacter(character.id)} aria-label={tr("Supprimer", "Delete", "Удалить")}><Trash2 size={14} /></button></div>
                           </article>
                         ))}
                       </div>
