@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
 import {
   AlertCircle, AlertTriangle, ArrowLeft, BookOpen, Check, CheckCircle2,
   Clock3, FileText, LoaderCircle, MessageSquareText, RotateCcw, Save, Search,
@@ -11,7 +11,8 @@ import {
 import { useLocale } from "@/components/Providers";
 import { ProjectTabs } from "@/components/ProjectTabs";
 import { getProject, saveProject } from "@/lib/storage";
-import type { BookProject, SceneRevision } from "@/lib/types";
+import type { BookProject, SceneAnnotation, SceneRevision } from "@/lib/types";
+import { resolveAnnotationRange } from "@/lib/text-annotations";
 
 type ReviewIssue = {
   severity: "priority" | "consider" | "optional";
@@ -45,6 +46,8 @@ type ProposedScene = {
   selected: boolean;
   applied: boolean;
   stale: boolean;
+  source: "full" | "annotations";
+  annotationIds?: string[];
 };
 
 type RevisionIntensity = "light" | "deep" | "bold";
@@ -87,6 +90,8 @@ function dateLabel(value: string, locale: string): string {
 
 export default function ChapterRevisionPage() {
   const params = useParams<{ id: string }>();
+  const searchParams = useSearchParams();
+  const requestedChapterId = searchParams.get("chapter") || "";
   const { locale } = useLocale();
   const [project, setProject] = useState<BookProject | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -119,14 +124,15 @@ export default function ChapterRevisionPage() {
         return;
       }
       setProject(value);
+      const requestedChapter = value.chapters.find((chapter) => chapter.id === requestedChapterId);
       const firstWrittenChapter = value.chapters.find((chapter) => chapter.scenes.some((scene) => scene.text?.trim()));
-      const firstChapter = firstWrittenChapter || value.chapters[0];
+      const firstChapter = requestedChapter || firstWrittenChapter || value.chapters[0];
       if (firstChapter) {
         setChapterId(firstChapter.id);
         setSelectedSceneIds(firstChapter.scenes.filter((scene) => scene.text?.trim()).map((scene) => scene.id));
       }
     }).finally(() => setLoaded(true));
-  }, [params.id]);
+  }, [params.id, requestedChapterId]);
 
   const chapter = useMemo(
     () => project?.chapters.find((item) => item.id === chapterId) || null,
@@ -148,6 +154,17 @@ export default function ChapterRevisionPage() {
   const selectedProposals = currentProposals.filter((item) => item.selected && !item.stale);
   const appliedProposals = proposals.filter((item) => item.chapterId === chapterId && item.applied);
   const selectedWrittenCount = writtenScenes.filter((scene) => selectedSceneIds.includes(scene.id)).length;
+  const chapterAnnotations = (chapter?.scenes || []).flatMap((scene) =>
+    (scene.annotations || []).filter((annotation) => annotation.status !== "applied").map((annotation) => ({
+      chapterId: chapter!.id,
+      sceneId: scene.id,
+      sceneTitle: scene.title,
+      annotation,
+      resolvable: annotation.status === "open" && Boolean(resolveAnnotationRange(scene.text || "", annotation)),
+    })),
+  );
+  const pendingAnnotationCount = chapterAnnotations.filter((item) => item.annotation.status === "open" && item.resolvable).length;
+  const unresolvedAnnotationCount = chapterAnnotations.filter((item) => !item.resolvable).length;
 
   function changeChapter(nextChapterId: string) {
     const nextChapter = project?.chapters.find((item) => item.id === nextChapterId);
@@ -280,6 +297,7 @@ export default function ChapterRevisionPage() {
           selected: true,
           applied: false,
           stale: false,
+          source: "full",
         };
         initialProposals.set(sceneId, proposal);
         setProposals((current) => [
