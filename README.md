@@ -69,7 +69,7 @@ Le MOBI est un format ancien ; l'EPUB est le format numérique principal. La con
    GROQ_MODEL=openai/gpt-oss-120b
    ```
 
-   Ou laisser `AI_PROVIDER=auto`, renseigner les clés des deux fournisseurs et laisser Atelier Roman utiliser Groq en priorité, puis Gemini en secours en cas de limitation temporaire ou de quota. Pour forcer Gemini, utiliser `AI_PROVIDER=gemini`.
+   Ou laisser `AI_PROVIDER=auto`, renseigner les clés des deux fournisseurs et laisser Atelier Roman utiliser Gemini en priorité, puis Groq en secours en cas de limitation temporaire ou de quota. Pour forcer Gemini, utiliser `AI_PROVIDER=gemini`.
 
 6. Démarrer :
 
