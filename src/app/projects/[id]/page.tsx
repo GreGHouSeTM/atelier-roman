@@ -204,9 +204,18 @@ export default function ProjectStudioPage() {
     if (!editor || view !== "write" || busy || !activeScene) return;
     const start = editor.selectionStart;
     const end = editor.selectionEnd;
-    if (end <= start) return;
+    if (end <= start) {
+      setAnnotationAnchor(null);
+      setAnnotationNote("");
+      return;
+    }
     const quote = editor.value.slice(start, end);
     if (!quote.trim()) return;
+    if (quote.length > 5000) {
+      setError(tr("La sélection est trop longue pour une note ciblée (5 000 caractères maximum). Sélectionne un passage plus précis.", "The selection is too long for a targeted note (5,000 characters maximum). Select a more focused passage.", "Выделенный фрагмент слишком длинный для заметки (максимум 5 000 символов). Выберите более короткий фрагмент."));
+      setAnnotationAnchor(null);
+      return;
+    }
     setAnnotationAnchor({
       documentId: selectedSceneId,
       start,
@@ -530,7 +539,7 @@ export default function ProjectStudioPage() {
 
       <div className={`manuscript-stage ${view === "book" ? "book-preview-stage" : ""}`}>
         {view === "write" ? (
-          <textarea ref={manuscriptRef} className="manuscript-textarea" value={currentText} readOnly={busy} onMouseUp={captureAnnotationSelection} onKeyUp={captureAnnotationSelection} onSelect={captureAnnotationSelection} onChange={(e) => updateCurrentText(e.target.value)} placeholder={tr("Votre histoire commence ici… Écrivez librement ou demandez à l'IA de continuer.", "Your story begins here… Write freely or ask AI to continue.", "Ваша история начинается здесь… Пишите сами или попросите ИИ продолжить.")} />
+          <textarea ref={manuscriptRef} className="manuscript-textarea" value={currentText} readOnly={busy} onMouseUp={captureAnnotationSelection} onKeyUp={captureAnnotationSelection} onTouchEnd={captureAnnotationSelection} onChange={(e) => updateCurrentText(e.target.value)} placeholder={tr("Votre histoire commence ici… Écrivez librement ou demandez à l'IA de continuer.", "Your story begins here… Write freely or ask AI to continue.", "Ваша история начинается здесь… Пишите сами или попросите ИИ продолжить.")} />
         ) : (
           <article className="book-preview">
             <div className="book-chapter-label">{activeChapter ? `${tr("CHAPITRE", "CHAPTER", "ГЛАВА")} ${activeChapter.number}` : tr("MANUSCRIT", "MANUSCRIPT", "РУКОПИСЬ")}</div>
@@ -552,7 +561,7 @@ export default function ProjectStudioPage() {
                 <button type="button" className="icon-button" onClick={() => { setAnnotationAnchor(null); setAnnotationNote(""); }} aria-label={tr("Fermer", "Close", "Закрыть")}><X size={14}/></button>
               </div>
               <blockquote>{annotationAnchor.quote}</blockquote>
-              <textarea rows={3} value={annotationNote} onChange={(event) => setAnnotationNote(event.target.value)} placeholder={tr("Ex. : Rendre cette réaction plus crédible. Jennifer devrait hésiter avant de répondre, car elle vient de comprendre le risque…", "e.g. Make this reaction more believable. Jennifer should hesitate before answering because she has just realized the risk…", "Например: Сделать эту реакцию убедительнее. Дженнифер должна замешкаться, прежде чем ответить…")} />
+              <textarea rows={3} maxLength={2000} value={annotationNote} onChange={(event) => setAnnotationNote(event.target.value)} placeholder={tr("Ex. : Rendre cette réaction plus crédible. Jennifer devrait hésiter avant de répondre, car elle vient de comprendre le risque…", "e.g. Make this reaction more believable. Jennifer should hesitate before answering because she has just realized the risk…", "Например: Сделать эту реакцию убедительнее. Дженнифер должна замешкаться, прежде чем ответить…")} />
               <div className="scene-annotation-actions">
                 <button type="button" className="button button-secondary" onClick={() => { setAnnotationAnchor(null); setAnnotationNote(""); }}>{tr("Annuler", "Cancel", "Отмена")}</button>
                 <button type="button" className="button button-primary" onClick={saveAnnotation} disabled={!annotationNote.trim()}><Save size={13}/>{tr("Enregistrer la note", "Save note", "Сохранить заметку")}</button>
