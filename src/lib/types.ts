@@ -51,6 +51,8 @@ export type SceneRevision = {
   length: "shorter" | "similar" | "longer";
   action: "rewrite" | "restore" | "annotation";
   appliedAnnotationIds?: string[];
+  /** Annotation anchor/status snapshot for the originalText version. */
+  annotationState?: Array<{ id: string; start: number; end: number; status: "open" | "applied" | "orphaned" }>;
 };
 
 export type Scene = {
