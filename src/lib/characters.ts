@@ -58,12 +58,20 @@ export function withUpdatedCharacterName(
   // Use both the immutable name at the start of editing and the immediately
   // previous value. This keeps references synchronized even while the author
   // clears a name and types its replacement one character at a time.
-  const previousFullName = [currentParts.firstName, currentParts.lastName].filter(Boolean).join(" ");
-  const originalFullName = [originalParts.firstName, originalParts.lastName].filter(Boolean).join(" ");
+  const previousFullName = currentParts.firstName && currentParts.lastName
+    ? [currentParts.firstName, currentParts.lastName].join(" ")
+    : "";
+  const originalFullName = originalParts.firstName && originalParts.lastName
+    ? [originalParts.firstName, originalParts.lastName].join(" ")
+    : "";
   addAlias(originalFullName, newFullName);
   addAlias(previousFullName, newFullName);
-  addAlias(String(originalCharacter?.name || "").trim().replace(/\s+/g, " "), newFullName);
-  addAlias(String(character.name || "").trim().replace(/\s+/g, " "), newFullName);
+  if (originalFullName) {
+    addAlias(String(originalCharacter?.name || "").trim().replace(/\s+/g, " "), newFullName);
+  }
+  if (previousFullName) {
+    addAlias(String(character.name || "").trim().replace(/\s+/g, " "), newFullName);
+  }
   addAlias(originalParts.firstName, normalizedFirst);
   addAlias(currentParts.firstName, normalizedFirst);
   addAlias(originalParts.lastName, normalizedLast);
