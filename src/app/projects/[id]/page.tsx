@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, BookOpen, Check, ChevronDown, Eye, LoaderCircle, Save, Sparkles, Type } from "lucide-react";
+import { ArrowLeft, BookOpen, Check, ChevronDown, Eye, Languages, LoaderCircle, Save, Sparkles, Type } from "lucide-react";
 import { useLocale } from "@/components/Providers";
 import { ProjectTabs } from "@/components/ProjectTabs";
 import { getProject, saveProject } from "@/lib/storage";
@@ -11,8 +11,104 @@ import type { BookProject } from "@/lib/types";
 
 const MANUSCRIPT_KEY = "__manuscript__";
 
+type TranslationPath = Array<string | number>;
+type TranslationUnit = { path: TranslationPath; parts: string[] };
+
+function splitTranslationText(value: string, maxLength = 4400): string[] {
+  if (value.length <= maxLength) return [value];
+  const chunks: string[] = [];
+  let start = 0;
+  while (start < value.length) {
+    let end = Math.min(start + maxLength, value.length);
+    if (end < value.length) {
+      const paragraphBreak = value.lastIndexOf("\n\n", end);
+      const wordBreak = value.lastIndexOf(" ", end);
+      const preferred = paragraphBreak > start + 1800 ? paragraphBreak + 2 : wordBreak > start + 1800 ? wordBreak + 1 : end;
+      end = preferred;
+    }
+    if (end > start && /[\\uD800-\\uDBFF]/.test(value[end - 1])) end -= 1;
+    if (end <= start) end = Math.min(start + maxLength, value.length);
+    chunks.push(value.slice(start, end));
+    start = end;
+  }
+  return chunks;
+}
+
+function buildTranslationUnits(project: BookProject): TranslationUnit[] {
+  const units: TranslationUnit[] = [];
+  const add = (path: TranslationPath, value: unknown) => {
+    if (typeof value !== "string" || !value.trim()) return;
+    units.push({ path, parts: splitTranslationText(value) });
+  };
+
+  const draftFields = [
+    "title", "subtitle", "pitch", "synopsis", "genre", "subgenre", "themes", "tone",
+    "pointOfView", "tense", "setting", "era", "targetAudience", "protagonistProfession",
+    "centralConflict", "ending", "styleNotes", "originalIdea",
+  ];
+  for (const field of draftFields) add([field], (project as unknown as Record<string, unknown>)[field]);
+
+  add(["manuscript"], project.manuscript);
+
+  const characterFields = ["role", "profession", "appearance", "personality", "motivation", "fear", "flaw", "secret", "arc", "voice", "notes"];
+  project.characters.forEach((character, index) => {
+    for (const field of characterFields) add(["characters", index, field], (character as unknown as Record<string, unknown>)[field]);
+  });
+
+  const locationFields = ["type", "description", "atmosphere", "history", "rules", "notes"];
+  project.locations.forEach((location, index) => {
+    for (const field of locationFields) add(["locations", index, field], (location as unknown as Record<string, unknown>)[field]);
+  });
+
+  project.chapters.forEach((chapter, chapterIndex) => {
+    for (const field of ["title", "summary", "objective", "turningPoint"]) {
+      add(["chapters", chapterIndex, field], (chapter as unknown as Record<string, unknown>)[field]);
+    }
+    chapter.scenes.forEach((scene, sceneIndex) => {
+      for (const field of ["title", "summary", "objective", "text"]) {
+        add(["chapters", chapterIndex, "scenes", sceneIndex, field], (scene as unknown as Record<string, unknown>)[field]);
+      }
+    });
+  });
+
+  project.plotThreads.forEach((thread, index) => {
+    for (const field of ["title", "description", "targetResolution"]) {
+      add(["plotThreads", index, field], (thread as unknown as Record<string, unknown>)[field]);
+    }
+  });
+
+  project.timelineEvents.forEach((event, index) => {
+    for (const field of ["label", "description"]) {
+      add(["timelineEvents", index, field], (event as unknown as Record<string, unknown>)[field]);
+    }
+  });
+
+  return units;
+}
+
+function setTranslatedValue(root: unknown, path: TranslationPath, value: string) {
+  let current = root as Record<string, unknown> | unknown[];
+  for (const key of path.slice(0, -1)) {
+    const next = Array.isArray(current) ? current[key as number] : current[key as string];
+    if (!next || typeof next !== "object") throw new Error("TRANSLATION_PATH_INVALID");
+    current = next as Record<string, unknown> | unknown[];
+  }
+  const last = path[path.length - 1];
+  if (Array.isArray(current)) current[last as number] = value;
+  else current[last as string] = value;
+}
+
+function languageCode(value: string): "fr" | "en" | "ru" {
+  const normalized = value.trim().toLowerCase();
+  if (normalized.startsWith("en") || normalized.startsWith("анг")) return "en";
+  if (normalized.startsWith("ru") || normalized.startsWith("рус")) return "ru";
+  return "fr";
+}
+
+
 export default function ProjectStudioPage() {
   const params = useParams<{ id: string }>();
+  const router = useRouter();
   const { locale } = useLocale();
   const [project, setProject] = useState<BookProject | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -23,6 +119,11 @@ export default function ProjectStudioPage() {
   const [instruction, setInstruction] = useState("");
   const [rewriteProposal, setRewriteProposal] = useState<{ start: number; end: number; original: string; text: string; baseText: string; documentId: string } | null>(null);
   const [selectedSceneId, setSelectedSceneId] = useState(MANUSCRIPT_KEY);
+  const [showTranslation, setShowTranslation] = useState(false);
+  const [translationTarget, setTranslationTarget] = useState<"fr" | "en" | "ru">("en");
+  const [translationProgress, setTranslationProgress] = useState<{ done: number; total: number } | null>(null);
+  const [translationMessage, setTranslationMessage] = useState("");
+  const cancelTranslationRef = useRef(false);
   const manuscriptRef = useRef<HTMLTextAreaElement>(null);
   const tr = (fr: string, en: string, ru: string) => locale === "fr" ? fr : locale === "ru" ? ru : en;
 
@@ -30,6 +131,8 @@ export default function ProjectStudioPage() {
     getProject(params.id).then((value) => {
       if (!value) { setProject(null); return; }
       setProject(value);
+      const sourceLanguage = languageCode(value.storyLanguage || "");
+      setTranslationTarget(sourceLanguage === "fr" ? "en" : "fr");
       const firstWritten = value.chapters?.flatMap((chapter) => chapter.scenes).find((scene) => scene.text?.trim());
       const firstPlanned = value.chapters?.flatMap((chapter) => chapter.scenes)[0];
       if (firstWritten || firstPlanned) setSelectedSceneId((firstWritten || firstPlanned)!.id);
@@ -89,6 +192,111 @@ export default function ProjectStudioPage() {
     } catch {
       setError(tr("Impossible d'enregistrer le manuscrit localement.", "Could not save the manuscript locally.", "Не удалось сохранить рукопись локально."));
     }
+  }
+
+
+  async function translateEntireBook() {
+    if (!project || busy) return;
+    const targetNames = { fr: "French", en: "English", ru: "Russian" } as const;
+    const targetLabels = { fr: "Français", en: "English", ru: "Русский" } as const;
+    const units = buildTranslationUnits(project);
+    if (!units.length) {
+      setTranslationMessage(tr("Ce projet ne contient encore aucun texte à traduire.", "There is no text in this project to translate yet.", "В проекте пока нет текста для перевода."));
+      return;
+    }
+
+    const tasks = units.flatMap((unit, unitIndex) =>
+      unit.parts.map((text, partIndex) => ({ id: `u${unitIndex}-p${partIndex}`, unitIndex, partIndex, text }))
+    );
+    const batches: typeof tasks[] = [];
+    let batch: typeof tasks = [];
+    let batchSize = 0;
+    for (const task of tasks) {
+      if (batch.length >= 8 || batchSize + task.text.length > 8200) {
+        if (batch.length) batches.push(batch);
+        batch = [];
+        batchSize = 0;
+      }
+      batch.push(task);
+      batchSize += task.text.length;
+    }
+    if (batch.length) batches.push(batch);
+
+    cancelTranslationRef.current = false;
+    setBusy(true);
+    setError("");
+    setTranslationMessage("");
+    setTranslationProgress({ done: 0, total: batches.length });
+
+    try {
+      const savedOriginal = { ...project, updatedAt: new Date().toISOString() };
+      await saveProject(savedOriginal);
+      setProject(savedOriginal);
+      setSaved(true);
+
+      const translatedParts = new Map<string, string>();
+      for (let batchIndex = 0; batchIndex < batches.length; batchIndex += 1) {
+        if (cancelTranslationRef.current) throw new Error("TRANSLATION_CANCELLED");
+        const currentBatch = batches[batchIndex];
+        const response = await fetch("/api/ai/translate-text", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            targetLanguage: targetNames[translationTarget],
+            context: { title: project.title, genre: project.genre, synopsis: project.synopsis },
+            items: currentBatch.map(({ id, text }) => ({ id, text })),
+          }),
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "TRANSLATION_FAILED");
+        if (!Array.isArray(data.items)) throw new Error("TRANSLATION_RESPONSE_INVALID");
+        for (const item of data.items as Array<{ id?: string; text?: string }>) {
+          if (typeof item.id !== "string" || typeof item.text !== "string") throw new Error("TRANSLATION_RESPONSE_INVALID");
+          translatedParts.set(item.id, item.text);
+        }
+        setTranslationProgress({ done: batchIndex + 1, total: batches.length });
+      }
+
+      if (cancelTranslationRef.current) throw new Error("TRANSLATION_CANCELLED");
+      const translatedProject = structuredClone(savedOriginal);
+      for (let unitIndex = 0; unitIndex < units.length; unitIndex += 1) {
+        const translatedText = units[unitIndex].parts.map((_, partIndex) => {
+          const part = translatedParts.get(`u${unitIndex}-p${partIndex}`);
+          if (typeof part !== "string") throw new Error("TRANSLATION_RESPONSE_INCOMPLETE");
+          return part;
+        }).join("");
+        setTranslatedValue(translatedProject, units[unitIndex].path, translatedText);
+      }
+
+      translatedProject.id = crypto.randomUUID();
+      translatedProject.createdAt = new Date().toISOString();
+      translatedProject.updatedAt = translatedProject.createdAt;
+      translatedProject.storyLanguage = targetLabels[translationTarget];
+      const sceneText = translatedProject.chapters.flatMap((chapter) => chapter.scenes).map((scene) => scene.text || "").join(" ");
+      translatedProject.wordCount = [translatedProject.manuscript || "", sceneText].join(" ").trim().split(/\\s+/).filter(Boolean).length;
+      await saveProject(translatedProject);
+      setTranslationMessage(tr("Traduction terminée. Ouverture de la copie traduite…", "Translation complete. Opening the translated copy…", "Перевод завершён. Открываем переведённую копию…"));
+      router.push(`/projects/${translatedProject.id}`);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "TRANSLATION_FAILED";
+      if (message === "TRANSLATION_CANCELLED") {
+        setTranslationMessage(tr("Traduction interrompue. L'original est intact et aucune copie partielle n'a été créée.", "Translation stopped. The original is intact and no partial copy was created.", "Перевод остановлен. Оригинал не изменён, неполная копия не создана."));
+      } else if (/AI_KEYS_MISSING|GEMINI_API_KEY_MISSING|GROQ_API_KEY_MISSING/.test(message)) {
+        setTranslationMessage(tr("Aucune clé IA valide n'est configurée. Vérifiez .env.local.", "No valid AI key is configured. Check .env.local.", "Не настроен действующий ключ ИИ. Проверьте .env.local."));
+      } else if (/429|rate.?limit|quota/i.test(message)) {
+        setTranslationMessage(tr("Limite ou quota IA atteint. Réessayez plus tard ; l'original n'a pas été modifié.", "The AI rate limit or quota was reached. Try again later; the original was not changed.", "Достигнут лимит ИИ. Попробуйте позже; оригинал не изменён."));
+      } else {
+        setTranslationMessage(`${tr("La traduction a échoué. L'original est intact. Détail :", "Translation failed. The original is intact. Details:", "Перевод не удался. Оригинал не изменён. Подробности:")} ${message}`);
+      }
+    } finally {
+      setBusy(false);
+      cancelTranslationRef.current = false;
+    }
+  }
+
+  function requestTranslationCancel() {
+    cancelTranslationRef.current = true;
+    setTranslationMessage(tr("Arrêt demandé : le segment en cours va se terminer.", "Stop requested: the current segment will finish first.", "Запрошена остановка: текущий сегмент будет завершён."));
   }
 
   async function continueWithAI() {
@@ -171,7 +379,10 @@ export default function ProjectStudioPage() {
           <input className="studio-title-input" value={project.title} onChange={(e) => update("title", e.target.value)} aria-label={tr("Titre du roman", "Novel title", "Название романа")} />
           <div className="studio-subtitle">{project.pitch}</div>
         </div>
-        <button className="button button-primary" onClick={save}><Save size={15} /> {tr("Enregistrer", "Save", "Сохранить")}</button>
+        <div className="studio-heading-actions">
+          <button className="button button-secondary" onClick={() => { setShowTranslation(true); setTranslationMessage(""); setTranslationProgress(null); }} disabled={busy}><Languages size={15} /> {tr("Traduire le livre", "Translate book", "Перевести книгу")}</button>
+          <button className="button button-primary" onClick={save} disabled={busy}><Save size={15} /> {tr("Enregistrer", "Save", "Сохранить")}</button>
+        </div>
       </div>
 
       <div className="studio-document-picker">
@@ -220,6 +431,41 @@ export default function ProjectStudioPage() {
         </div>
       </section>
       {rewriteProposal && <section className="rewrite-proposal"><div className="rewrite-proposal-heading"><div><span className="eyebrow">{tr("PROPOSITION DE RÉÉCRITURE", "REWRITE PROPOSAL", "ПРЕДЛОЖЕНИЕ ПЕРЕПИСЫВАНИЯ")}</span><h3>{tr("Comparer avant de remplacer", "Compare before replacing", "Сравните перед заменой")}</h3></div><button className="icon-button" onClick={() => setRewriteProposal(null)} aria-label={tr("Fermer", "Close", "Закрыть")}>×</button></div><div className="rewrite-comparison"><div><span>{tr("ORIGINAL", "ORIGINAL", "ОРИГИНАЛ")}</span><p>{rewriteProposal.original}</p></div><div><span>{tr("PROPOSITION DE L'IA", "AI PROPOSAL", "ПРЕДЛОЖЕНИЕ ИИ")}</span><p>{rewriteProposal.text}</p></div></div><div className="rewrite-proposal-actions"><button className="button button-secondary" onClick={() => setRewriteProposal(null)}>{tr("Garder l'original", "Keep original", "Оставить оригинал")}</button><button className="button button-primary" onClick={applyRewrite}>{tr("Remplacer uniquement la sélection", "Replace selected passage only", "Заменить только выделенный фрагмент")}</button></div></section>}
+      {showTranslation && (
+        <div className="translation-overlay">
+          <section className="translation-dialog" role="dialog" aria-modal="true" aria-labelledby="translation-title">
+            <div className="translation-dialog-topline"><span className="eyebrow">{tr("OUTIL DE TRADUCTION", "TRANSLATION TOOL", "ИНСТРУМЕНТ ПЕРЕВОДА")}</span><Languages size={20} /></div>
+            <h2 id="translation-title">{tr("Traduire le livre entier", "Translate the entire book", "Перевести всю книгу")}</h2>
+            <p>{tr("Une copie indépendante sera créée dans la bibliothèque. Le roman original ne sera jamais remplacé.", "A separate copy will be created in your library. The original novel will never be overwritten.", "В библиотеке будет создана отдельная копия. Оригинальный роман не будет изменён.")}</p>
+            <label className="translation-language-label">
+              {tr("Langue de destination", "Target language", "Целевой язык")}
+              <select value={translationTarget} disabled={busy} onChange={(event) => setTranslationTarget(event.target.value as "fr" | "en" | "ru")}>
+                <option value="fr" disabled={languageCode(project.storyLanguage) === "fr"}>Français</option>
+                <option value="en" disabled={languageCode(project.storyLanguage) === "en"}>English</option>
+                <option value="ru" disabled={languageCode(project.storyLanguage) === "ru"}>Русский</option>
+              </select>
+            </label>
+            <div className="translation-note">{tr("La traduction couvre le manuscrit, les scènes, les chapitres, le synopsis, les personnages, les lieux et les éléments narratifs. Les noms propres et les dates sont conservés.", "Translation covers the manuscript, scenes, chapters, synopsis, characters, places and story elements. Proper names and dates are preserved.", "Перевод охватывает рукопись, сцены, главы, синопсис, персонажей, места и сюжетные элементы. Имена собственные и даты сохраняются.")}</div>
+            {translationProgress && (
+              <div className="translation-progress">
+                <div className="translation-progress-label"><span>{tr("Progression", "Progress", "Прогресс")}</span><strong>{translationProgress.done} / {translationProgress.total}</strong></div>
+                <div className="translation-progress-track"><div style={{ width: `${Math.round((translationProgress.done / Math.max(translationProgress.total, 1)) * 100)}%` }} /></div>
+              </div>
+            )}
+            {translationMessage && <p className="translation-message">{translationMessage}</p>}
+            <div className="translation-dialog-actions">
+              {busy ? (
+                <button className="button button-secondary" onClick={requestTranslationCancel}>{tr("Arrêter après ce segment", "Stop after this segment", "Остановить после этого сегмента")}</button>
+              ) : (
+                <button className="button button-secondary" onClick={() => setShowTranslation(false)}>{tr("Fermer", "Close", "Закрыть")}</button>
+              )}
+              <button className="button button-primary" onClick={() => void translateEntireBook()} disabled={busy || languageCode(project.storyLanguage) === translationTarget}>
+                {busy ? <><LoaderCircle size={15} className="spin" /> {tr("Traduction…", "Translating…", "Перевод…")}</> : tr("Créer la copie traduite", "Create translated copy", "Создать переведённую копию")}
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
       {error && <div className="message message-error">{error}</div>}
       <div className="studio-footnote">{tr("Les modifications sont sauvegardées automatiquement dans ce navigateur.", "Changes are automatically saved in this browser.", "Изменения автоматически сохраняются в этом браузере.")}</div>
     </div>
