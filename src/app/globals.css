@@ -1081,6 +1081,10 @@ input::placeholder, textarea::placeholder { color: #667168; }
 .revision-field textarea:focus,.revision-picker-title select:focus,.revision-options select:focus { border-color:rgba(205,171,120,.55); box-shadow:0 0 0 3px rgba(198,167,123,.07); }
 .revision-field textarea::placeholder { color:#68746b; }
 .revision-options { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:13px; margin-top:14px; }
+
+.revision-diagnosis-toggle { display:flex; align-items:center; gap:9px; padding:10px 12px; margin-top:13px; border:1px solid rgba(140,180,154,.18); border-radius:8px; color:#b8cbb9; background:rgba(91,130,101,.055); cursor:pointer; font-size:9px; }
+.revision-diagnosis-toggle input { width:14px; height:14px; accent-color:#8cb49a; }
+
 .revision-options label { min-width:0; }
 .revision-controls { display:flex; align-items:center; flex-wrap:wrap; gap:9px; margin-top:17px; padding-top:15px; border-top:1px solid var(--border); }
 .revision-controls .button { min-height:38px; }
