@@ -37,17 +37,37 @@ export function normalizeCharacterForEditing(character: Character): Character {
   return { ...character, ...parts, name: [parts.firstName, parts.lastName].filter(Boolean).join(" ").trim() };
 }
 
-export function withUpdatedCharacterName(character: Character, firstName: string, lastName: string): Character {
-  const before = getCharacterNameParts(character);
+export function withUpdatedCharacterName(
+  character: Character,
+  firstName: string,
+  lastName: string,
+  originalCharacter?: Character,
+): Character {
+  const currentParts = getCharacterNameParts(character);
+  const originalParts = getCharacterNameParts(originalCharacter || character);
   const normalizedFirst = firstName.trim();
   const normalizedLast = lastName.trim();
   const newFullName = [normalizedFirst, normalizedLast].filter(Boolean).join(" ");
   const aliases: Array<[string, string]> = [];
-  const oldFullName = [before.firstName, before.lastName].filter(Boolean).join(" ");
+  const addAlias = (oldValue: string, newValue: string) => {
+    if (oldValue && newValue && oldValue !== newValue && !aliases.some(([old]) => old === oldValue)) {
+      aliases.push([oldValue, newValue]);
+    }
+  };
 
-  if (oldFullName && newFullName && oldFullName !== newFullName) aliases.push([oldFullName, newFullName]);
-  if (before.firstName && normalizedFirst && before.firstName !== normalizedFirst) aliases.push([before.firstName, normalizedFirst]);
-  if (before.lastName && normalizedLast && before.lastName !== normalizedLast) aliases.push([before.lastName, normalizedLast]);
+  // Use both the immutable name at the start of editing and the immediately
+  // previous value. This keeps references synchronized even while the author
+  // clears a name and types its replacement one character at a time.
+  const previousFullName = [currentParts.firstName, currentParts.lastName].filter(Boolean).join(" ");
+  const originalFullName = [originalParts.firstName, originalParts.lastName].filter(Boolean).join(" ");
+  addAlias(originalFullName, newFullName);
+  addAlias(previousFullName, newFullName);
+  addAlias(String(originalCharacter?.name || "").trim().replace(/\\s+/g, " "), newFullName);
+  addAlias(String(character.name || "").trim().replace(/\\s+/g, " "), newFullName);
+  addAlias(originalParts.firstName, normalizedFirst);
+  addAlias(currentParts.firstName, normalizedFirst);
+  addAlias(originalParts.lastName, normalizedLast);
+  addAlias(currentParts.lastName, normalizedLast);
 
   const next: Character = {
     ...character,
@@ -56,7 +76,6 @@ export function withUpdatedCharacterName(character: Character, firstName: string
     name: newFullName,
   };
 
-  // Keep the currently edited sheet coherent as soon as its name changes.
   for (const [key, value] of Object.entries(next)) {
     if (key === "id" || key === "name" || key === "firstName" || key === "lastName" || typeof value !== "string") continue;
     let updatedValue = value;
