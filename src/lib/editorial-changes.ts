@@ -32,7 +32,7 @@ export type EditorialAppendChange = {
 };
 
 export type EditorialChange = EditorialReplaceChange | EditorialAppendChange;
-export type EditorialProposal = { summary: string; changes: EditorialChange[] };
+export type EditorialProposal = { summary: string; changes: EditorialChange[]; rejectedChangeCount?: number };
 
 const projectFields = new Set([
   "title", "subtitle", "pitch", "synopsis", "genre", "subgenre", "themes", "tone",
