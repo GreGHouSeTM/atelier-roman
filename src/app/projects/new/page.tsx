@@ -79,6 +79,7 @@ export default function NewProjectPage() {
       const now = new Date().toISOString();
       const project: BookProject = {
         ...draft,
+        originalIdea: idea.trim(),
         title: draft.title.trim() || (locale === "ru" ? "Новый роман" : locale === "en" ? "New novel" : "Nouveau roman"),
         id: crypto.randomUUID(),
         createdAt: now,
