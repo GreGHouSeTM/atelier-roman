@@ -38,14 +38,33 @@ export function normalizeCharacterForEditing(character: Character): Character {
 }
 
 export function withUpdatedCharacterName(character: Character, firstName: string, lastName: string): Character {
+  const before = getCharacterNameParts(character);
   const normalizedFirst = firstName.trim();
   const normalizedLast = lastName.trim();
-  return {
+  const newFullName = [normalizedFirst, normalizedLast].filter(Boolean).join(" ");
+  const aliases: Array<[string, string]> = [];
+  const oldFullName = [before.firstName, before.lastName].filter(Boolean).join(" ");
+
+  if (oldFullName && newFullName && oldFullName !== newFullName) aliases.push([oldFullName, newFullName]);
+  if (before.firstName && normalizedFirst && before.firstName !== normalizedFirst) aliases.push([before.firstName, normalizedFirst]);
+  if (before.lastName && normalizedLast && before.lastName !== normalizedLast) aliases.push([before.lastName, normalizedLast]);
+
+  const next: Character = {
     ...character,
     firstName: normalizedFirst,
     lastName: normalizedLast,
-    name: [normalizedFirst, normalizedLast].filter(Boolean).join(" "),
+    name: newFullName,
   };
+
+  // Keep the currently edited sheet coherent as soon as its name changes.
+  for (const [key, value] of Object.entries(next)) {
+    if (key === "id" || key === "name" || key === "firstName" || key === "lastName" || typeof value !== "string") continue;
+    let updatedValue = value;
+    for (const [oldValue, newValue] of aliases) updatedValue = replaceWholeName(updatedValue, oldValue, newValue);
+    (next as unknown as Record<string, unknown>)[key] = updatedValue;
+  }
+
+  return next;
 }
 
 function escapeRegExp(value: string): string {
