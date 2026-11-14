@@ -52,7 +52,11 @@ export type Chapter = {
 
 export type Character = {
   id: string;
+  /** Full display name kept for compatibility with existing project data and prompts. */
   name: string;
+  /** New split name fields; optional so older browser-saved projects remain readable. */
+  firstName?: string;
+  lastName?: string;
   role: string;
   age: string;
   gender: string;
