@@ -28,6 +28,18 @@ export type BookDraft = {
 
 export type SceneStatus = "planned" | "draft" | "approved";
 
+export type SceneAnnotation = {
+  id: string;
+  createdAt: string;
+  start: number;
+  end: number;
+  quote: string;
+  prefix: string;
+  suffix: string;
+  note: string;
+  status: "open" | "applied" | "orphaned";
+};
+
 export type SceneRevision = {
   id: string;
   createdAt: string;
@@ -37,7 +49,7 @@ export type SceneRevision = {
   preserveNotes: string;
   intensity: "light" | "deep" | "bold";
   length: "shorter" | "similar" | "longer";
-  action: "rewrite" | "restore";
+  action: "rewrite" | "restore" | "annotation";
 };
 
 export type Scene = {
@@ -50,6 +62,8 @@ export type Scene = {
   wordCount: number;
   /** A small local history that makes accepted AI rewrites reversible. */
   revisionHistory?: SceneRevision[];
+  /** Author comments anchored to exact text passages in this scene. */
+  annotations?: SceneAnnotation[];
 };
 
 export type Chapter = {
@@ -125,6 +139,8 @@ export type BookProject = BookDraft & {
   wordCount: number;
   status: "idea" | "planning" | "writing" | "editing" | "finished";
   manuscript: string;
+  /** Author comments anchored to the free-manuscript document. */
+  manuscriptAnnotations?: SceneAnnotation[];
   chapters: Chapter[];
   characters: Character[];
   locations: Location[];
