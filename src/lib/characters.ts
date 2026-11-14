@@ -5,14 +5,26 @@ export type CharacterNameParts = {
   lastName: string;
 };
 
-/** Read split names when present; split legacy full names for older projects. */
+/** Read split names when present, while recovering incomplete legacy name data. */
 export function getCharacterNameParts(character: Partial<Character>): CharacterNameParts {
   const fullName = String(character.name || "").trim().replace(/\s+/g, " ");
-  if ("firstName" in character || "lastName" in character) {
-    return { firstName: String(character.firstName || "").trim(), lastName: String(character.lastName || "").trim() };
+  const legacyParts = fullName.split(" ").filter(Boolean);
+  const legacyFirstName = legacyParts.shift() || "";
+  const legacyLastName = legacyParts.join(" ");
+  const firstName = String(character.firstName || "").trim();
+  const lastName = String(character.lastName || "").trim();
+
+  // Some projects were saved during the transition to split name fields:
+  // one split field may exist while the other is still only in the combined name.
+  // Prefer explicit values, then recover the missing part from the legacy name.
+  if (firstName || lastName) {
+    return {
+      firstName: firstName || (lastName ? legacyFirstName : ""),
+      lastName: lastName || (firstName && legacyLastName ? legacyLastName : ""),
+    };
   }
-  const parts = fullName.split(" ").filter(Boolean);
-  return { firstName: parts.shift() || "", lastName: parts.join(" ") };
+
+  return { firstName: legacyFirstName, lastName: legacyLastName };
 }
 
 export function getCharacterFullName(character: Partial<Character>): string {
@@ -95,10 +107,15 @@ export function synchronizeCharacterRename(
   }
   const before = getCharacterNameParts(previous);
   const after = getCharacterNameParts(normalized);
-  const oldFullName = getCharacterFullName(previous);
   const newFullName = getCharacterFullName(normalized);
+  const oldFullNames = [...new Set([
+    getCharacterFullName(previous),
+    String(previous.name || "").trim().replace(/\s+/g, " "),
+  ].filter(Boolean))];
   const aliases: Array<[string, string]> = [];
-  if (oldFullName && newFullName && oldFullName !== newFullName) aliases.push([oldFullName, newFullName]);
+  for (const oldFullName of oldFullNames) {
+    if (newFullName && oldFullName !== newFullName) aliases.push([oldFullName, newFullName]);
+  }
   if (before.firstName && after.firstName && before.firstName !== after.firstName) aliases.push([before.firstName, after.firstName]);
   if (before.lastName && after.lastName && before.lastName !== after.lastName) aliases.push([before.lastName, after.lastName]);
   const rewritten = replaceNamesInContent(project, aliases);
