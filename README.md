@@ -47,7 +47,7 @@ Le MOBI est un format ancien ; l'EPUB est le format numérique principal. La con
 - Windows 10 ou 11.
 - Node.js 22 ou plus récent (Node 22 LTS recommandé).
 - npm fourni avec Node.
-- Une clé API Gemini obtenue dans Google AI Studio pour activer les fonctions IA.
+- Une clé API Gemini ou Groq pour activer les fonctions IA.
 - Calibre uniquement si l'export MOBI est nécessaire.
 
 ## Démarrer l'application
@@ -60,13 +60,16 @@ Le MOBI est un format ancien ; l'EPUB est le format numérique principal. La con
    npm install
    ```
 
-4. Copier `.env.example` vers `.env.local`.
-5. Ouvrir `.env.local` et renseigner la clé :
+4. Copier `.env.example` vers `.env.local` si ce fichier n'existe pas déjà.
+5. Ouvrir `.env.local` et configurer le fournisseur choisi. Exemple Groq :
 
    ```env
-   GEMINI_API_KEY=COLLER_LA_CLE_ICI
-   GEMINI_MODEL=gemini-3.8-flash
+   AI_PROVIDER=groq
+   GROQ_API_KEY=COLLER_LA_CLE_GROQ_ICI
+   GROQ_MODEL=openai/gpt-oss-120b
    ```
+
+   Ou laisser `AI_PROVIDER=auto`, renseigner les clés des deux fournisseurs et laisser Atelier Roman utiliser Groq en priorité, puis Gemini en secours en cas de limitation temporaire ou de quota. Pour forcer Gemini, utiliser `AI_PROVIDER=gemini`.
 
 6. Démarrer :
 
@@ -86,11 +89,11 @@ Installe Calibre depuis <https://calibre-ebook.com/download>. Si `ebook-convert.
 CALIBRE_EBOOK_CONVERT="C:\\Program Files\\Calibre2\\ebook-convert.exe"
 ```
 
-## Clé API et confidentialité
+## Clés API et confidentialité
 
-La clé Gemini est lue uniquement côté serveur. Ne jamais la placer dans une variable `NEXT_PUBLIC_*`, dans un fichier du dépôt ou dans GitHub.
+Les clés Gemini et Groq sont lues uniquement côté serveur. Ne jamais les placer dans une variable `NEXT_PUBLIC_*`, dans un fichier du dépôt ou dans GitHub. Le fichier `.env.local` est ignoré par Git.
 
-Les projets sont stockés dans IndexedDB du navigateur utilisé sur ce PC. Ils ne sont pas envoyés à GitHub. **La suppression des données du navigateur peut supprimer les projets : exporte régulièrement la sauvegarde JSON depuis la bibliothèque.** Les opérations IA envoient à Gemini le contexte nécessaire à la demande. Les appels Interactions utilisent `store: false` pour ne pas conserver un historique de conversation côté application Gemini ; cela ne doit pas être interprété comme une garantie d’absence de tout traitement ou journal technique par le fournisseur. Consulte ses conditions de conservation avant d’envoyer un manuscrit confidentiel.
+Les projets sont stockés dans IndexedDB du navigateur utilisé sur ce PC. Ils ne sont pas envoyés à GitHub. **La suppression des données du navigateur peut supprimer les projets : exporte régulièrement la sauvegarde JSON depuis la bibliothèque.** Lors d'une demande IA, le contexte nécessaire est transmis au fournisseur réellement utilisé (Gemini ou Groq). Le mode automatique peut transmettre la même demande au second fournisseur si le premier renvoie une erreur temporaire ou une limite de requêtes. Vérifie les conditions de conservation et de traitement du fournisseur choisi avant d'envoyer un manuscrit confidentiel.
 
 Le dépôt doit rester privé. Les manuscrits, exports et sauvegardes sont exclus de Git.
 
@@ -109,9 +112,9 @@ npm run typecheck # vérification TypeScript
 src/
   app/                 Pages Next.js et routes API
   components/          Navigation, onglets et composants partagés
-  lib/                 Types, traductions, stockage et adaptateur Gemini
+  lib/                 Types, traductions, stockage et adaptateur IA
   app/api/ai/          Routes de génération et d'analyse
   app/api/export/      Conversion MOBI via Calibre
 ```
 
-La persistance et le fournisseur IA sont isolés dans `src/lib/storage.ts` et `src/lib/gemini.ts`. Cela prépare leur remplacement par une base de données locale dédiée ou un backend cloud.
+La persistance et le fournisseur IA sont isolés dans `src/lib/storage.ts` et `src/lib/gemini.ts`. Le module IA peut utiliser Gemini ou Groq sans changer les prompts des fonctions de génération.
