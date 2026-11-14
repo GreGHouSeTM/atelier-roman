@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 300" fill="none">
+<defs>
+ <linearGradient id="bg" x1="0" y1="0" x2="520" y2="300"><stop stop-color="#2e4140"/><stop offset=".55" stop-color="#1d2d2b"/><stop offset="1" stop-color="#121b1a"/></linearGradient>
+ <linearGradient id="book" x1="125" y1="95" x2="405" y2="245"><stop stop-color="#d4b27b"/><stop offset="1" stop-color="#715c40"/></linearGradient>
+ <radialGradient id="shine"><stop stop-color="#ead09c" stop-opacity=".65"/><stop offset="1" stop-color="#ead09c" stop-opacity="0"/></radialGradient>
+</defs>
+<rect width="520" height="300" rx="22" fill="url(#bg)"/>
+<circle cx="264" cy="126" r="137" fill="url(#shine)"/>
+<path d="M81 235c76-24 132-31 184-22 70 12 114 9 180-10" stroke="#d9bd8e" stroke-opacity=".22" stroke-width="2"/>
+<path d="M118 115c65-24 107-15 144 8v123c-47-25-93-29-144-9V115Z" fill="url(#book)"/>
+<path d="M262 123c45-24 94-32 145-21v122c-57-9-101-1-145 22V123Z" fill="#aa8d63"/>
+<path d="M262 123v123" stroke="#ead7b1" stroke-opacity=".62" stroke-width="3"/>
+<path d="M143 145c39-10 70-6 97 5M143 166c38-9 69-5 97 6M143 188c38-8 68-5 97 6M286 150c35-13 69-17 96-13M286 174c34-12 68-15 96-12M286 198c32-10 66-14 96-10" stroke="#f5e5c6" stroke-opacity=".55" stroke-width="3" stroke-linecap="round"/>
+<path d="M262 43l8 20 21 8-21 8-8 21-8-21-21-8 21-8 8-20Z" fill="#f2d49a"/>
+<path d="M385 53l5 12 12 5-12 5-5 12-5-12-12-5 12-5 5-12Z" fill="#e6c18a" opacity=".72"/>
+<path d="M134 70l4 10 10 4-10 4-4 10-4-10-10-4 10-4 4-10Z" fill="#d5b77e" opacity=".6"/>
+<path d="M420 231l-13-13m13 13 13-13m-13 13v-20" stroke="#d2b27b" stroke-width="2" stroke-linecap="round" opacity=".5"/>
+</svg>
