@@ -95,6 +95,7 @@ export default function ChapterRevisionPage() {
   const [preserveNotes, setPreserveNotes] = useState("");
   const [intensity, setIntensity] = useState<RevisionIntensity>("deep");
   const [length, setLength] = useState<RevisionLength>("similar");
+  const [useDiagnosis, setUseDiagnosis] = useState(true);
   const [selectedSceneIds, setSelectedSceneIds] = useState<string[]>([]);
   const [reviewState, setReviewState] = useState<ChapterReviewState | null>(null);
   const [reviewBusy, setReviewBusy] = useState(false);
@@ -155,6 +156,7 @@ export default function ChapterRevisionPage() {
     setReviewState(null);
     setAuthorNotes("");
     setPreserveNotes("");
+    setUseDiagnosis(true);
     setNotice("");
     setRewriteError("");
     setSaveError("");
@@ -261,6 +263,7 @@ export default function ChapterRevisionPage() {
             intensity,
             length,
             contextScenes,
+            editorialReview: useDiagnosis && reviewState?.chapterId === baseChapter.id ? reviewState.report : undefined,
           }),
         });
         const data = await response.json();
@@ -358,7 +361,9 @@ export default function ChapterRevisionPage() {
             originalText: scene.text,
             revisedText: proposal.proposedText,
             authorNotes,
+            preserveNotes,
             intensity,
+            length,
             action: "rewrite",
           };
           return {
@@ -437,7 +442,9 @@ export default function ChapterRevisionPage() {
         originalText: scene.text,
         revisedText: revision.originalText,
         authorNotes: tr("Restauration de la version précédente.", "Restored previous version.", "Восстановлена предыдущая версия."),
+        preserveNotes: "",
         intensity: "light",
+        length: "similar",
         action: "restore",
       };
       const updatedChapters = project.chapters.map((item) => item.id !== chapterId ? item : {
@@ -562,6 +569,12 @@ export default function ChapterRevisionPage() {
                   />
                 </label>
 
+                {currentReview && (
+                  <label className="revision-diagnosis-toggle">
+                    <input type="checkbox" checked={useDiagnosis} onChange={(event) => setUseDiagnosis(event.target.checked)} />
+                    <span>{tr("Tenir compte du diagnostic éditorial dans la réécriture", "Use the editorial diagnosis when rewriting", "Учитывать редакторский разбор при переписывании")}</span>
+                  </label>
+                )}
                 <div className="revision-options">
                   <label>
                     <span>{tr("Intensité de la révision", "Revision intensity", "Глубина переработки")}</span>
