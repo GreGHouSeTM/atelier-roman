@@ -81,7 +81,9 @@ function asProviderError(provider: ProviderName, error: unknown): AIProviderErro
 
 function isTemporaryProviderFailure(error: unknown): boolean {
   const status = getErrorStatus(error);
-  return status === 429 || status >= 500;
+  // In automatic mode, an unusable key/model on one provider should not block
+  // a second provider that is correctly configured.
+  return status === 400 || status === 401 || status === 403 || status === 404 || status === 422 || status === 429 || status >= 500;
 }
 
 async function askWithGemini(prompt: string): Promise<string> {
