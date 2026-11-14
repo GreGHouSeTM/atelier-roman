@@ -353,7 +353,7 @@ export default function AtelierPage() {
         <div>
           <div className="eyebrow"><span className="eyebrow-line" /> {tr("TON ESPACE DE CRÉATION", "YOUR CREATIVE SPACE", "ВАШЕ ТВОРЧЕСКОЕ ПРОСТРАНСТВО")}</div>
           <h1>{tr("Construisons ton histoire.", "Let's build your story.", "Давайте создадим вашу историю.")}</h1>
-          <p>{project.pitch || tr("Développe les éléments de ton roman à ton rythme. Chaque carte est un espace indépendant que tu peux compléter ou faire enrichir par l'IA.", "Develop your novel at your own pace. Each card is an independent space you can fill in or ask AI to enrich.", "Развивайте роман в своём темпе. Каждая карточка — отдельный раздел, который можно заполнить самостоятельно или попросить ИИ дополнить.")}</p>
+          <p>{project.originalIdea || project.pitch || tr("Développe les éléments de ton roman à ton rythme. Chaque carte est un espace indépendant que tu peux compléter ou faire enrichir par l'IA.", "Develop your novel at your own pace. Each card is an independent space you can fill in or ask AI to enrich.", "Развивайте роман в своём темпе. Каждая карточка — отдельный раздел, который можно заполнить самостоятельно или попросить ИИ дополнить.")}</p>
         </div>
         <div className="atelier-progress">
           <div className="atelier-progress-ring"><span>{atelierProgress}%</span></div>
