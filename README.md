@@ -47,7 +47,7 @@ Le MOBI est un format ancien ; l'EPUB est le format numérique principal. La con
 - Windows 10 ou 11.
 - Node.js 22 ou plus récent (Node 22 LTS recommandé).
 - npm fourni avec Node.
-- Une clé API Gemini ou Groq pour activer les fonctions IA.
+- Une clé API Gemini (recommandée) et éventuellement Groq pour le secours IA.
 - Calibre uniquement si l'export MOBI est nécessaire.
 
 ## Démarrer l'application
@@ -64,7 +64,9 @@ Le MOBI est un format ancien ; l'EPUB est le format numérique principal. La con
 5. Ouvrir `.env.local` et configurer le fournisseur choisi. Exemple Groq :
 
    ```env
-   AI_PROVIDER=groq
+   AI_PROVIDER=auto
+   GEMINI_API_KEY=COLLER_LA_CLE_GEMINI_ICI
+   GEMINI_MODEL=gemini-3.8-flash
    GROQ_API_KEY=COLLER_LA_CLE_GROQ_ICI
    GROQ_MODEL=openai/gpt-oss-120b
    ```
@@ -80,6 +82,14 @@ Le MOBI est un format ancien ; l'EPUB est le format numérique principal. La con
 7. Ouvrir <http://127.0.0.1:3000>.
 
 Tu peux aussi lancer `START-WINDOWS.bat`, qui installe les dépendances si nécessaire et démarre l'application.
+
+### Ouvrir l'application sans fenêtre de commande
+
+- Double-clique sur `START-ATELIER.vbs` : le serveur démarre discrètement et le navigateur s'ouvre automatiquement.
+- Pour arrêter le serveur, double-clique sur `STOP-ATELIER.vbs`.
+- Tu peux créer un raccourci vers `START-ATELIER.vbs` sur le Bureau Windows.
+
+Ce lanceur évite la fenêtre noire, mais Atelier Roman reste une application locale ouverte dans ton navigateur. Ce n'est pas encore un exécutable Windows autonome (.exe) ; un paquet Desktop Electron/Tauri serait une étape distincte.
 
 ## Configuration MOBI facultative
 
