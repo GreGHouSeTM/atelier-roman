@@ -2,13 +2,12 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BookOpen, Library, PenLine, Languages } from "lucide-react";
+import { BookOpen, Library, Languages } from "lucide-react";
 import { useLocale } from "@/components/Providers";
 import type { Locale } from "@/lib/types";
 
 const nav = [
   { href: "/", key: "library" as const, icon: Library },
-  { href: "/projects/new", key: "newBook" as const, icon: PenLine },
 ];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -31,7 +30,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <Link key={href} href={href} className={`nav-link ${active ? "active" : ""}`}>
                 <Icon size={17} strokeWidth={1.8} />
                 <span>{t(key)}</span>
-                {key === "newBook" && <span className="nav-plus">+</span>}
               </Link>
             );
           })}
