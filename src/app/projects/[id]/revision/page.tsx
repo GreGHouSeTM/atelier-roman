@@ -48,6 +48,7 @@ type ProposedScene = {
   stale: boolean;
   source: "full" | "annotations";
   annotationIds?: string[];
+  annotationSnapshot?: Array<{ id: string; quote: string; note: string }>;
 };
 
 type RevisionIntensity = "light" | "deep" | "bold";
@@ -392,7 +393,14 @@ export default function ChapterRevisionPage() {
         }
         const proposedText = String(data.text || "").trim();
         const annotationIds = Array.isArray(data.annotationIds) ? data.annotationIds.filter((id: unknown): id is string => typeof id === "string") : [];
-        if (!proposedText || !annotationIds.length) throw new Error("ANNOTATED_REWRITE_INCOMPLETE");
+        const annotationSnapshot = Array.isArray(data.annotationSnapshot)
+          ? data.annotationSnapshot.filter((item: unknown): item is { id: string; quote: string; note: string } =>
+              Boolean(item && typeof item === "object"
+                && typeof (item as { id?: unknown }).id === "string"
+                && typeof (item as { quote?: unknown }).quote === "string"
+                && typeof (item as { note?: unknown }).note === "string"))
+          : [];
+        if (!proposedText || !annotationIds.length || annotationSnapshot.length !== annotationIds.length) throw new Error("ANNOTATED_REWRITE_INCOMPLETE");
 
         const proposal: ProposedScene = {
           chapterId: baseChapter.id,
@@ -405,6 +413,7 @@ export default function ChapterRevisionPage() {
           stale: false,
           source: "annotations",
           annotationIds,
+          annotationSnapshot,
         };
         setProposals((current) => [
           ...current.filter((item) => !(item.chapterId === baseChapter.id && item.sceneId === scene.id && !item.applied)),
@@ -465,7 +474,17 @@ export default function ChapterRevisionPage() {
 
       const staleIds = chosen.filter((proposal) => {
         const currentScene = latestChapter.scenes.find((scene) => scene.id === proposal.sceneId);
-        return !currentScene || currentScene.text !== proposal.originalText;
+        if (!currentScene || currentScene.text !== proposal.originalText) return true;
+        if (proposal.source === "annotations") {
+          return (proposal.annotationSnapshot || []).some((snapshot) => {
+            const currentAnnotation = (currentScene.annotations || []).find((annotation) => annotation.id === snapshot.id);
+            return !currentAnnotation
+              || currentAnnotation.status !== "open"
+              || currentAnnotation.quote !== snapshot.quote
+              || currentAnnotation.note !== snapshot.note;
+          });
+        }
+        return false;
       }).map((item) => item.sceneId);
       const validIds = chosen.filter((proposal) => !staleIds.includes(proposal.sceneId)).map((item) => item.sceneId);
       const timestamp = new Date().toISOString();
