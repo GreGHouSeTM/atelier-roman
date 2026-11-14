@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ArrowLeft, ArrowRight, Check, ChevronRight, Compass,
   FileText, LoaderCircle, MapPin, PenLine, Plus, Save, Sparkles, Trash2, UserRound,
@@ -73,6 +73,7 @@ export default function AtelierPage() {
   const [loaded, setLoaded] = useState(false);
   const [modal, setModal] = useState<ModalKind>(null);
   const [characterDraft, setCharacterDraft] = useState<Character | null>(null);
+  const originalCharacterRef = useRef<Character | null>(null);
   const [locationDraft, setLocationDraft] = useState<Location | null>(null);
   const [plotDraft, setPlotDraft] = useState<Pick<BookProject, "synopsis" | "centralConflict" | "ending" | "themes" | "tone"> | null>(null);
   const [instruction, setInstruction] = useState("");
@@ -97,6 +98,7 @@ export default function AtelierPage() {
   function closeModal() {
     setModal(null);
     setCharacterDraft(null);
+    originalCharacterRef.current = null;
     setLocationDraft(null);
     setPlotDraft(null);
     setInstruction("");
@@ -112,7 +114,7 @@ export default function AtelierPage() {
   }
 
   function openCharacters() {
-    setModal("characters"); setCharacterDraft(null); setError(""); setInstruction("");
+    setModal("characters"); setCharacterDraft(null); originalCharacterRef.current = null; setError(""); setInstruction("");
   }
   function openPlaces() {
     setModal("places"); setLocationDraft(null); setError(""); setInstruction("");
@@ -132,8 +134,8 @@ export default function AtelierPage() {
   function updateCharacter(key: keyof Character, value: string) {
     setCharacterDraft((current) => {
       if (!current) return current;
-      if (key === "firstName") return withUpdatedCharacterName(current, value, current.lastName || "");
-      if (key === "lastName") return withUpdatedCharacterName(current, current.firstName || "", value);
+      if (key === "firstName") return withUpdatedCharacterName(current, value, current.lastName || "", originalCharacterRef.current || undefined);
+      if (key === "lastName") return withUpdatedCharacterName(current, current.firstName || "", value, originalCharacterRef.current || undefined);
       return { ...current, [key]: value };
     });
   }
@@ -160,8 +162,8 @@ export default function AtelierPage() {
         for (const field of characterFields) {
           const key = field.key;
           if (!String(current[key] || "").trim() && data.character?.[key]) {
-            if (key === "firstName") next = withUpdatedCharacterName(next, String(data.character[key]), next.lastName || "");
-            else if (key === "lastName") next = withUpdatedCharacterName(next, next.firstName || "", String(data.character[key]));
+            if (key === "firstName") next = withUpdatedCharacterName(next, String(data.character[key]), next.lastName || "", originalCharacterRef.current || undefined);
+            else if (key === "lastName") next = withUpdatedCharacterName(next, next.firstName || "", String(data.character[key]), originalCharacterRef.current || undefined);
             else next = { ...next, [key]: String(data.character[key]) } as Character;
           }
         }
@@ -204,7 +206,7 @@ export default function AtelierPage() {
         )
       : tr("Personnage enregistré.", "Character saved.", "Персонаж сохранён.");
     await persist(synchronized.project, noticeText);
-    setCharacterDraft(null); setError("");
+    setCharacterDraft(null); originalCharacterRef.current = null; setError("");
   }
 
   async function deleteCharacter(id: string) {
@@ -432,7 +434,7 @@ export default function AtelierPage() {
                   <>
                     <div className="atelier-modal-toolbar">
                       <span>{(project.characters || []).length} {tr("personnage(s)", "character(s)", "персонажей")}</span>
-                      <button className="button button-primary" onClick={() => { setCharacterDraft(makeCharacter()); setInstruction(""); setError(""); }}><Plus size={15} /> {tr("Créer un personnage", "Create character", "Создать персонажа")}</button>
+                      <button className="button button-primary" onClick={() => { originalCharacterRef.current = null; setCharacterDraft(makeCharacter()); setInstruction(""); setError(""); }}><Plus size={15} /> {tr("Créer un personnage", "Create character", "Создать персонажа")}</button>
                     </div>
                     {(project.characters || []).length ? (
                       <div className="atelier-entity-grid">
@@ -440,17 +442,17 @@ export default function AtelierPage() {
                           <article className="atelier-entity-card" key={character.id}>
                             <div className="atelier-entity-photo"><img src="/atelier/characters.svg" alt="" /></div>
                             <div className="atelier-entity-copy"><strong>{getCharacterFullName(character) || character.name}</strong><span>{character.role || tr("Rôle à définir", "Role to define", "Роль не определена")}</span><p>{character.personality || character.motivation || tr("Fiche à compléter", "Sheet to complete", "Карточка не заполнена")}</p></div>
-                            <div className="atelier-entity-actions"><button onClick={() => setCharacterDraft(normalizeCharacterForEditing(character))}>{tr("Ouvrir la fiche", "Open sheet", "Открыть карточку")} <ChevronRight size={14} /></button><button className="atelier-delete" onClick={() => deleteCharacter(character.id)} aria-label={tr("Supprimer", "Delete", "Удалить")}><Trash2 size={14} /></button></div>
+                            <div className="atelier-entity-actions"><button onClick={() => { originalCharacterRef.current = character; setCharacterDraft(normalizeCharacterForEditing(character)); }}>{tr("Ouvrir la fiche", "Open sheet", "Открыть карточку")} <ChevronRight size={14} /></button><button className="atelier-delete" onClick={() => deleteCharacter(character.id)} aria-label={tr("Supprimer", "Delete", "Удалить")}><Trash2 size={14} /></button></div>
                           </article>
                         ))}
                       </div>
                     ) : (
-                      <div className="atelier-empty-card"><UserRound size={27} /><h3>{tr("Ton casting commence ici.", "Your cast starts here.", "Ваш состав персонажей начинается здесь.")}</h3><p>{tr("Crée le protagoniste, puis les personnages qui vont le mettre à l'épreuve.", "Create the protagonist, then the characters who will challenge them.", "Создайте главного героя, а затем персонажей, которые будут его испытывать.")}</p><button className="button button-secondary" onClick={() => setCharacterDraft(makeCharacter())}><Plus size={14} /> {tr("Ajouter le premier personnage", "Add the first character", "Добавить первого персонажа")}</button></div>
+                      <div className="atelier-empty-card"><UserRound size={27} /><h3>{tr("Ton casting commence ici.", "Your cast starts here.", "Ваш состав персонажей начинается здесь.")}</h3><p>{tr("Crée le protagoniste, puis les personnages qui vont le mettre à l'épreuve.", "Create the protagonist, then the characters who will challenge them.", "Создайте главного героя, а затем персонажей, которые будут его испытывать.")}</p><button className="button button-secondary" onClick={() => { originalCharacterRef.current = null; setCharacterDraft(makeCharacter()); }}><Plus size={14} /> {tr("Ajouter le premier personnage", "Add the first character", "Добавить первого персонажа")}</button></div>
                     )}
                   </>
                 ) : (
                   <>
-                    <button type="button" className="atelier-modal-backlink" onClick={() => { setCharacterDraft(null); setError(""); }}>{tr("← Retour aux personnages", "← Back to characters", "← Назад к персонажам")}</button>
+                    <button type="button" className="atelier-modal-backlink" onClick={() => { setCharacterDraft(null); originalCharacterRef.current = null; setError(""); }}>{tr("← Retour aux personnages", "← Back to characters", "← Назад к персонажам")}</button>
                     <div className="atelier-ai-helper">
                       <div className="atelier-ai-helper-icon"><Sparkles size={18} /></div>
                       <div><strong>{tr("Besoin d'un coup de main ?", "Need a creative spark?", "Нужна помощь с идеей?")}</strong><span>{tr("Donne une direction, puis laisse l'IA proposer les champs encore vides.", "Give a direction, then let AI suggest the fields that are still empty.", "Задайте направление, и ИИ предложит заполнить пустые поля.")}</span></div>
@@ -459,7 +461,7 @@ export default function AtelierPage() {
                     <label className="atelier-instruction"><span>{tr("Consigne personnelle (facultatif)", "Your direction (optional)", "Ваше пожелание (необязательно)")}</span><input value={instruction} onChange={(event) => setInstruction(event.target.value)} placeholder={tr("Ex. : un antagoniste charismatique mais imprévisible…", "e.g. A charismatic but unpredictable antagonist…", "Например: харизматичный, но непредсказуемый антагонист…")} /></label>
                     <div className="atelier-modal-form-grid">{characterFields.map((field) => characterEditorField(field.key, field.label[languageIndex], Boolean(field.multiline)))}</div>
                     {error && <div className="message message-error">{error}</div>}
-                    <div className="atelier-modal-footer"><button className="button button-ghost" onClick={() => setCharacterDraft(null)}>{tr("Annuler", "Cancel", "Cancel")}</button><button className="button button-primary" onClick={saveCharacter}><Save size={14} /> {tr("Enregistrer le personnage", "Save character", "Сохранить персонажа")}</button></div>
+                    <div className="atelier-modal-footer"><button className="button button-ghost" onClick={() => { setCharacterDraft(null); originalCharacterRef.current = null; }}>{tr("Annuler", "Cancel", "Cancel")}</button><button className="button button-primary" onClick={saveCharacter}><Save size={14} /> {tr("Enregistrer le personnage", "Save character", "Сохранить персонажа")}</button></div>
                   </>
                 )}
               </div>
