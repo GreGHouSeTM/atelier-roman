@@ -960,7 +960,7 @@ export default function ChapterRevisionPage() {
                     <div className="revision-history-list">
                       {[...(scene.revisionHistory || [])].reverse().map((revision) => (
                         <div className="revision-history-item" key={revision.id}>
-                          <div><strong>{revision.action === "restore" ? tr("Restauration", "Restore", "Восстановление") : tr("Réécriture acceptée", "Accepted rewrite", "Принятая редакция")}</strong><small>{dateLabel(revision.createdAt, locale)} · {wordCount(revision.revisedText).toLocaleString()} {tr("mots après modification", "words after revision", "слов после редакции")}</small></div>
+                          <div><strong>{revision.action === "restore" ? tr("Restauration", "Restore", "Восстановление") : revision.action === "annotation" ? tr("Réécriture de notes annotées", "Annotated passage rewrite", "Переработка отмеченных фрагментов") : tr("Réécriture acceptée", "Accepted rewrite", "Принятая редакция")}</strong><small>{dateLabel(revision.createdAt, locale)} · {wordCount(revision.revisedText).toLocaleString()} {tr("mots après modification", "words after revision", "слов после редакции")}</small></div>
                           <button className="button button-secondary" onClick={() => restorePreviousVersion(scene.id, revision)} disabled={restoringSceneId !== null || applying || rewriteBusy}>
                             {restoringSceneId === scene.id ? <LoaderCircle size={13} className="spin"/> : <RotateCcw size={13}/>}
                             {tr("Restaurer avant cette modification", "Restore previous text", "Восстановить предыдущий текст")}
