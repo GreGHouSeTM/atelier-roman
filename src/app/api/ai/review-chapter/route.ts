@@ -33,7 +33,7 @@ function cleanReview(value: unknown): ChapterReview {
   const issues = Array.isArray(raw.issues) ? raw.issues.slice(0, 8).flatMap((item) => {
     if (!item || typeof item !== "object") return [];
     const issue = item as Record<string, unknown>;
-    const severity = issue.severity === "priority" || issue.severity === "consider" || issue.severity === "optional" ? issue.severity : "consider";
+    const severity: ReviewIssue["severity"] = issue.severity === "priority" || issue.severity === "consider" || issue.severity === "optional" ? issue.severity : "consider";
     const fields = ["category", "title", "evidence", "analysis", "suggestion"] as const;
     if (fields.some((key) => typeof issue[key] !== "string" || !String(issue[key]).trim())) return [];
     return [{
