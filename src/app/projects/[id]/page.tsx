@@ -3,14 +3,16 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, BookOpen, Check, ChevronDown, Eye, Languages, LoaderCircle, Save, Sparkles, Type } from "lucide-react";
+import { ArrowLeft, BookOpen, Check, ChevronDown, Eye, Languages, LoaderCircle, MessageSquarePlus, Pencil, Save, Sparkles, Trash2, Type, X } from "lucide-react";
 import { useLocale } from "@/components/Providers";
 import { ProjectTabs } from "@/components/ProjectTabs";
 import { getProject, saveProject } from "@/lib/storage";
-import type { BookProject } from "@/lib/types";
+import type { BookProject, SceneAnnotation } from "@/lib/types";
+import { relocateTextAnnotations } from "@/lib/text-annotations";
 
 const MANUSCRIPT_KEY = "__manuscript__";
 
+type AnnotationAnchorDraft = { documentId: string; start: number; end: number; quote: string; prefix: string; suffix: string; annotationId?: string };
 type TranslationPath = Array<string | number>;
 type TranslationUnit = { path: TranslationPath; parts: string[] };
 
@@ -118,6 +120,8 @@ export default function ProjectStudioPage() {
   const [error, setError] = useState("");
   const [instruction, setInstruction] = useState("");
   const [rewriteProposal, setRewriteProposal] = useState<{ start: number; end: number; original: string; text: string; baseText: string; documentId: string } | null>(null);
+  const [annotationAnchor, setAnnotationAnchor] = useState<AnnotationAnchorDraft | null>(null);
+  const [annotationNote, setAnnotationNote] = useState("");
   const [selectedSceneId, setSelectedSceneId] = useState(MANUSCRIPT_KEY);
   const [showTranslation, setShowTranslation] = useState(false);
   const [translationTarget, setTranslationTarget] = useState<"fr" | "en" | "ru">("en");
@@ -141,6 +145,8 @@ export default function ProjectStudioPage() {
 
   const activeChapter = project?.chapters?.find((chapter) => chapter.scenes.some((scene) => scene.id === selectedSceneId));
   const activeScene = activeChapter?.scenes.find((scene) => scene.id === selectedSceneId);
+  const activeAnnotations = activeScene?.annotations || [];
+  const openAnnotationCount = activeChapter?.scenes.reduce((sum, scene) => sum + (scene.annotations || []).filter((annotation) => annotation.status === "open").length, 0) || 0;
   const currentText = selectedSceneId === MANUSCRIPT_KEY ? (project?.manuscript || "") : (activeScene?.text || "");
   const totalWords = useMemo(() => {
     if (!project) return 0;
@@ -171,17 +177,115 @@ export default function ProjectStudioPage() {
     if (!project) return;
     setRewriteProposal(null);
     if (selectedSceneId === MANUSCRIPT_KEY) {
-      update("manuscript", text);
+      const annotations = relocateTextAnnotations(project.manuscript || "", text, project.manuscriptAnnotations || []);
+      setProject({ ...project, manuscript: text, manuscriptAnnotations: annotations, updatedAt: new Date().toISOString() });
+      setSaved(false);
       return;
     }
     const chapters = project.chapters.map((chapter) => ({
       ...chapter,
       scenes: chapter.scenes.map((scene) => scene.id === selectedSceneId ? {
-        ...scene, text, status: text.trim() ? "draft" as const : "planned" as const,
+        ...scene,
+        text,
+        annotations: relocateTextAnnotations(scene.text || "", text, scene.annotations || []),
+        status: text.trim() ? "draft" as const : "planned" as const,
         wordCount: text.trim().split(/\s+/).filter(Boolean).length,
       } : scene),
     }));
     update("chapters", chapters);
+  }
+
+  function captureAnnotationSelection() {
+    const editor = manuscriptRef.current;
+    if (!editor || view !== "write" || busy || !activeScene) return;
+    const start = editor.selectionStart;
+    const end = editor.selectionEnd;
+    if (end <= start) return;
+    const quote = editor.value.slice(start, end);
+    if (!quote.trim()) return;
+    setAnnotationAnchor({
+      documentId: selectedSceneId,
+      start,
+      end,
+      quote,
+      prefix: editor.value.slice(Math.max(0, start - 120), start),
+      suffix: editor.value.slice(end, Math.min(editor.value.length, end + 120)),
+    });
+    setAnnotationNote("");
+  }
+
+  function openAnnotationEditor(annotation: SceneAnnotation) {
+    if (!activeScene) return;
+    setAnnotationAnchor({
+      documentId: selectedSceneId,
+      start: annotation.start,
+      end: annotation.end,
+      quote: annotation.quote,
+      prefix: annotation.prefix,
+      suffix: annotation.suffix,
+      annotationId: annotation.id,
+    });
+    setAnnotationNote(annotation.note);
+    const editor = manuscriptRef.current;
+    if (editor) {
+      editor.focus();
+      editor.setSelectionRange(annotation.start, annotation.end);
+    }
+  }
+
+  function saveAnnotation() {
+    if (!project || !activeScene || !annotationAnchor || !annotationNote.trim()) return;
+    if (annotationAnchor.documentId !== selectedSceneId || currentText.slice(annotationAnchor.start, annotationAnchor.end) !== annotationAnchor.quote) {
+      setError(tr("Le passage sélectionné a changé. Sélectionne-le à nouveau avant d'enregistrer la note.", "The selected passage has changed. Select it again before saving the note.", "Выбранный фрагмент изменился. Выделите его снова перед сохранением заметки."));
+      setAnnotationAnchor(null);
+      return;
+    }
+    const existing = activeScene.annotations || [];
+    const annotation: SceneAnnotation = {
+      id: annotationAnchor.annotationId || crypto.randomUUID(),
+      createdAt: existing.find((item) => item.id === annotationAnchor.annotationId)?.createdAt || new Date().toISOString(),
+      start: annotationAnchor.start,
+      end: annotationAnchor.end,
+      quote: annotationAnchor.quote,
+      prefix: annotationAnchor.prefix,
+      suffix: annotationAnchor.suffix,
+      note: annotationNote.trim(),
+      status: "open",
+    };
+    const annotations = annotationAnchor.annotationId
+      ? existing.map((item) => item.id === annotation.id ? annotation : item)
+      : [...existing, annotation];
+    const chapters = project.chapters.map((chapter) => ({
+      ...chapter,
+      scenes: chapter.scenes.map((scene) => scene.id === activeScene.id ? { ...scene, annotations } : scene),
+    }));
+    update("chapters", chapters);
+    setAnnotationAnchor(null);
+    setAnnotationNote("");
+    setError("");
+  }
+
+  function removeAnnotation(annotationId: string) {
+    if (!project || !activeScene) return;
+    const chapters = project.chapters.map((chapter) => ({
+      ...chapter,
+      scenes: chapter.scenes.map((scene) => scene.id === activeScene.id
+        ? { ...scene, annotations: (scene.annotations || []).filter((item) => item.id !== annotationId) }
+        : scene),
+    }));
+    update("chapters", chapters);
+    if (annotationAnchor?.annotationId === annotationId) {
+      setAnnotationAnchor(null);
+      setAnnotationNote("");
+    }
+  }
+
+  function jumpToAnnotation(annotation: SceneAnnotation) {
+    const editor = manuscriptRef.current;
+    if (!editor || annotation.status === "orphaned") return;
+    editor.focus();
+    editor.setSelectionRange(annotation.start, annotation.end);
+    setAnnotationAnchor(null);
   }
 
   async function save() {
@@ -386,7 +490,7 @@ export default function ProjectStudioPage() {
       </div>
 
       <div className="studio-document-picker">
-        <label><span>{tr("Document en cours", "Current document", "Текущий документ")}</span><select value={selectedSceneId} disabled={busy} onChange={(e) => { setSelectedSceneId(e.target.value); setRewriteProposal(null); }}>
+        <label><span>{tr("Document en cours", "Current document", "Текущий документ")}</span><select value={selectedSceneId} disabled={busy} onChange={(e) => { setSelectedSceneId(e.target.value); setRewriteProposal(null); setAnnotationAnchor(null); setAnnotationNote(""); }}>
           <option value={MANUSCRIPT_KEY}>{tr("Manuscrit libre", "Free manuscript", "Свободная рукопись")}</option>
           {(project.chapters || []).map((chapter) => <optgroup key={chapter.id} label={`${String(chapter.number).padStart(2, "0")} · ${chapter.title}`}>
             {chapter.scenes.map((scene) => <option key={scene.id} value={scene.id}>{scene.title}{scene.text?.trim() ? ` · ${tr("rédigée", "written", "написано")}` : ` · ${tr("à rédiger", "to write", "не написано")}`}</option>)}
