@@ -129,6 +129,7 @@ export default function CharactersPage() {
     <div className="project-page">
       <div className="page-topline"><Link href="/" className="back-link"><ArrowLeft size={15} /> {tr("Bibliothèque", "Library", "Библиотека")}</Link><span className="eyebrow">{project.title}</span></div>
       <ProjectTabs projectId={project.id} />
+      {saved && <div className="message message-success">{tr("Fiche enregistrée. Les références textuelles du projet ont été synchronisées.", "Character sheet saved. Text references across the project have been synchronized.", "Карточка персонажа сохранена. Текстовые упоминания в проекте синхронизированы.")}</div>}
       <div className="project-page-heading"><div><div className="eyebrow">{tr("BIBLE NARRATIVE", "CHARACTER BIBLE", "БИБЛИЯ ПЕРСОНАЖЕЙ")}</div><h1>{tr("Personnages", "Characters", "Персонажи")}</h1><p>{tr("Créez des personnages profonds et suivez leurs motivations, secrets et évolutions.", "Build layered characters and track their motivations, secrets and arcs.", "Создавайте многогранных персонажей и отслеживайте их мотивы, секреты и развитие.")}</p></div><button className="button button-secondary" onClick={() => { setDraft(emptyCharacter()); setSaved(false); setError(""); }}><Plus size={15} /> {tr("Ajouter", "Add character", "Добавить")}</button></div>
 
       {draft && (
