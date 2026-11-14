@@ -129,7 +129,7 @@ async function askWithGroq(prompt: string): Promise<string> {
  * Shared AI entry point used by all Atelier Roman generation routes.
  *
  * AI_PROVIDER=auto:
- * - Prefer Groq when GROQ_API_KEY is configured, otherwise use Gemini.
+ * - Prefer Gemini when GEMINI_API_KEY is configured, otherwise use Groq.
  * - Retry with the other configured provider only for rate limits or temporary server failures.
  *
  * AI_PROVIDER=gemini or AI_PROVIDER=groq forces that provider without fallback.
