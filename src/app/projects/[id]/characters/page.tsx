@@ -109,10 +109,13 @@ export default function CharactersPage() {
     setProject(updated);
     setDraft(null);
     setSaved(true);
-    setError("");
-    if (synchronized.changedReferences > 0) {
-      setBackupMessage("");
-    }
+    setError(synchronized.changedReferences > 0
+      ? tr(
+          `Personnage enregistré. ${synchronized.changedReferences} champ(s) du projet mis à jour avec le nouveau nom.`,
+          `Character saved. ${synchronized.changedReferences} project field(s) updated with the new name.`,
+          `Персонаж сохранён. Полей проекта обновлено: ${synchronized.changedReferences}.`,
+        )
+      : "");
   }
 
   async function removeCharacter(id: string) {
