@@ -487,22 +487,33 @@ export default function ChapterRevisionPage() {
         scenes: item.scenes.map((scene) => {
           const proposal = chosen.find((candidate) => candidate.sceneId === scene.id && validIds.includes(candidate.sceneId));
           if (!proposal) return scene;
+          const annotationIds = proposal.annotationIds || [];
+          const annotationNotes = (scene.annotations || [])
+            .filter((annotation) => annotationIds.includes(annotation.id))
+            .map((annotation) => "• " + annotation.quote + " — " + annotation.note)
+            .join("\\n");
           const revision: SceneRevision = {
             id: crypto.randomUUID(),
             createdAt: timestamp,
             originalText: scene.text,
             revisedText: proposal.proposedText,
-            authorNotes,
-            preserveNotes,
+            authorNotes: proposal.source === "annotations" ? annotationNotes : authorNotes,
+            preserveNotes: proposal.source === "annotations"
+              ? "All text outside the annotated passages was preserved exactly."
+              : preserveNotes,
             intensity,
             length,
-            action: "rewrite",
+            action: proposal.source === "annotations" ? "annotation" : "rewrite",
+            appliedAnnotationIds: annotationIds,
           };
           return {
             ...scene,
             text: proposal.proposedText,
             status: "draft" as const,
             wordCount: wordCount(proposal.proposedText),
+            annotations: (scene.annotations || []).map((annotation) => annotationIds.includes(annotation.id)
+              ? { ...annotation, status: "applied" as const }
+              : annotation),
             revisionHistory: [...(scene.revisionHistory || []), revision].slice(-5),
           };
         }),
@@ -581,6 +592,11 @@ export default function ChapterRevisionPage() {
           text: latestRevision.originalText,
           status: "draft" as const,
           wordCount: wordCount(latestRevision.originalText),
+          annotations: (currentScene.annotations || []).map((annotation) =>
+            (latestRevision.appliedAnnotationIds || []).includes(annotation.id)
+              ? { ...annotation, status: "open" as const }
+              : annotation,
+          ),
           revisionHistory: [...(currentScene.revisionHistory || []), historyEntry].slice(-5),
         }),
       });
