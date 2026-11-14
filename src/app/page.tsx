@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { ArrowUpRight, BookOpen, Clock3, Download, Plus, Search, Upload } from "lucide-react";
+import { ArrowUpRight, BookOpen, Clock3, Download, Plus, Search, Trash2, Upload } from "lucide-react";
 import { useLocale } from "@/components/Providers";
-import { getProjects, saveProject } from "@/lib/storage";
+import { deleteProject, getProjects, saveProject } from "@/lib/storage";
 import type { BookProject } from "@/lib/types";
 
 export default function LibraryPage() {
@@ -26,6 +26,23 @@ export default function LibraryPage() {
 
   const number = new Intl.NumberFormat(locale === "fr" ? "fr-FR" : locale === "ru" ? "ru-RU" : "en-US");
   const dateLocale = locale === "fr" ? "fr-FR" : locale === "ru" ? "ru-RU" : "en-US";
+
+  async function removeProject(project: BookProject) {
+    const title = project.title?.trim() || (locale === "fr" ? "ce roman" : locale === "ru" ? "этот роман" : "this novel");
+    const prompt = locale === "fr"
+      ? `Supprimer définitivement « ${title} » de cette bibliothèque ? Cette action ne peut pas être annulée.`
+      : locale === "ru"
+        ? `Безвозвратно удалить « ${title} » из библиотеки? Это действие нельзя отменить.`
+        : `Permanently delete “${title}” from this library? This cannot be undone.`;
+    if (!window.confirm(prompt)) return;
+    try {
+      await deleteProject(project.id);
+      setProjects((current) => current.filter((item) => item.id !== project.id));
+      setBackupMessage(locale === "fr" ? "Roman supprimé." : locale === "ru" ? "Роман удалён." : "Novel deleted.");
+    } catch {
+      setBackupMessage(locale === "fr" ? "Impossible de supprimer ce roman." : locale === "ru" ? "Не удалось удалить роман." : "Could not delete this novel.");
+    }
+  }
 
   async function exportBackup() {
     const all = await getProjects();
@@ -111,7 +128,8 @@ export default function LibraryPage() {
       ) : (
         <div className="project-grid">
           {filtered.map((project) => (
-            <Link href={`/projects/${project.id}`} key={project.id} className="project-card">
+            <div key={project.id} className="project-card-wrap">
+            <Link href={`/projects/${project.id}`} className="project-card">
               <div className="project-cover">
                 <div className="cover-grain" />
                 <span className="cover-kicker">{t("novelByYou")}</span>
@@ -129,6 +147,16 @@ export default function LibraryPage() {
                 <div className="project-updated"><Clock3 size={12} /> {t("updated")} {new Date(project.updatedAt).toLocaleDateString(dateLocale)}</div>
               </div>
             </Link>
+            <button
+              type="button"
+              className="project-delete-button"
+              title={locale === "fr" ? "Supprimer ce roman" : locale === "ru" ? "Удалить роман" : "Delete this novel"}
+              aria-label={locale === "fr" ? "Supprimer ce roman" : locale === "ru" ? "Удалить роман" : "Delete this novel"}
+              onClick={() => void removeProject(project)}
+            >
+              <Trash2 size={16} />
+            </button>
+            </div>
           ))}
         </div>
       )}
