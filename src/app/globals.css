@@ -663,3 +663,42 @@ input::placeholder, textarea::placeholder { color: #667168; }
 @media (prefers-reduced-motion:reduce) {
  .idea-open-book,.atelier-card { animation:none!important; }
 }
+
+
+/* Library project deletion control */
+.project-card-wrap {
+  position: relative;
+  min-width: 0;
+}
+.project-card-wrap > .project-card {
+  height: 100%;
+}
+.project-delete-button {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 3;
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  color: #f5e9e4;
+  background: rgba(28, 20, 25, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 10px;
+  cursor: pointer;
+  opacity: 0.78;
+  transition: opacity 160ms ease, background 160ms ease, transform 160ms ease;
+}
+.project-delete-button:hover,
+.project-delete-button:focus-visible {
+  opacity: 1;
+  background: #8b3939;
+  transform: translateY(-1px);
+}
+@media (max-width: 640px) {
+  .project-delete-button {
+    opacity: 1;
+  }
+}
