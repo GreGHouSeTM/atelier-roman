@@ -15,6 +15,12 @@ type RewriteInput = {
   intensity?: "light" | "deep" | "bold";
   length?: "shorter" | "similar" | "longer";
   contextScenes?: ContextScene[];
+  editorialReview?: {
+    overallAssessment?: string;
+    strengths?: string[];
+    issues?: Array<{ severity?: string; title?: string; analysis?: string; suggestion?: string }>;
+    revisionPriorities?: string[];
+  };
 };
 
 function limit(value: unknown, max: number): string {
@@ -136,7 +142,9 @@ export async function POST(request: Request) {
       JSON.stringify(previousScenes.map((item) => ({ title: item.title, summary: item.summary, text: item.text })), null, 2),
       "FOLLOWING SCENES (use to preserve continuity and avoid duplicating their events):",
       JSON.stringify(followingScenes.map((item) => ({ title: item.title, summary: item.summary, text: item.text.slice(0, 1800) })), null, 2),
-      "AUTHOR'S PERSONAL FEEDBACK:",
+      "EDITORIAL DIAGNOSIS FROM THE PREVIOUS REVIEW (use as guidance, not as absolute truth):",
+      JSON.stringify(body.editorialReview || null, null, 2).slice(0, 6500),
+      "AUTHOR'S PERSONAL FEEDBACK (this takes priority over the AI diagnosis):",
       authorNotes || "No specific comments. Improve only what genuinely needs improvement while respecting the original scene.",
       "WHAT MUST REMAIN UNTOUCHED:",
       preserveNotes || "Preserve all plot facts, character identities, key information, narrative point of view, tense and the scene's place in the chapter.",
