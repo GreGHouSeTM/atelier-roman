@@ -143,7 +143,7 @@ export default function AtelierPage() {
     try {
       const response = await fetch("/api/ai/generate-character", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ project, instruction, existing: project.characters || [] }),
+        body: JSON.stringify({ project, draft: characterDraft, instruction, existing: project.characters || [] }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "AI_ERROR");
