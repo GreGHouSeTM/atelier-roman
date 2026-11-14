@@ -4,7 +4,7 @@ import type { BookProject, Character, Location } from "@/lib/types";
 
 export const runtime = "nodejs";
 
-const characterFields = new Set<keyof Character>(["name", "role", "age", "gender", "profession", "appearance", "personality", "motivation", "fear", "flaw", "secret", "arc", "voice", "notes"]);
+const characterFields = new Set<keyof Character>(["name", "firstName", "lastName", "role", "age", "gender", "profession", "appearance", "personality", "motivation", "fear", "flaw", "secret", "arc", "voice", "notes"]);
 const locationFields = new Set<keyof Location>(["name", "type", "description", "atmosphere", "history", "rules", "notes"]);
 
 export async function POST(request: Request) {
