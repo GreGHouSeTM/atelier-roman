@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
 import {
   AlertCircle, AlertTriangle, ArrowLeft, Check, CheckCircle2, LoaderCircle,
-  PlusCircle, Search, Sparkles, X,
+  Search, Sparkles, X,
 } from "lucide-react";
 import { useLocale } from "@/components/Providers";
 import { ProjectTabs } from "@/components/ProjectTabs";
