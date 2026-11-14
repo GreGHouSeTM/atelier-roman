@@ -306,7 +306,7 @@ export default function AtelierPage() {
         <label htmlFor={`atelier-character-${key}`}>{label}</label>
         <button type="button" className="field-ai-button" disabled={busy || busyField !== null} onClick={() => suggestCharacterField(key, label)}>
           {busyField === key ? <LoaderCircle size={12} className="spin" /> : <Sparkles size={12} />}
-          {tr("Proposer", "Suggest", "Предложить")}
+          {String(characterDraft?.[key] || "").trim() ? tr("Remplacer", "Replace", "Заменить") : tr("Proposer", "Suggest", "Предложить")}
         </button>
       </div>
       {multiline
