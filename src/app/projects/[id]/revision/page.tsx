@@ -432,8 +432,6 @@ export default function ChapterRevisionPage() {
 
   async function restorePreviousVersion(sceneId: string, revision: SceneRevision) {
     if (!project || restoringSceneId) return;
-    const scene = chapter?.scenes.find((item) => item.id === sceneId);
-    if (!scene) return;
     if (!window.confirm(tr(
       "Restaurer le texte qui précédait cette révision ? Le texte actuel sera lui aussi conservé dans l'historique.",
       "Restore the text that existed before this revision? The current text will also be preserved in history.",
@@ -443,33 +441,40 @@ export default function ChapterRevisionPage() {
     setRestoringSceneId(sceneId);
     setSaveError("");
     try {
+      const latestProject = await getProject(project.id);
+      if (!latestProject) throw new Error("PROJECT_NOT_FOUND");
+      const latestChapter = latestProject.chapters.find((item) => item.id === chapterId);
+      const scene = latestChapter?.scenes.find((item) => item.id === sceneId);
+      const latestRevision = scene?.revisionHistory?.find((item) => item.id === revision.id);
+      if (!scene || !latestRevision) throw new Error("REVISION_NOT_FOUND");
+
       const timestamp = new Date().toISOString();
       const historyEntry: SceneRevision = {
         id: crypto.randomUUID(),
         createdAt: timestamp,
         originalText: scene.text,
-        revisedText: revision.originalText,
+        revisedText: latestRevision.originalText,
         authorNotes: tr("Restauration de la version précédente.", "Restored previous version.", "Восстановлена предыдущая версия."),
         preserveNotes: "",
         intensity: "light",
         length: "similar",
         action: "restore",
       };
-      const updatedChapters = project.chapters.map((item) => item.id !== chapterId ? item : {
+      const updatedChapters = latestProject.chapters.map((item) => item.id !== latestChapter.id ? item : {
         ...item,
         scenes: item.scenes.map((currentScene) => currentScene.id !== sceneId ? currentScene : {
           ...currentScene,
-          text: revision.originalText,
+          text: latestRevision.originalText,
           status: "draft" as const,
-          wordCount: wordCount(revision.originalText),
+          wordCount: wordCount(latestRevision.originalText),
           revisionHistory: [...(currentScene.revisionHistory || []), historyEntry].slice(-5),
         }),
       });
       const allText = updatedChapters.flatMap((item) => item.scenes).map((item) => item.text || "").join(" ");
       const updated: BookProject = {
-        ...project,
+        ...latestProject,
         chapters: updatedChapters,
-        wordCount: [project.manuscript || "", allText].join(" ").trim().split(/\s+/).filter(Boolean).length,
+        wordCount: [latestProject.manuscript || "", allText].join(" ").trim().split(/\\s+/).filter(Boolean).length,
         updatedAt: timestamp,
       };
       await saveProject(updated);
