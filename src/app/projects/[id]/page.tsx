@@ -514,7 +514,7 @@ export default function ProjectStudioPage() {
 
       <div className={`manuscript-stage ${view === "book" ? "book-preview-stage" : ""}`}>
         {view === "write" ? (
-          <textarea ref={manuscriptRef} className="manuscript-textarea" value={currentText} readOnly={busy} onMouseUp={captureAnnotationSelection} onKeyUp={captureAnnotationSelection} onChange={(e) => updateCurrentText(e.target.value)} placeholder={tr("Votre histoire commence ici… Écrivez librement ou demandez à l'IA de continuer.", "Your story begins here… Write freely or ask AI to continue.", "Ваша история начинается здесь… Пишите сами или попросите ИИ продолжить.")} />
+          <textarea ref={manuscriptRef} className="manuscript-textarea" value={currentText} readOnly={busy} onMouseUp={captureAnnotationSelection} onKeyUp={captureAnnotationSelection} onSelect={captureAnnotationSelection} onChange={(e) => updateCurrentText(e.target.value)} placeholder={tr("Votre histoire commence ici… Écrivez librement ou demandez à l'IA de continuer.", "Your story begins here… Write freely or ask AI to continue.", "Ваша история начинается здесь… Пишите сами или попросите ИИ продолжить.")} />
         ) : (
           <article className="book-preview">
             <div className="book-chapter-label">{activeChapter ? `${tr("CHAPITRE", "CHAPTER", "ГЛАВА")} ${activeChapter.number}` : tr("MANUSCRIT", "MANUSCRIPT", "РУКОПИСЬ")}</div>
