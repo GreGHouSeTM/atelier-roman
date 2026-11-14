@@ -334,6 +334,102 @@ export default function ChapterRevisionPage() {
     }
   }
 
+  async function rewriteAnnotatedPassages() {
+    if (!project || !chapter || busyRef.current || !pendingAnnotationCount) return;
+    const scenesToRewrite = chapter.scenes.filter((scene) =>
+      (scene.annotations || []).some((annotation) =>
+        annotation.status === "open" && Boolean(resolveAnnotationRange(scene.text || "", annotation)),
+      ),
+    );
+    if (!scenesToRewrite.length) return;
+
+    const replacingIds = scenesToRewrite.filter((scene) =>
+      currentProposals.some((proposal) => proposal.sceneId === scene.id),
+    );
+    if (replacingIds.length && !window.confirm(tr(
+      "Une proposition existe déjà pour certaines scènes annotées. Les nouvelles propositions remplaceront les anciennes, sans modifier le texte original. Continuer ?",
+      "Some annotated scenes already have proposals. New proposals will replace them without changing the original text. Continue?",
+      "Для некоторых сцен с заметками уже есть предложения. Новые предложения заменят их, не изменяя исходный текст. Продолжить?",
+    ))) return;
+
+    busyRef.current = true;
+    setRewriteBusy(true);
+    setRewriteError("");
+    setSaveError("");
+    setNotice("");
+    const baseProject = project;
+    const baseChapter = chapter;
+
+    try {
+      for (let index = 0; index < scenesToRewrite.length; index += 1) {
+        if (stopRef.current) break;
+        const scene = scenesToRewrite[index];
+        setRewriteProgress(tr(
+          "Traitement des notes " + (index + 1) + " / " + scenesToRewrite.length + " : " + scene.title,
+          "Rewriting annotated passages " + (index + 1) + " / " + scenesToRewrite.length + ": " + scene.title,
+          "Обработка заметок " + (index + 1) + " / " + scenesToRewrite.length + ": " + scene.title,
+        ));
+
+        const response = await fetch("/api/ai/rewrite-annotations", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            project: compactProjectContext(baseProject, baseChapter.id),
+            chapterId: baseChapter.id,
+            sceneId: scene.id,
+          }),
+        });
+        const data = await response.json();
+        if (!response.ok) {
+          if (data.error === "ANNOTATION_ANCHOR_UNRESOLVED") {
+            throw new Error(tr(
+              "Un passage annoté a changé et ne peut plus être retrouvé avec certitude. Ouvre sa note dans le Studio, puis sélectionne à nouveau le passage.",
+              "An annotated passage has changed and can no longer be located safely. Open its note in the Studio and select the passage again.",
+              "Аннотированный фрагмент изменился и не может быть найден однозначно. Откройте заметку в Студии и выделите фрагмент заново.",
+            ));
+          }
+          throw new Error(data.message || data.error || "ANNOTATED_REWRITE_FAILED");
+        }
+        const proposedText = String(data.text || "").trim();
+        const annotationIds = Array.isArray(data.annotationIds) ? data.annotationIds.filter((id: unknown): id is string => typeof id === "string") : [];
+        if (!proposedText || !annotationIds.length) throw new Error("ANNOTATED_REWRITE_INCOMPLETE");
+
+        const proposal: ProposedScene = {
+          chapterId: baseChapter.id,
+          sceneId: scene.id,
+          title: scene.title,
+          originalText: scene.text,
+          proposedText,
+          selected: true,
+          applied: false,
+          stale: false,
+          source: "annotations",
+          annotationIds,
+        };
+        setProposals((current) => [
+          ...current.filter((item) => !(item.chapterId === baseChapter.id && item.sceneId === scene.id && !item.applied)),
+          proposal,
+        ]);
+      }
+
+      setNotice(stopRef.current
+        ? tr("Traitement interrompu. Les propositions déjà préparées restent disponibles.", "Processing paused. Proposals already prepared remain available.", "Обработка приостановлена. Подготовленные предложения сохранены.")
+        : tr("Toutes les propositions liées aux notes sont prêtes. Seuls les extraits annotés ont été modifiés dans les propositions ; le texte original reste intact.", "All note-based proposals are ready. Only annotated passages were changed in the proposals; the original text remains untouched.", "Все предложения по заметкам готовы. В предложениях изменены только отмеченные фрагменты; исходный текст не затронут."));
+    } catch (error) {
+      setRewriteError(error instanceof Error ? error.message : "ANNOTATED_REWRITE_FAILED");
+      setNotice(tr(
+        "Les propositions déjà préparées sont conservées. Corrige les notes concernées puis relance le traitement.",
+        "Proposals already prepared have been kept. Fix the affected notes and run the process again.",
+        "Уже подготовленные предложения сохранены. Исправьте проблемные заметки и запустите обработку снова.",
+      ));
+    } finally {
+      setRewriteBusy(false);
+      setRewriteProgress("");
+      busyRef.current = false;
+      stopRef.current = false;
+    }
+  }
+
   function requestStopRewrite() {
     stopRef.current = true;
     setRewriteProgress(tr(
