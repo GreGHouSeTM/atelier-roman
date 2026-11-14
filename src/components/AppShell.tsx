@@ -14,6 +14,8 @@ type ProviderHealth = {
   status: ProviderStatus;
   latencyMs?: number;
   model?: string;
+  detail?: string;
+  keyConfigured: boolean;
 };
 
 const nav = [
@@ -130,6 +132,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                           <strong>{providerName}</strong>
                           <span>{apiTesting && !result ? tr("Test en cours…", "Testing…", "Проверка…") : result ? providerStatusLabel(result.status) : tr("Pas encore testé", "Not tested yet", "Ещё не проверено")}</span>
                           {result?.model && <small>{result.model}{typeof result.latencyMs === "number" ? ` · ${result.latencyMs} ms` : ""}</small>}
+                          {result?.detail && <small className="api-provider-detail">{result.detail}</small>}
                         </div>
                         {result?.status === "valid" && <CheckCircle2 size={16} className="api-status-icon success" />}
                         {result && !["valid", "missing"].includes(result.status) && <CircleAlert size={16} className="api-status-icon warning" />}
