@@ -71,7 +71,9 @@ Le MOBI est un format ancien ; l'EPUB est le format numérique principal. La con
    GROQ_MODEL=openai/gpt-oss-120b
    ```
 
-   Ou laisser `AI_PROVIDER=auto`, renseigner les clés des deux fournisseurs et laisser Atelier Roman utiliser Gemini en priorité, puis Groq en secours en cas de limitation temporaire ou de quota. Pour forcer Gemini, utiliser `AI_PROVIDER=gemini`.
+   Ou laisser `AI_PROVIDER=auto`, renseigner les clés des deux fournisseurs et laisser Atelier Roman utiliser Gemini en priorité, puis Groq en secours si Gemini refuse la clé, le modèle ou la requête, ou si le service est temporairement indisponible. Pour forcer Gemini, utiliser `AI_PROVIDER=gemini`.
+
+   **Important :** les clés Gemini doivent provenir de [Google AI Studio](https://aistudio.google.com/apikey). Après chaque modification de `.env.local`, arrête complètement le serveur Atelier Roman (`STOP-ATELIER.vbs` ou `Ctrl+C`), puis relance-le. Le panneau `API IA` de l’application envoie un vrai court appel de test et affiche le motif technique si un fournisseur le refuse.
 
 6. Démarrer :
 
