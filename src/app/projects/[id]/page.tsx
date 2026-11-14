@@ -559,7 +559,8 @@ export default function ProjectStudioPage() {
                   <p>{annotation.note}</p>
                   <div className="scene-annotation-item-actions">
                     <span>{annotation.status === "open" ? tr("À traiter", "Pending", "Ожидает") : annotation.status === "applied" ? tr("Traité", "Applied", "Обработано") : tr("Passage à retrouver", "Passage not found", "Фрагмент не найден")}</span>
-                    {annotation.status !== "applied" && <button type="button" onClick={() => openAnnotationEditor(annotation)}><Pencil size={12}/>{tr("Modifier", "Edit", "Изменить")}</button>}
+                    {annotation.status === "open" && <button type="button" onClick={() => openAnnotationEditor(annotation)}><Pencil size={12}/>{tr("Modifier", "Edit", "Изменить")}</button>}
+                    {annotation.status === "orphaned" && <span className="scene-annotation-reanchor-hint">{tr("Supprime cette note, puis sélectionne à nouveau le passage.", "Delete this note, then select the passage again.", "Удалите заметку, затем снова выделите фрагмент.")}</span>}
                     <button type="button" onClick={() => removeAnnotation(annotation.id)}><Trash2 size={12}/>{tr("Supprimer", "Delete", "Удалить")}</button>
                   </div>
                 </article>
@@ -567,7 +568,14 @@ export default function ProjectStudioPage() {
             </div>
           )}
           {!activeAnnotations.length && !annotationAnchor && (
-            <p className="scene-annotation-hint">{tr("Sélectionne un passage dans le texte pour ajouter une note destinée à l'assistant IA.", "Select a passage in the text to add a note for the AI writing assistant.", "Выделите фрагмент текста, чтобы добавить заметку для ИИ-помощника.")}</p>
+            <div className="scene-annotation-empty">
+              <p className="scene-annotation-hint">{tr("Sélectionne un passage dans le texte pour ajouter une note destinée à l'assistant IA.", "Select a passage in the text to add a note for the AI writing assistant.", "Выделите фрагмент текста, чтобы добавить заметку для ИИ-помощника.")}</p>
+              {activeChapter && openAnnotationCount > 0 && (
+                <button type="button" className="button button-ai" onClick={() => router.push("/projects/" + project.id + "/revision?chapter=" + activeChapter.id)}>
+                  <Sparkles size={14}/>{tr("Réviser les " + openAnnotationCount + " notes du chapitre", "Review all " + openAnnotationCount + " chapter notes", "Обработать заметки главы: " + openAnnotationCount)}
+                </button>
+              )}
+            </div>
           )}
         </section>
       )}
