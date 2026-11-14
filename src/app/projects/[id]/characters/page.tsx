@@ -170,7 +170,7 @@ export default function CharactersPage() {
                                         : tr("Notes", "Notes", "Заметки"), Boolean(item.multiline)))}
           </div>
           {error && <div className="message message-error">{error}</div>}
-          <div className="entity-editor-footer"><button className="button button-ghost" onClick={() => setDraft(null)}>{tr("Annuler", "Cancel", "Отмена")}</button><button className="button button-primary" onClick={saveCharacter}><Save size={14} /> {tr("Enregistrer le personnage", "Save character", "Сохранить персонажа")}</button></div>
+          <div className="entity-editor-footer"><button className="button button-ghost" onClick={() => { setDraft(null); originalCharacterRef.current = null; }}>{tr("Annuler", "Cancel", "Отмена")}</button><button className="button button-primary" onClick={saveCharacter}><Save size={14} /> {tr("Enregistrer le personnage", "Save character", "Сохранить персонажа")}</button></div>
         </section>
       )}
 
@@ -182,7 +182,7 @@ export default function CharactersPage() {
           </article>
         ))}
       </div>
-      {!project.characters?.length && !draft && <div className="empty-state"><div className="empty-icon"><UserRound size={24} /></div><h3>{tr("Aucun personnage enregistré", "No characters yet", "Персонажей пока нет")}</h3><p>{tr("Ajoutez votre premier personnage ou laissez l'IA en imaginer un à partir du pitch.", "Add your first character or let AI create one from the story pitch.", "Добавьте первого персонажа или попросите ИИ создать его по описанию истории.")}</p><button className="button button-primary" onClick={() => setDraft(emptyCharacter())}><Plus size={15} /> {tr("Créer un personnage", "Create character", "Создать персонажа")}</button></div>}
+      {!project.characters?.length && !draft && <div className="empty-state"><div className="empty-icon"><UserRound size={24} /></div><h3>{tr("Aucun personnage enregistré", "No characters yet", "Персонажей пока нет")}</h3><p>{tr("Ajoutez votre premier personnage ou laissez l'IA en imaginer un à partir du pitch.", "Add your first character or let AI create one from the story pitch.", "Добавьте первого персонажа или попросите ИИ создать его по описанию истории.")}</p><button className="button button-primary" onClick={() => { originalCharacterRef.current = null; setDraft(emptyCharacter()); }}><Plus size={15} /> {tr("Créer un personnage", "Create character", "Создать персонажа")}</button></div>}
     </div>
   );
 }
