@@ -334,7 +334,7 @@ export default function ChapterRevisionPage() {
   }
 
   async function applyProposals(sceneIds = selectedProposals.map((item) => item.sceneId)) {
-    if (!project || !chapter || !sceneIds.length || applying) return;
+    if (!project || !sceneIds.length || applying) return;
     setApplying(true);
     setSaveError("");
     setNotice("");
@@ -342,14 +342,32 @@ export default function ChapterRevisionPage() {
       const chosen = currentProposals.filter((item) => sceneIds.includes(item.sceneId) && (item.selected || sceneIds.length === 1) && !item.stale);
       if (!chosen.length) return;
 
+      // Re-read IndexedDB immediately before applying. This prevents a stale
+      // revision page from overwriting an edit made in another tab.
+      const latestProject = await getProject(project.id);
+      if (!latestProject) throw new Error("PROJECT_NOT_FOUND");
+      const latestChapter = latestProject.chapters.find((item) => item.id === chapterId);
+      if (!latestChapter) throw new Error("CHAPTER_NOT_FOUND");
+
       const staleIds = chosen.filter((proposal) => {
-        const currentScene = chapter.scenes.find((scene) => scene.id === proposal.sceneId);
+        const currentScene = latestChapter.scenes.find((scene) => scene.id === proposal.sceneId);
         return !currentScene || currentScene.text !== proposal.originalText;
       }).map((item) => item.sceneId);
       const validIds = chosen.filter((proposal) => !staleIds.includes(proposal.sceneId)).map((item) => item.sceneId);
       const timestamp = new Date().toISOString();
 
-      const updatedChapters = project.chapters.map((item) => item.id !== chapter.id ? item : {
+      if (!validIds.length) {
+        setProject(latestProject);
+        setProposals((current) => current.map((item) => staleIds.includes(item.sceneId) && item.chapterId === chapterId ? { ...item, stale: true, selected: false } : item));
+        setSaveError(tr(
+          "Aucune proposition n'a été appliquée : le texte enregistré a changé depuis la génération. Relance la réécriture pour cette scène.",
+          "Nothing was applied: the saved text changed after generation. Run the rewrite again for that scene.",
+          "Предложения не применены: сохранённый текст изменился после генерации. Запустите переписывание этой сцены снова.",
+        ));
+        return;
+      }
+
+      const updatedChapters = latestProject.chapters.map((item) => item.id !== latestChapter.id ? item : {
         ...item,
         status: "draft" as const,
         scenes: item.scenes.map((scene) => {
@@ -376,20 +394,10 @@ export default function ChapterRevisionPage() {
         }),
       });
 
-      if (!validIds.length) {
-        setProposals((current) => current.map((item) => staleIds.includes(item.sceneId) ? { ...item, stale: true, selected: false } : item));
-        setSaveError(tr(
-          "Aucune proposition n'a été appliquée : le texte original a changé depuis la génération. Relance la réécriture pour cette scène.",
-          "Nothing was applied: the original text changed after generation. Run the rewrite again for that scene.",
-          "Предложения не применены: исходный текст изменился после генерации. Запустите переписывание этой сцены снова.",
-        ));
-        return;
-      }
-
       const sceneText = updatedChapters.flatMap((item) => item.scenes).map((scene) => scene.text || "").join(" ");
-      const wordTotal = [project.manuscript || "", sceneText].join(" ").trim().split(/\s+/).filter(Boolean).length;
+      const wordTotal = [latestProject.manuscript || "", sceneText].join(" ").trim().split(/\\s+/).filter(Boolean).length;
       const updated: BookProject = {
-        ...project,
+        ...latestProject,
         chapters: updatedChapters,
         wordCount: wordTotal,
         status: "editing",
@@ -397,9 +405,9 @@ export default function ChapterRevisionPage() {
       };
       await saveProject(updated);
       setProject(updated);
-      setProposals((current) => current.map((item) => validIds.includes(item.sceneId) && item.chapterId === chapter.id
+      setProposals((current) => current.map((item) => validIds.includes(item.sceneId) && item.chapterId === latestChapter.id
         ? { ...item, applied: true, selected: false }
-        : staleIds.includes(item.sceneId) && item.chapterId === chapter.id
+        : staleIds.includes(item.sceneId) && item.chapterId === latestChapter.id
           ? { ...item, stale: true, selected: false }
           : item));
       setReviewState(null);
