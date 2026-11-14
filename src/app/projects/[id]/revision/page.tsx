@@ -333,9 +333,10 @@ export default function ChapterRevisionPage() {
     }
   }
 
-  async function rewriteAnnotatedPassages() {
+  async function rewriteAnnotatedPassages(targetSceneIds?: string[]) {
     if (!project || !chapter || busyRef.current || !pendingAnnotationCount) return;
     const scenesToRewrite = chapter.scenes.filter((scene) =>
+      (!targetSceneIds || targetSceneIds.includes(scene.id)) &&
       (scene.annotations || []).some((annotation) =>
         annotation.status === "open" && Boolean(resolveAnnotationRange(scene.text || "", annotation)),
       ),
@@ -881,16 +882,33 @@ export default function ChapterRevisionPage() {
                           <input type="checkbox" checked={proposal.selected} disabled={proposal.stale || applying || rewriteBusy} onChange={(event) => toggleProposal(proposal.sceneId, event.target.checked)} />
                           <strong>{proposal.title}</strong>
                         </label>
-                        <span>{proposal.stale ? tr("Source modifiée", "Source changed", "Источник изменён") : tr("En attente de validation", "Awaiting approval", "Ожидает подтверждения")}</span>
+                        <span>{proposal.stale
+                          ? tr("Source modifiée", "Source changed", "Источник изменён")
+                          : proposal.source === "annotations"
+                            ? tr("Réécriture ciblée · " + (proposal.annotationIds?.length || 0) + " note(s)", "Targeted rewrite · " + (proposal.annotationIds?.length || 0) + " note(s)", "Точечная правка · " + (proposal.annotationIds?.length || 0) + " заметок")
+                            : tr("Réécriture complète", "Full scene rewrite", "Полная переработка сцены")}</span>
                       </div>
+                      {proposal.source === "annotations" && (
+                        <div className="revision-annotation-applied-preview">
+                          <strong>{tr("Consignes prises en compte", "Notes addressed", "Учтённые заметки")}</strong>
+                          {(chapter.scenes.find((scene) => scene.id === proposal.sceneId)?.annotations || [])
+                            .filter((annotation) => (proposal.annotationIds || []).includes(annotation.id))
+                            .map((annotation) => (
+                              <div key={annotation.id}>
+                                <blockquote>{annotation.quote}</blockquote>
+                                <p>{annotation.note}</p>
+                              </div>
+                            ))}
+                        </div>
+                      )}
                       {proposal.stale && <p className="revision-stale-note">{tr("Le texte original a changé depuis la génération. Cette proposition ne peut plus être appliquée ; génère-en une nouvelle.", "The original text changed after generation. This proposal cannot be applied; prepare a new one.", "Исходный текст изменился после генерации. Это предложение нельзя применить; создайте новое.")}</p>}
                       <div className="revision-compare-columns">
                         <div className="revision-version original"><div><span>{tr("VERSION ACTUELLE", "CURRENT VERSION", "ТЕКУЩАЯ ВЕРСИЯ")}</span><small>{wordCount(proposal.originalText).toLocaleString()} {tr("mots", "words", "слов")}</small></div><p>{proposal.originalText}</p></div>
                         <div className="revision-version proposed"><div><span>{tr("PROPOSITION DE L'IA", "AI PROPOSAL", "ПРЕДЛОЖЕНИЕ ИИ")}</span><small>{wordCount(proposal.proposedText).toLocaleString()} {tr("mots", "words", "слов")}</small></div><p>{proposal.proposedText}</p></div>
                       </div>
                       <div className="revision-scene-actions">
-                        <button className="button button-secondary" onClick={() => prepareRewrite([proposal.sceneId])} disabled={rewriteBusy || applying || proposal.stale}>
-                          <RefreshIcon/> {tr("Régénérer cette scène", "Rewrite this scene again", "Переписать эту сцену ещё раз")}
+                        <button className="button button-secondary" onClick={() => proposal.source === "annotations" ? rewriteAnnotatedPassages([proposal.sceneId]) : prepareRewrite([proposal.sceneId])} disabled={rewriteBusy || applying || proposal.stale}>
+                          <RefreshIcon/> {proposal.source === "annotations" ? tr("Retraiter les notes", "Reprocess these notes", "Повторить обработку заметок") : tr("Régénérer cette scène", "Rewrite this scene again", "Переписать эту сцену ещё раз")}
                         </button>
                         <button className="button button-primary" onClick={() => applyProposals([proposal.sceneId])} disabled={applying || rewriteBusy || proposal.stale}>
                           <Check size={14}/> {tr("Accepter cette scène", "Accept this scene", "Принять эту сцену")}
