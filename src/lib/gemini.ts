@@ -142,8 +142,10 @@ export async function askGemini(prompt: string): Promise<string> {
   if (preference === "gemini") return askWithGemini(prompt);
   if (preference === "groq") return askWithGroq(prompt);
 
-  const primary: ProviderName = hasGroq ? "Groq" : "Gemini";
-  const secondary: ProviderName = primary === "Groq" ? "Gemini" : "Groq";
+  // Gemini is the preferred provider. Groq is used only when Gemini is not configured
+  // or as a fallback after a rate limit / temporary provider failure.
+  const primary: ProviderName = hasGemini ? "Gemini" : "Groq";
+  const secondary: ProviderName = primary === "Gemini" ? "Groq" : "Gemini";
   const hasPrimary = primary === "Groq" ? hasGroq : hasGemini;
   const hasSecondary = secondary === "Groq" ? hasGroq : hasGemini;
 
