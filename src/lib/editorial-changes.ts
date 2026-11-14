@@ -41,7 +41,7 @@ const projectFields = new Set([
   "originalIdea", "manuscript",
 ]);
 const characterFields = new Set([
-  "name", "firstName", "lastName", "role", "age", "gender", "profession", "appearance",
+  "role", "age", "gender", "profession", "appearance",
   "personality", "motivation", "fear", "flaw", "secret", "arc", "voice", "notes",
 ]);
 const chapterFields = new Set(["title", "summary", "objective", "turningPoint"]);
