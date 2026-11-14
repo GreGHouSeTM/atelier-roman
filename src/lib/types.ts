@@ -98,6 +98,8 @@ export type TimelineEvent = {
 };
 
 export type BookProject = BookDraft & {
+  /** The author's original free-form idea, kept separate from AI-polished pitch/synopsis. */
+  originalIdea?: string;
   id: string;
   createdAt: string;
   updatedAt: string;
