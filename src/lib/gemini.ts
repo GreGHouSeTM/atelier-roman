@@ -1,29 +1,180 @@
 import { GoogleGenAI } from "@google/genai";
 
-let client: GoogleGenAI | undefined;
+type ProviderName = "Gemini" | "Groq";
+type ProviderPreference = "auto" | "gemini" | "groq";
 
-function getClient() {
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) throw new Error("GEMINI_API_KEY_MISSING");
-  if (!client) client = new GoogleGenAI({ apiKey });
-  return client;
+class AIProviderError extends Error {
+  constructor(
+    public readonly provider: ProviderName | "Auto",
+    public readonly status: number,
+    message: string,
+  ) {
+    super(message);
+    this.name = "AIProviderError";
+  }
 }
 
-export async function askGemini(prompt: string) {
-  const model = process.env.GEMINI_MODEL || "gemini-3.8-flash";
-  const response = await getClient().interactions.create({
-    model,
-    input: prompt,
-    // Atelier Roman keeps its own narrative memory; it does not need Gemini-side conversation history.
-    store: false,
-  });
-  const text = response.output_text?.trim();
-  if (!text) throw new Error("EMPTY_AI_RESPONSE");
-  return text;
+let geminiClient: GoogleGenAI | undefined;
+
+function getProviderPreference(): ProviderPreference {
+  const value = process.env.AI_PROVIDER?.trim().toLowerCase();
+  return value === "gemini" || value === "groq" || value === "auto" ? value : "auto";
+}
+
+function getErrorMessage(error: unknown): string {
+  if (error instanceof Error) return error.message;
+  if (typeof error === "string") return error;
+  try {
+    return JSON.stringify(error);
+  } catch {
+    return "Unknown provider error";
+  }
+}
+
+function getErrorStatus(error: unknown): number {
+  if (error instanceof AIProviderError) return error.status;
+
+  const candidate = error as {
+    status?: unknown;
+    statusCode?: unknown;
+    code?: unknown;
+    response?: { status?: unknown };
+    message?: unknown;
+  };
+  const rawStatus = candidate?.status ?? candidate?.statusCode ?? candidate?.response?.status;
+  const status = Number(rawStatus);
+  if (Number.isInteger(status) && status >= 400 && status <= 599) return status;
+
+  const message = getErrorMessage(error);
+  if (/429|rate.?limit|quota|resource_exhausted|too many requests/i.test(message)) return 429;
+  if (/401|unauthorized|invalid api key/i.test(message)) return 401;
+  if (/403|forbidden|permission denied/i.test(message)) return 403;
+  if (/503|502|504|temporarily unavailable|service unavailable|overloaded/i.test(message)) return 503;
+  return 502;
+}
+
+function asProviderError(provider: ProviderName, error: unknown): AIProviderError {
+  if (error instanceof AIProviderError) return error;
+  return new AIProviderError(provider, getErrorStatus(error), getErrorMessage(error));
+}
+
+function isTemporaryProviderFailure(error: unknown): boolean {
+  const status = getErrorStatus(error);
+  return status === 429 || status >= 500;
+}
+
+async function askWithGemini(prompt: string): Promise<string> {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    throw new AIProviderError("Gemini", 503, "GEMINI_API_KEY_MISSING");
+  }
+
+  try {
+    if (!geminiClient) geminiClient = new GoogleGenAI({ apiKey });
+    const model = process.env.GEMINI_MODEL || "gemini-3.8-flash";
+    const response = await geminiClient.interactions.create({
+      model,
+      input: prompt,
+      // Atelier Roman keeps its own narrative memory; it does not need provider-side conversation history.
+      store: false,
+    });
+    const text = response.output_text?.trim();
+    if (!text) throw new AIProviderError("Gemini", 502, "EMPTY_AI_RESPONSE");
+    return text;
+  } catch (error) {
+    throw asProviderError("Gemini", error);
+  }
+}
+
+async function askWithGroq(prompt: string): Promise<string> {
+  const apiKey = process.env.GROQ_API_KEY;
+  if (!apiKey) {
+    throw new AIProviderError("Groq", 503, "GROQ_API_KEY_MISSING");
+  }
+
+  const model = process.env.GROQ_MODEL || "openai/gpt-oss-120b";
+
+  try {
+    const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify({
+        model,
+        messages: [{ role: "user", content: prompt }],
+      }),
+      cache: "no-store",
+    });
+
+    const payload = await response.json().catch(() => null) as
+      | { choices?: Array<{ message?: { content?: string | null } }>; error?: { message?: string } }
+      | null;
+
+    if (!response.ok) {
+      const detail = payload?.error?.message || `HTTP ${response.status}`;
+      throw new AIProviderError("Groq", response.status, detail);
+    }
+
+    const text = payload?.choices?.[0]?.message?.content?.trim();
+    if (!text) throw new AIProviderError("Groq", 502, "EMPTY_AI_RESPONSE");
+    return text;
+  } catch (error) {
+    throw asProviderError("Groq", error);
+  }
+}
+
+/**
+ * Shared AI entry point used by all Atelier Roman generation routes.
+ *
+ * AI_PROVIDER=auto:
+ * - Prefer Groq when GROQ_API_KEY is configured, otherwise use Gemini.
+ * - Retry with the other configured provider only for rate limits or temporary server failures.
+ *
+ * AI_PROVIDER=gemini or AI_PROVIDER=groq forces that provider without fallback.
+ */
+export async function askGemini(prompt: string): Promise<string> {
+  const preference = getProviderPreference();
+  const hasGemini = Boolean(process.env.GEMINI_API_KEY);
+  const hasGroq = Boolean(process.env.GROQ_API_KEY);
+
+  if (preference === "gemini") return askWithGemini(prompt);
+  if (preference === "groq") return askWithGroq(prompt);
+
+  const primary: ProviderName = hasGroq ? "Groq" : "Gemini";
+  const secondary: ProviderName = primary === "Groq" ? "Gemini" : "Groq";
+  const hasPrimary = primary === "Groq" ? hasGroq : hasGemini;
+  const hasSecondary = secondary === "Groq" ? hasGroq : hasGemini;
+
+  if (!hasPrimary) {
+    if (hasSecondary) return secondary === "Groq" ? askWithGroq(prompt) : askWithGemini(prompt);
+    throw new AIProviderError("Auto", 503, "AI_KEYS_MISSING: configure GEMINI_API_KEY or GROQ_API_KEY in .env.local");
+  }
+
+  const ask = (provider: ProviderName) => provider === "Groq" ? askWithGroq(prompt) : askWithGemini(prompt);
+
+  try {
+    return await ask(primary);
+  } catch (primaryError) {
+    if (!hasSecondary || !isTemporaryProviderFailure(primaryError)) throw primaryError;
+
+    console.warn(`[Atelier Roman] ${primary} is temporarily unavailable; trying ${secondary}.`);
+    try {
+      return await ask(secondary);
+    } catch (secondaryError) {
+      const details = `${primary}: ${getErrorMessage(primaryError)} | ${secondary}: ${getErrorMessage(secondaryError)}`;
+      throw new AIProviderError("Auto", getErrorStatus(secondaryError), `AI_ALL_PROVIDERS_FAILED: ${details}`);
+    }
+  }
+}
+
+export function getAIHttpStatus(error: unknown): number {
+  return getErrorStatus(error);
 }
 
 export function extractJson<T>(text: string): T {
-  const cleaned = text.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "").trim();
+  const cleaned = text.replace(/^\x60\x60\x60(?:json)?\s*/i, "").replace(/\s*\x60\x60\x60$/, "").trim();
   const start = cleaned.indexOf("{");
   const end = cleaned.lastIndexOf("}");
   if (start < 0 || end <= start) throw new Error("INVALID_AI_JSON");
