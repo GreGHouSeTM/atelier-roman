@@ -36,16 +36,18 @@ function normalizeChapter(raw: Record<string, unknown>, number: number): Chapter
   const objective = text(raw.objective);
   const turningPoint = text(raw.turningPoint);
   const rawScenes = Array.isArray(raw.scenes) ? raw.scenes.slice(0, 4) as Array<Record<string, unknown>> : [];
-  if (!title || !summary || !rawScenes.length) return null;
-  const scenes: Scene[] = rawScenes.map((scene) => ({
-    id: randomUUID(),
-    title: text(scene.title) || "Scene",
-    summary: text(scene.summary),
-    objective: text(scene.objective),
-    text: "",
-    status: "planned",
-    wordCount: 0,
-  }));
+  const scenes: Scene[] = rawScenes
+    .filter((scene) => text(scene.title) && text(scene.summary) && text(scene.objective))
+    .map((scene) => ({
+      id: randomUUID(),
+      title: text(scene.title),
+      summary: text(scene.summary),
+      objective: text(scene.objective),
+      text: "",
+      status: "planned",
+      wordCount: 0,
+    }));
+  if (!title || !summary || !objective || !turningPoint || !scenes.length) return null;
   return {
     id: randomUUID(),
     number,
@@ -59,15 +61,20 @@ function normalizeChapter(raw: Record<string, unknown>, number: number): Chapter
   };
 }
 
+function comparable(value: string): string {
+  return value.normalize("NFKD").replace(/\p{Diacritic}/gu, "").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+}
+
 function normalizeAppendItems(collection: string, items: Array<Record<string, unknown>>, project: BookProject): Array<Record<string, unknown>> {
   if (!appendCollections.has(collection)) return [];
   if (collection === "chapters") {
-    return items.slice(0, 3).map((item, index) => normalizeChapter(item, project.chapters.length + index + 1)).filter(Boolean) as unknown as Array<Record<string, unknown>>;
+    const firstNewNumber = Math.max(0, ...project.chapters.map((chapter) => Number(chapter.number) || 0)) + 1;
+    return items.slice(0, 3).map((item, index) => normalizeChapter(item, firstNewNumber + index)).filter(Boolean) as unknown as Array<Record<string, unknown>>;
   }
   if (collection === "locations") {
     return items.slice(0, 3).map((item): Location | null => {
       const name = text(item.name);
-      if (!name) return null;
+      if (!name || project.locations.some((location) => comparable(location.name) === comparable(name))) return null;
       return {
         id: randomUUID(), name, type: text(item.type), description: text(item.description),
         atmosphere: text(item.atmosphere), history: text(item.history), rules: text(item.rules), notes: text(item.notes),
@@ -78,7 +85,7 @@ function normalizeAppendItems(collection: string, items: Array<Record<string, un
     return items.slice(0, 3).map((item): PlotThread | null => {
       const title = text(item.title);
       const description = text(item.description);
-      if (!title || !description) return null;
+      if (!title || !description || project.plotThreads.some((thread) => comparable(thread.title) === comparable(title))) return null;
       return {
         id: randomUUID(), title, description,
         startChapter: Number.isInteger(Number(item.startChapter)) && Number(item.startChapter) > 0 ? Number(item.startChapter) : null,
@@ -91,7 +98,7 @@ function normalizeAppendItems(collection: string, items: Array<Record<string, un
     const label = text(item.label);
     const date = text(item.date);
     const description = text(item.description);
-    if (!label || !description) return null;
+    if (!label || !description || project.timelineEvents.some((event) => comparable(event.label) === comparable(label) && event.date === date)) return null;
     return { id: randomUUID(), label, date, description, chapterId: null, characterIds: [] };
   }).filter(Boolean) as unknown as Array<Record<string, unknown>>;
 }
