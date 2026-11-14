@@ -34,12 +34,15 @@ export default function NewProjectPage() {
     }
     setBusy(true);
     setError("");
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), 115_000);
     try {
       const draft: BookDraft = { ...EMPTY_DRAFT, storyLanguage: language };
       const response = await fetch("/api/ai/generate-setup", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ idea: idea.trim(), draft, locale, mode: "simple", instruction }),
+        signal: controller.signal,
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "AI_ERROR");
@@ -52,10 +55,17 @@ export default function NewProjectPage() {
       });
     } catch (err) {
       const message = err instanceof Error ? err.message : "AI_ERROR";
-      setError(message.startsWith("AI_KEYS_MISSING")
+      if (err instanceof Error && err.name === "AbortError") {
+        setError(tr(
+          "La demande a dépassé le délai de 115 secondes. Vérifie ta connexion et les clés IA dans .env.local, puis réessaie.",
+          "The request exceeded 115 seconds. Check your connection and AI keys in .env.local, then try again.",
+          "Запрос превысил 115 секунд. Проверьте подключение и ключи ИИ в .env.local, затем повторите попытку."
+        ));
+      } else setError(message.startsWith("AI_KEYS_MISSING")
         ? tr("Aucune clé IA n'est configurée. Vérifie GEMINI_API_KEY ou GROQ_API_KEY dans .env.local.", "No AI key is configured. Check GEMINI_API_KEY or GROQ_API_KEY in .env.local.", "Ключ ИИ не настроен. Проверьте GEMINI_API_KEY или GROQ_API_KEY в .env.local.")
         : message);
     } finally {
+      window.clearTimeout(timeoutId);
       setBusy(false);
     }
   }
