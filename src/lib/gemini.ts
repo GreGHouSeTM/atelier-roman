@@ -46,6 +46,7 @@ function getErrorStatus(error: unknown): number {
   if (Number.isInteger(status) && status >= 400 && status <= 599) return status;
 
   const message = getErrorMessage(error);
+  if (/AI_KEYS_MISSING|GEMINI_API_KEY_MISSING|GROQ_API_KEY_MISSING/i.test(message)) return 503;
   if (/429|rate.?limit|quota|resource_exhausted|too many requests/i.test(message)) return 429;
   if (/401|unauthorized|invalid api key/i.test(message)) return 401;
   if (/403|forbidden|permission denied/i.test(message)) return 403;
