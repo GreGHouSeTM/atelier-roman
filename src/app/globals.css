@@ -637,6 +637,7 @@ input::placeholder, textarea::placeholder { color: #667168; }
  .atelier-modal-header { padding:18px 17px 14px; }
  .atelier-modal-header h2 { font-size:21px; }
  .atelier-modal-body { padding:15px 15px 20px; }
+ .atelier-modal:has(.atelier-modal-footer) .atelier-modal-body { padding-bottom:150px; }
  .atelier-entity-grid { grid-template-columns:1fr; }
  .atelier-modal-form-grid { grid-template-columns:1fr; }
  .atelier-ai-helper { align-items:flex-start; flex-wrap:wrap; }
