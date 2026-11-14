@@ -112,6 +112,7 @@ export default function EditorialPage() {
         [index]: {
           summary: String(data.summary || ""),
           changes: Array.isArray(data.changes) ? data.changes as EditorialChange[] : [],
+          rejectedChangeCount: Number(data.rejectedChangeCount) || 0,
         },
       }));
       if (!data.changes?.length) {
@@ -264,6 +265,7 @@ export default function EditorialPage() {
                       <span>{proposal.changes.length} {tr("modification(s)", "change(s)", "изменений")}</span>
                     </div>
                     <p className="editorial-proposal-summary">{proposal.summary}</p>
+                    {Boolean(proposal.rejectedChangeCount) && <p className="editorial-proposal-warning">{proposal.rejectedChangeCount} {tr("modification(s) proposée(s) par l’IA ont été écartées, car leur cible ou leur valeur ne correspondait pas exactement au projet.", "AI-suggested change(s) were discarded because their target or original value did not exactly match the project.", "Предложения ИИ были отклонены, так как их цель или исходное значение не совпадали с проектом.")}</p>}
 
                     {proposal.changes.length > 0 && proposal.changes.map((change) => (
                       <div className="editorial-change" key={change.id}>
