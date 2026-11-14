@@ -102,6 +102,8 @@ export default function NewProjectPage() {
         characters: draft.protagonistName.trim() ? [{
           id: crypto.randomUUID(),
           name: draft.protagonistName.trim(),
+          firstName: draft.protagonistName.trim().split(/\\s+/)[0] || "",
+          lastName: draft.protagonistName.trim().split(/\\s+/).slice(1).join(" "),
           role: locale === "ru" ? "Главный герой" : locale === "en" ? "Protagonist" : "Personnage principal",
           age: draft.protagonistAge,
           gender: "",
