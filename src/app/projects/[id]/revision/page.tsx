@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useParams, useSearchParams } from "next/navigation";
+import { useParams } from "next/navigation";
 import {
   AlertCircle, AlertTriangle, ArrowLeft, BookOpen, Check, CheckCircle2,
   Clock3, FileText, LoaderCircle, MessageSquareText, RotateCcw, Save, Search,
@@ -90,8 +90,6 @@ function dateLabel(value: string, locale: string): string {
 
 export default function ChapterRevisionPage() {
   const params = useParams<{ id: string }>();
-  const searchParams = useSearchParams();
-  const requestedChapterId = searchParams.get("chapter") || "";
   const { locale } = useLocale();
   const [project, setProject] = useState<BookProject | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -118,6 +116,7 @@ export default function ChapterRevisionPage() {
   const tr = (fr: string, en: string, ru: string) => locale === "fr" ? fr : locale === "ru" ? ru : en;
 
   useEffect(() => {
+    const requestedChapterId = new URLSearchParams(window.location.search).get("chapter") || "";
     getProject(params.id).then((value) => {
       if (!value) {
         setProject(null);
@@ -132,7 +131,7 @@ export default function ChapterRevisionPage() {
         setSelectedSceneIds(firstChapter.scenes.filter((scene) => scene.text?.trim()).map((scene) => scene.id));
       }
     }).finally(() => setLoaded(true));
-  }, [params.id, requestedChapterId]);
+  }, [params.id]);
 
   const chapter = useMemo(
     () => project?.chapters.find((item) => item.id === chapterId) || null,
@@ -585,6 +584,7 @@ export default function ChapterRevisionPage() {
         intensity: "light",
         length: "similar",
         action: "restore",
+        appliedAnnotationIds: latestRevision.appliedAnnotationIds || [],
       };
       const updatedChapters = latestProject.chapters.map((item) => item.id !== latestChapter.id ? item : {
         ...item,
