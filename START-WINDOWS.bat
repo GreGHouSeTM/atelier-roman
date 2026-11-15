@@ -33,7 +33,7 @@ if errorlevel 1 (
   exit /b 1
 )
 
-if not exist "node_modules\\next\\package.json" (
+if not exist "node_modules\next\package.json" (
   echo.
   echo Dependances absentes ou incompletes. Reparation avec npm...
   call npm.cmd install --no-audit --no-fund
@@ -46,16 +46,16 @@ if not exist "node_modules\\next\\package.json" (
   )
 )
 
-if not exist "node_modules\\next\\package.json" (
+if not exist "node_modules\next\package.json" (
   echo.
-  echo ERREUR : Next.js est toujours absent de node_modules\\next.
+  echo ERREUR : Next.js est toujours absent de node_modules\next.
   echo L'installation des dependances n'a pas produit un dossier Next.js valide.
   echo Ne supprime pas le dossier du projet ni tes donnees.
   pause
   exit /b 1
 )
 
-if not exist "node_modules\\react\\package.json" (
+if not exist "node_modules\react\package.json" (
   echo.
   echo Dependances React incompletes. Nouvelle tentative d'installation...
   call npm.cmd install --no-audit --no-fund
