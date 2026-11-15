@@ -576,9 +576,9 @@ export default function ChapterRevisionPage() {
         setProject(latestProject);
         setProposals((current) => current.map((item) => staleIds.includes(item.sceneId) && item.chapterId === chapterId ? { ...item, stale: true, selected: false } : item));
         setSaveError(tr(
-          "Aucune proposition n'a été appliquée : le texte enregistré a changé depuis la génération. Relance la réécriture pour cette scène.",
-          "Nothing was applied: the saved text changed after generation. Run the rewrite again for that scene.",
-          "Предложения не применены: сохранённый текст изменился после генерации. Запустите переписывание этой сцены снова.",
+          "Aucune proposition n'a été appliquée : le texte ou les notes ont changé depuis la génération. Relance le traitement pour cette scène.",
+          "Nothing was applied: the text or author notes changed after generation. Run the process again for that scene.",
+          "Предложения не применены: текст или заметки изменились после генерации. Запустите обработку этой сцены снова.",
         ));
         return;
       }
