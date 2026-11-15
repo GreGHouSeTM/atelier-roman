@@ -722,7 +722,7 @@ export default function ChapterRevisionPage() {
               <div><span>{tr("CHAPITRE À TRAVAILLER", "CHAPTER TO WORK ON", "ГЛАВА ДЛЯ РАБОТЫ")}</span><strong>{chapter ? tr("Chapitre " + chapter.number, "Chapter " + chapter.number, "Глава " + chapter.number) : ""}</strong></div>
               <label>
                 <span>{tr("Sélectionner un chapitre", "Select a chapter", "Выберите главу")}</span>
-                <select value={chapterId} onChange={(event) => changeChapter(event.target.value)}>
+                <select value={chapterId} disabled={reviewBusy || rewriteBusy || applying} onChange={(event) => changeChapter(event.target.value)}>
                   {project.chapters.map((item) => <option key={item.id} value={item.id}>{String(item.number).padStart(2, "0")} · {item.title}</option>)}
                 </select>
               </label>
@@ -751,6 +751,7 @@ export default function ChapterRevisionPage() {
                   <textarea
                     rows={5}
                     value={authorNotes}
+                    disabled={reviewBusy || rewriteBusy || applying}
                     onChange={(event) => setAuthorNotes(event.target.value)}
                     placeholder={tr("Ex. : J'aime la scène d'ouverture, mais Jennifer semble trop passive. Je veux plus de tension, des dialogues plus naturels et une montée en puissance progressive. Le braquage doit rester crédible et ne pas devenir une scène d'action hollywoodienne…", "e.g. I like the opening scene, but Jennifer feels too passive. I want more tension, more natural dialogue and a gradual build-up. Keep the heist believable; don't turn it into a Hollywood action scene…", "Например: Мне нравится начало, но Дженнифер кажется слишком пассивной. Хочу больше напряжения, естественные диалоги и постепенное нарастание событий…")}
                   />
@@ -760,6 +761,7 @@ export default function ChapterRevisionPage() {
                   <textarea
                     rows={2}
                     value={preserveNotes}
+                    disabled={reviewBusy || rewriteBusy || applying}
                     onChange={(event) => setPreserveNotes(event.target.value)}
                     placeholder={tr("Ex. : La révélation finale, le ton ironique de Jennifer, l'ordre des événements et le dialogue avec Solène.", "e.g. The final reveal, Jennifer's ironic voice, event order and the dialogue with Solène.", "Например: Финальное раскрытие, ироничный тон Дженнифер, порядок событий и диалог с Солен.") }
                   />
@@ -767,14 +769,14 @@ export default function ChapterRevisionPage() {
 
                 {currentReview && (
                   <label className="revision-diagnosis-toggle">
-                    <input type="checkbox" checked={useDiagnosis} onChange={(event) => setUseDiagnosis(event.target.checked)} />
+                    <input type="checkbox" checked={useDiagnosis} disabled={reviewBusy || rewriteBusy || applying} onChange={(event) => setUseDiagnosis(event.target.checked)} />
                     <span>{tr("Tenir compte du diagnostic éditorial dans la réécriture", "Use the editorial diagnosis when rewriting", "Учитывать редакторский разбор при переписывании")}</span>
                   </label>
                 )}
                 <div className="revision-options">
                   <label>
                     <span>{tr("Intensité de la révision", "Revision intensity", "Глубина переработки")}</span>
-                    <select value={intensity} onChange={(event) => setIntensity(event.target.value as RevisionIntensity)}>
+                    <select value={intensity} disabled={reviewBusy || rewriteBusy || applying} onChange={(event) => setIntensity(event.target.value as RevisionIntensity)}>
                       <option value="light">{intensityLabel.light}</option>
                       <option value="deep">{intensityLabel.deep}</option>
                       <option value="bold">{intensityLabel.bold}</option>
@@ -782,7 +784,7 @@ export default function ChapterRevisionPage() {
                   </label>
                   <label>
                     <span>{tr("Longueur souhaitée", "Target length", "Желаемый объём")}</span>
-                    <select value={length} onChange={(event) => setLength(event.target.value as RevisionLength)}>
+                    <select value={length} disabled={reviewBusy || rewriteBusy || applying} onChange={(event) => setLength(event.target.value as RevisionLength)}>
                       <option value="shorter">{lengthLabel.shorter}</option>
                       <option value="similar">{lengthLabel.similar}</option>
                       <option value="longer">{lengthLabel.longer}</option>
@@ -899,8 +901,8 @@ export default function ChapterRevisionPage() {
                 <div className="revision-scene-selection-bar">
                   <span>{selectedWrittenCount} / {writtenScenes.length} {tr("scène(s) sélectionnée(s)", "scene(s) selected", "сцен выбрано")}</span>
                   <div>
-                    <button type="button" onClick={() => selectAllWritten(true)} disabled={!writtenScenes.length}>{tr("Tout sélectionner", "Select all", "Выбрать все")}</button>
-                    <button type="button" onClick={() => selectAllWritten(false)} disabled={!writtenScenes.length}>{tr("Tout désélectionner", "Clear selection", "Снять выбор")}</button>
+                    <button type="button" onClick={() => selectAllWritten(true)} disabled={!writtenScenes.length || rewriteBusy || applying}>{tr("Tout sélectionner", "Select all", "Выбрать все")}</button>
+                    <button type="button" onClick={() => selectAllWritten(false)} disabled={!writtenScenes.length || rewriteBusy || applying}>{tr("Tout désélectionner", "Clear selection", "Снять выбор")}</button>
                   </div>
                 </div>
                 {chapter.scenes.map((scene, index) => (
