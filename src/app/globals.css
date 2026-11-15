@@ -1548,3 +1548,5 @@ input::placeholder,textarea::placeholder { opacity:1; }
   .atelier-edit-brief { min-height:38px; padding:0 8px; font-size:10px; }
   .atelier-heading { gap:14px; }
 }
+
+.search-box input,.ai-writing-fields input { min-height:0; height:auto; }
