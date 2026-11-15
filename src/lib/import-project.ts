@@ -223,7 +223,7 @@ export async function readImportedBookFile(file: File): Promise<BookProject> {
   const trimmed = text.trim();
   if (!trimmed) throw new Error("IMPORT_FILE_EMPTY");
 
-  const looksLikeJson = trimmed.startsWith("{") || trimmed.startsWith("```json");
+  const looksLikeJson = trimmed.startsWith("{") || /^```json\b/i.test(trimmed);
   if (looksLikeJson) {
     const cleaned = trimmed.replace(/^```json\s*/i, "").replace(/\s*```$/, "").trim();
     let parsed: unknown;
