@@ -162,7 +162,7 @@ async function readStoredProject(page: Page, projectId = PROJECT_ID) {
         transaction.oncomplete = () => db.close();
       };
     });
-  }, PROJECT_ID);
+  }, projectId);
 }
 
 test.beforeEach(async ({ page }) => {
