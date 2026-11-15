@@ -42,6 +42,7 @@ export default function CharactersPage() {
   const [busyField, setBusyField] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
+  const [savedReferenceCount, setSavedReferenceCount] = useState(0);
   const tr = (fr: string, en: string, ru: string) => locale === "fr" ? fr : locale === "ru" ? ru : en;
 
   useEffect(() => { getProject(params.id).then((p) => setProject(p ?? null)).finally(() => setLoaded(true)); }, [params.id]);
@@ -115,6 +116,7 @@ export default function CharactersPage() {
     setProject(updated);
     setDraft(null);
     originalCharacterRef.current = null;
+    setSavedReferenceCount(synchronized.changedReferences);
     setSaved(true);
     setError("");
   }
@@ -136,7 +138,17 @@ export default function CharactersPage() {
     <div className="project-page">
       <div className="page-topline"><Link href="/" className="back-link"><ArrowLeft size={15} /> {tr("Bibliothèque", "Library", "Библиотека")}</Link><span className="eyebrow">{project.title}</span></div>
       <ProjectTabs projectId={project.id} />
-      {saved && <div className="message message-success">{tr("Fiche enregistrée. Les références textuelles du projet ont été synchronisées.", "Character sheet saved. Text references across the project have been synchronized.", "Карточка персонажа сохранена. Текстовые упоминания в проекте синхронизированы.")}</div>}
+      {saved && <div className="message message-success">{savedReferenceCount > 0
+        ? tr(
+            `Fiche enregistrée. ${savedReferenceCount} champ(s) du projet ont été mis à jour.`,
+            `Character sheet saved. ${savedReferenceCount} project field(s) updated.`,
+            `Карточка сохранена. Обновлено полей проекта: ${savedReferenceCount}.`,
+          )
+        : tr(
+            "Fiche enregistrée. Aucun autre champ ne contenait l'ancien nom.",
+            "Character sheet saved. No other field contained the previous name.",
+            "Карточка сохранена. Другие поля не содержали прежнего имени.",
+          )}</div>}
       <div className="project-page-heading"><div><div className="eyebrow">{tr("BIBLE NARRATIVE", "CHARACTER BIBLE", "БИБЛИЯ ПЕРСОНАЖЕЙ")}</div><h1>{tr("Personnages", "Characters", "Персонажи")}</h1><p>{tr("Créez des personnages profonds et suivez leurs motivations, secrets et évolutions.", "Build layered characters and track their motivations, secrets and arcs.", "Создавайте многогранных персонажей и отслеживайте их мотивы, секреты и развитие.")}</p></div><button className="button button-secondary" onClick={() => { originalCharacterRef.current = null; setDraft(emptyCharacter()); setSaved(false); setError(""); }}><Plus size={15} /> {tr("Ajouter", "Add character", "Добавить")}</button></div>
 
       {draft && (
