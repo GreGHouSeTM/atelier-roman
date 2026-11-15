@@ -76,6 +76,11 @@ export function withUpdatedCharacterName(
   addAlias(currentParts.firstName, normalizedFirst);
   addAlias(originalParts.lastName, normalizedLast);
   addAlias(currentParts.lastName, normalizedLast);
+  for (const entry of originalCharacter?.nameHistory || []) {
+    addAlias(entry.fullName, newFullName);
+    addAlias(entry.firstName, normalizedFirst);
+    addAlias(entry.lastName, normalizedLast);
+  }
 
   const next: Character = {
     ...character,
@@ -176,7 +181,13 @@ export function synchronizeCharacterRename(
   previous: Character | undefined,
   updatedCharacter: Character,
 ): { project: BookProject; changedReferences: number } {
-  const normalized = normalizeCharacterForEditing(updatedCharacter);
+  const initial = normalizeCharacterForEditing(updatedCharacter);
+  // Reapply the rename against the immutable saved version at commit time.
+  // This updates the character's own descriptive fields even if the live form
+  // did not propagate every replacement while the author was typing.
+  const normalized = previous
+    ? withUpdatedCharacterName(initial, initial.firstName || "", initial.lastName || "", previous)
+    : initial;
   if (!previous) {
     const characters = [...(project.characters || [])];
     const index = characters.findIndex((item) => item.id === normalized.id);
