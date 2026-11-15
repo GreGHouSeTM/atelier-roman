@@ -198,7 +198,13 @@ export default function PlanningPage() {
       const message = err instanceof Error ? err.message : "OUTLINE_ERROR";
       setError(message === "GEMINI_API_KEY_MISSING"
         ? tr("Ajoutez GEMINI_API_KEY dans .env.local.", "Add GEMINI_API_KEY in .env.local.", "Добавьте GEMINI_API_KEY в .env.local.")
-        : message);
+        : message === "AI_INVALID_JSON_AFTER_REPAIR"
+          ? tr(
+            "L'IA a renvoyé un plan dans un format illisible, même après une tentative de correction. Aucun chapitre existant n'a été supprimé. Tu peux relancer la génération.",
+            "The AI returned an unreadable outline format, even after a repair attempt. No existing chapter was deleted. You can try generating again.",
+            "ИИ вернул нечитаемый формат плана даже после попытки исправления. Существующие главы не удалены. Вы можете повторить генерацию.",
+          )
+          : message);
     } finally {
       setGenerating(false);
       setProgress("");
