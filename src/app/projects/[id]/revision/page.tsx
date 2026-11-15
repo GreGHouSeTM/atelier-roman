@@ -80,6 +80,33 @@ function compactProjectContext(project: BookProject, chapterId: string): BookPro
   };
 }
 
+function isStoredProposal(value: unknown): value is ProposedScene {
+  if (!value || typeof value !== "object") return false;
+  const item = value as Record<string, unknown>;
+  return typeof item.chapterId === "string"
+    && typeof item.sceneId === "string"
+    && typeof item.title === "string"
+    && typeof item.originalText === "string"
+    && typeof item.proposedText === "string"
+    && typeof item.selected === "boolean"
+    && typeof item.applied === "boolean"
+    && typeof item.stale === "boolean"
+    && (item.source === "full" || item.source === "annotations")
+    && (item.annotationIds === undefined || Array.isArray(item.annotationIds))
+    && (item.annotationSnapshot === undefined || Array.isArray(item.annotationSnapshot));
+}
+
+function loadSessionProposals(projectId: string): ProposedScene[] {
+  try {
+    const raw = sessionStorage.getItem("atelier-revision-proposals:" + projectId);
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter(isStoredProposal).filter((item) => !item.applied).slice(0, 80) : [];
+  } catch {
+    return [];
+  }
+}
+
 function dateLabel(value: string, locale: string): string {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
@@ -109,6 +136,7 @@ export default function ChapterRevisionPage() {
   const [saveError, setSaveError] = useState("");
   const [notice, setNotice] = useState("");
   const [proposals, setProposals] = useState<ProposedScene[]>([]);
+  const [proposalsHydrated, setProposalsHydrated] = useState(false);
   const [applying, setApplying] = useState(false);
   const [restoringSceneId, setRestoringSceneId] = useState<string | null>(null);
   const stopRef = useRef(false);
@@ -124,6 +152,8 @@ export default function ChapterRevisionPage() {
         return;
       }
       setProject(value);
+      setProposals(loadSessionProposals(value.id));
+      setProposalsHydrated(true);
       const requestedChapter = value.chapters.find((chapter) => chapter.id === requestedChapterId);
       const firstWrittenChapter = value.chapters.find((chapter) => chapter.scenes.some((scene) => scene.text?.trim()));
       const firstChapter = requestedChapter || firstWrittenChapter || value.chapters[0];
@@ -133,6 +163,17 @@ export default function ChapterRevisionPage() {
       }
     }).finally(() => setLoaded(true));
   }, [params.id]);
+
+  useEffect(() => {
+    if (!project || !proposalsHydrated) return;
+    const pending = proposals.filter((proposal) => !proposal.applied);
+    try {
+      if (pending.length) sessionStorage.setItem("atelier-revision-proposals:" + project.id, JSON.stringify(pending));
+      else sessionStorage.removeItem("atelier-revision-proposals:" + project.id);
+    } catch {
+      // The proposal remains available in page memory even when session storage is unavailable.
+    }
+  }, [project?.id, proposals, proposalsHydrated]);
 
   const chapter = useMemo(
     () => project?.chapters.find((item) => item.id === chapterId) || null,
@@ -437,6 +478,19 @@ export default function ChapterRevisionPage() {
       busyRef.current = false;
       stopRef.current = false;
     }
+  }
+
+  function rejectProposal(sceneId: string) {
+    const rejected = currentProposals.find((proposal) => proposal.sceneId === sceneId);
+    if (!rejected) return;
+    setProposals((current) => current.filter((proposal) =>
+      !(proposal.chapterId === chapterId && proposal.sceneId === sceneId && !proposal.applied),
+    ));
+    setNotice(tr(
+      "Proposition refusée. Le texte original est conservé et les notes restent disponibles.",
+      "Proposal dismissed. The original text is preserved and the notes remain available.",
+      "Предложение отклонено. Исходный текст сохранён, заметки остаются доступными.",
+    ));
   }
 
   function requestStopRewrite() {
