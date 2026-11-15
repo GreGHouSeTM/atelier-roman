@@ -234,6 +234,74 @@ test("renaming a character synchronizes the character sheet and story references
   console.log("[AUDIT] Character rename: project metadata, synopsis, manuscript, chapter and scene references checked.");
 });
 
+test("a rename repairs old story references when the character card was already renamed earlier", async ({ page }) => {
+  await page.evaluate(async (id) => {
+    await new Promise<void>((resolve, reject) => {
+      const request = indexedDB.open("atelier-roman", 1);
+      request.onerror = () => reject(request.error || new Error("IndexedDB open failed"));
+      request.onsuccess = () => {
+        const db = request.result;
+        const transaction = db.transaction("projects", "readwrite");
+        const store = transaction.objectStore("projects");
+        const getRequest = store.get(id);
+        getRequest.onsuccess = () => {
+          const project = getRequest.result;
+          // Simulate the exact broken state: the card was renamed previously,
+          // while the original protagonist name still exists in story fields.
+          project.characters[0] = {
+            ...project.characters[0],
+            name: "Ariane Leroy",
+            firstName: "Ariane",
+            lastName: "Leroy",
+            role: "Protagoniste",
+          };
+          project.protagonistName = "Camille Dumas";
+          project.pitch = "Camille Dumas découvre un signal étrange au cœur de la ville.";
+          project.synopsis = "Camille Dumas enquête sur un message oublié. Camille comprend que la vérité est proche.";
+          project.centralConflict = "Camille doit découvrir qui envoie le signal.";
+          project.manuscript = "Camille Dumas observa le port depuis la fenêtre.";
+          project.chapters[0].summary = "Camille Dumas arrive à la station.";
+          project.chapters[0].scenes[0].text = "Camille poussa la porte. Camille retint son souffle.";
+          store.put(project);
+        };
+        transaction.oncomplete = () => { db.close(); resolve(); };
+        transaction.onerror = () => reject(transaction.error || new Error("IndexedDB update failed"));
+      };
+    });
+  }, PROJECT_ID);
+
+  await page.goto("/projects/" + PROJECT_ID + "/atelier");
+  await page.locator(".atelier-card-characters").click();
+  await page.getByRole("button", { name: "Ouvrir la fiche" }).first().click();
+  await expect(page.locator("#atelier-character-firstName")).toHaveValue("Ariane");
+  await expect(page.locator("#atelier-character-lastName")).toHaveValue("Leroy");
+  await page.locator("#atelier-character-firstName").fill("Noémie");
+  await page.getByRole("button", { name: "Enregistrer le personnage" }).click();
+  await expect(page.getByText(/champ\(s\) du projet mis à jour/)).toBeVisible();
+
+  const saved = await readStoredProject(page);
+  expect(saved.characters[0]).toMatchObject({
+    name: "Noémie Leroy",
+    firstName: "Noémie",
+    lastName: "Leroy",
+  });
+  expect(saved.protagonistName).toBe("Noémie Leroy");
+  expect(saved.pitch).toContain("Noémie");
+  expect(saved.pitch).not.toContain("Camille");
+  expect(saved.synopsis).toContain("Noémie");
+  expect(saved.synopsis).not.toContain("Camille");
+  expect(saved.centralConflict).toContain("Noémie");
+  expect(saved.manuscript).toContain("Noémie");
+  expect(saved.chapters[0].summary).toContain("Noémie");
+  expect(saved.chapters[0].scenes[0].text).toContain("Noémie");
+  expect(saved.chapters[0].scenes[0].text).not.toContain("Camille");
+  expect(saved.characters[0].nameHistory).toEqual(expect.arrayContaining([
+    expect.objectContaining({ fullName: "Ariane Leroy" }),
+    expect.objectContaining({ fullName: "Camille Dumas" }),
+  ]));
+  console.log("[AUDIT] Stale pre-rename protagonist name recovered from project metadata and repaired across stored story content.");
+});
+
 test("renaming a legacy character from Atelier synchronizes story references too", async ({ page }) => {
   await page.goto("/projects/" + PROJECT_ID + "/atelier");
   await page.locator(".atelier-card-characters").click();
