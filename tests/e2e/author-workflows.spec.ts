@@ -905,6 +905,7 @@ test("the settings update manager configures GitHub once and verifies the restar
         localVersion: installed ? "0.2.1" : "0.2.0",
         latestVersion: "0.2.1",
         latestSha: "a".repeat(40),
+        installedSha: installed ? "a".repeat(40) : "",
         updateAvailable: !installed,
       }),
     });
