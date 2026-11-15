@@ -884,3 +884,44 @@ test("plain text import puts the manuscript in the free-writing field", async ({
   expect(imported.characters).toHaveLength(0);
   console.log("[AUDIT] Plain text file imported as a free manuscript without fabricated chapter metadata.");
 });
+
+
+test("the library update manager configures GitHub once and exposes the in-app installer", async ({ page }) => {
+  await page.route("**/api/update/config", async (route) => {
+    if (route.request().method() === "GET") {
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ configured: false }) });
+    } else {
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ configured: true }) });
+    }
+  });
+  await page.route("**/api/update/check", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        configured: true,
+        localVersion: "0.2.0",
+        latestVersion: "0.2.1",
+        latestSha: "a".repeat(40),
+        updateAvailable: true,
+      }),
+    });
+  });
+  await page.route("**/api/update/install", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ started: true, message: "UPDATE_INSTALL_STARTED", latestVersion: "0.2.1" }),
+    });
+  });
+
+  page.on("dialog", (dialog) => dialog.accept());
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Mises à jour d'Atelier Roman" })).toBeVisible();
+  await page.getByPlaceholder("github_pat_…").fill("github_pat_test_token_12345678901234567890");
+  await page.getByRole("button", { name: "Enregistrer l'accès sécurisé" }).click();
+  await expect(page.getByRole("button", { name: "Installer v0.2.1" })).toBeVisible();
+  await page.getByRole("button", { name: "Installer v0.2.1" }).click();
+  await expect(page.getByText(/Archive vérifiée et mise à jour préparée/)).toBeVisible();
+  console.log("[AUDIT] Library updater token setup, version check and one-click install flow are wired.");
+});
