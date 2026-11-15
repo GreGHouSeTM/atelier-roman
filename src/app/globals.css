@@ -1491,3 +1491,36 @@ input::placeholder, textarea::placeholder { color: #667168; }
   .brief-form-footer .button { width:100%; }
   .settings-section { padding:15px; }
 }
+
+
+/* Larger, more readable controls in creation and workshop dialogs */
+.idea-settings label>span,.atelier-modal-field .field-heading label,.atelier-instruction span { font-size:12px; line-height:1.5; }
+.idea-settings input,.idea-settings select,.atelier-instruction input { min-height:46px; padding:0 13px; font-size:14px; }
+.atelier-instruction { gap:8px; }
+.atelier-instruction input { padding:10px 13px; }
+.atelier-ai-helper strong { font-size:12px; }
+.atelier-ai-helper span { font-size:11px; line-height:1.6; }
+.atelier-ai-helper .button { min-height:40px; font-size:11px; }
+.atelier-modal-header p { font-size:12px; line-height:1.65; }
+.atelier-modal-eyebrow { font-size:10px; }
+.atelier-modal-toolbar { font-size:12px; }
+.atelier-modal-backlink { font-size:12px; }
+.atelier-modal-field .field-heading label { font-size:12px; }
+.atelier-modal-field input,.atelier-modal-field textarea { padding:11px 13px; font-size:14px; line-height:1.6; }
+.atelier-modal-field input { min-height:44px; }
+.atelier-modal-field textarea { min-height:105px; }
+.atelier-modal-footer .button { min-height:43px; padding:0 15px; font-size:12px; }
+.atelier-edit-brief { min-height:38px; padding:0 11px; color:#d9c29d; border-color:rgba(198,167,123,.2); font-size:10px; white-space:nowrap; }
+.atelier-edit-brief:hover { color:#f0d7ad; border-color:rgba(198,167,123,.4); background:rgba(198,167,123,.08); }
+
+/* Keep every ordinary form control readable without changing writing canvas typography */
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="hidden"]):not(.studio-title-input),
+select:not(.language-select),
+textarea:not(.manuscript-textarea):not(.idea-textarea) { font-size:14px; }
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="hidden"]):not(.studio-title-input),
+select:not(.language-select) { min-height:43px; }
+input::placeholder,textarea::placeholder { opacity:1; }
+.search-box input { font-size:12px; }
+.search-box { min-height:42px; }
+.field-heading label,.form-field label,.instruction-row label { font-size:12px; }
+.field-hint { font-size:11px; line-height:1.55; }
