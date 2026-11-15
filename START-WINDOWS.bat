@@ -26,13 +26,41 @@ if %NODE_MAJOR% LSS 22 (
   exit /b 1
 )
 
-if not exist node_modules (
+where npm >nul 2>nul
+if errorlevel 1 (
+  echo npm est introuvable. Reinstalle Node.js 22 LTS depuis https://nodejs.org/
+  pause
+  exit /b 1
+)
+
+if not exist "node_modules\\next\\package.json" (
   echo.
-  echo Premiere installation des dependances...
-  call npm install
+  echo Dependances absentes ou incompletes. Reparation avec npm...
+  call npm.cmd install --no-audit --no-fund
   if errorlevel 1 (
     echo.
-    echo L'installation a echoue. Verifie ta connexion Internet et relance.
+    echo ECHEC DE npm install. Le detail est affiche ci-dessus.
+    echo Verifie ta connexion Internet puis relance START-WINDOWS.bat.
+    pause
+    exit /b 1
+  )
+)
+
+if not exist "node_modules\\next\\package.json" (
+  echo.
+  echo ERREUR : Next.js est toujours absent de node_modules\\next.
+  echo L'installation des dependances n'a pas produit un dossier Next.js valide.
+  echo Ne supprime pas le dossier du projet ni tes donnees.
+  pause
+  exit /b 1
+)
+
+if not exist "node_modules\\react\\package.json" (
+  echo.
+  echo Dependances React incompletes. Nouvelle tentative d'installation...
+  call npm.cmd install --no-audit --no-fund
+  if errorlevel 1 (
+    echo Echec de la reparation des dependances React.
     pause
     exit /b 1
   )
