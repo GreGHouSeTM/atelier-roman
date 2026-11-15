@@ -364,18 +364,36 @@ test("selected text annotations can be added, edited, reloaded and deleted", asy
   console.log("[AUDIT] Annotation lifecycle exercised: create, edit, persist across reload, delete.");
 });
 
-test("main screens fit a narrow mobile viewport without horizontal page overflow", async ({ page }, testInfo) => {
+test("core workspaces fit mobile width without horizontal page overflow", async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/");
-  const metrics = await page.evaluate(() => ({
-    viewportWidth: window.innerWidth,
-    documentWidth: document.documentElement.scrollWidth,
-    bodyWidth: document.body.scrollWidth,
-    mainWidth: document.querySelector("main")?.getBoundingClientRect().width || 0,
-  }));
-  console.log("[UI AUDIT] Mobile library layout: " + JSON.stringify(metrics));
-  expect(metrics.documentWidth).toBeLessThanOrEqual(metrics.viewportWidth + 1);
 
-  const screenshotPath = testInfo.outputPath("mobile-library.png");
-  await page.screenshot({ path: screenshotPath, fullPage: true });
+  const screens = [
+    { name: "library", path: "/" },
+    { name: "atelier", path: "/projects/" + PROJECT_ID + "/atelier" },
+    { name: "characters", path: "/projects/" + PROJECT_ID + "/characters" },
+    { name: "planning", path: "/projects/" + PROJECT_ID + "/planning" },
+    { name: "studio", path: "/projects/" + PROJECT_ID },
+    { name: "revision", path: "/projects/" + PROJECT_ID + "/revision?chapter=chapter-1" },
+  ];
+
+  for (const screen of screens) {
+    await page.goto(screen.path);
+    if (screen.name !== "library") await expect(page.locator(".project-tabs")).toBeVisible();
+    else await expect(page.locator(".welcome-panel")).toBeVisible();
+
+    const metrics = await page.evaluate(() => ({
+      viewportWidth: window.innerWidth,
+      documentWidth: document.documentElement.scrollWidth,
+      bodyWidth: document.body.scrollWidth,
+      mainWidth: document.querySelector("main")?.getBoundingClientRect().width || 0,
+    }));
+    console.log("[UI AUDIT] Mobile " + screen.name + ": " + JSON.stringify(metrics));
+    expect(metrics.documentWidth, screen.name + " page must not create horizontal overflow")
+      .toBeLessThanOrEqual(metrics.viewportWidth + 1);
+
+    await page.screenshot({
+      path: testInfo.outputPath("mobile-" + screen.name + ".png"),
+      fullPage: true,
+    });
+  }
 });
