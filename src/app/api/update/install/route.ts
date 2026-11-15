@@ -78,10 +78,10 @@ function makeInstallScript(root: string, stage: string, tempDirectory: string, l
     "  if (-not (Test-Path -LiteralPath (Join-Path $backup 'package.json'))) { throw 'UPDATE_BACKUP_FAILED' }",
     "  $backupReady = $true",
     "  $oldPackage = Get-Content -LiteralPath (Join-Path $backup 'package.json') -Raw | ConvertFrom-Json",
+    "  $newPackage = Get-Content -LiteralPath (Join-Path $stage 'package.json') -Raw | ConvertFrom-Json",
     "  $oldDependencySpec = ConvertTo-Json -InputObject @($oldPackage.dependencies, $oldPackage.devDependencies, $oldPackage.engines) -Depth 20 -Compress",
     "  $newDependencySpec = ConvertTo-Json -InputObject @($newPackage.dependencies, $newPackage.devDependencies, $newPackage.engines) -Depth 20 -Compress",
     "  $oldPackageHash = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($oldDependencySpec))",
-    "  $newPackage = Get-Content -LiteralPath (Join-Path $stage 'package.json') -Raw | ConvertFrom-Json",
     "  $newPackageHash = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($newDependencySpec))",
     "  $replacementStarted = $true",
     "  Write-UpdateLog 'Replacing application files...'",
@@ -95,7 +95,7 @@ function makeInstallScript(root: string, stage: string, tempDirectory: string, l
     "    Pop-Location",
     "    if ($npmExit -ne 0) { throw ('DEPENDENCY_INSTALL_FAILED: npm exit code ' + $npmExit) }",
     "  }",
-    "  Write-UpdateLog 'Files installed. Starting START-ATELIER.vbs...'",
+    "  Write-UpdateLog 'Files installed. Starting START-WINDOWS.bat...'",
     "  Start-AtelierServer",
     "  Write-UpdateLog 'Checking that the new application answers HTTP requests...'",
     "  $ready = $false",
@@ -231,7 +231,6 @@ export async function POST(request: Request) {
       latestVersion: status.latestVersion,
       latestSha: status.latestSha,
       filesPrepared: writtenFiles,
-      latestSha: status.latestSha,
       logPath,
     });
   } catch (error) {
