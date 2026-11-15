@@ -57,6 +57,7 @@ async function protectToken(token: string): Promise<string> {
     ],
     {
       windowsHide: true,
+      encoding: "utf8",
       maxBuffer: 16 * 1024,
       env: { ...process.env, ATELIER_UPDATER_TOKEN: token },
     },
