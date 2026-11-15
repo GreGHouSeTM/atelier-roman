@@ -108,6 +108,7 @@ export default function LibraryPage() {
             <Search size={16} />
             <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("search")} />
           </label>
+          <Link href="/import" className="button button-ghost backup-button"><Upload size={14} /> {locale === "fr" ? "Importer un contenu IA" : locale === "ru" ? "Импорт контента ИИ" : "Import AI content"}</Link>
           <button type="button" className="button button-ghost backup-button" onClick={exportBackup}><Download size={14} /> {t("exportBackup")}</button>
           <label className="button button-ghost backup-button">
             <Upload size={14} /> {t("importBackup")}
