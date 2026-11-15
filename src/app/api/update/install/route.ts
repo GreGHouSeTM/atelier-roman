@@ -214,8 +214,8 @@ export async function POST(request: Request) {
     const powershellOutputLog = path.join(logDirectory, "powershell-output-latest.log");
     const powershellErrorLog = path.join(logDirectory, "powershell-error-latest.log");
     await fs.writeFile(scriptPath, makeInstallScript(root, stage, tempDirectory, status.latestSha), "utf8");
-    await fs.writeFile(powershellOutputLog, "PowerShell installer output\\r\\n", "utf8");
-    await fs.writeFile(powershellErrorLog, "PowerShell installer errors\\r\\n", "utf8");
+    await fs.writeFile(powershellOutputLog, "PowerShell installer output\r\n", "utf8");
+    await fs.writeFile(powershellErrorLog, "PowerShell installer errors\r\n", "utf8");
 
     const outputFd = openSync(powershellOutputLog, "a");
     const errorFd = openSync(powershellErrorLog, "a");
