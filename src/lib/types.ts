@@ -71,6 +71,8 @@ export type Scene = {
 
 export type Chapter = {
   id: string;
+  /** When true, this chapter is never replaced by AI outline generation. */
+  locked?: boolean;
   number: number;
   title: string;
   summary: string;
