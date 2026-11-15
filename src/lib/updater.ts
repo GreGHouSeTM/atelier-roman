@@ -18,6 +18,7 @@ export type UpdateStatus = {
   localVersion: string;
   latestVersion?: string;
   latestSha?: string;
+  installedSha?: string;
   latestCommitDate?: string;
   updateAvailable: boolean;
 };
@@ -201,6 +202,7 @@ export async function getUpdateStatus(): Promise<UpdateStatus> {
     localVersion,
     latestVersion,
     latestSha,
+    installedSha: config.installedSha || "",
     latestCommitDate: commit.commit?.committer?.date,
     updateAvailable,
   };
