@@ -10,6 +10,7 @@ type UpdateStatus = {
   localVersion: string;
   latestVersion?: string;
   latestSha?: string;
+  installedSha?: string;
   latestCommitDate?: string;
   updateAvailable: boolean;
 };
@@ -24,7 +25,7 @@ function errorText(code: string, locale: string): string {
     UPDATE_NOT_AVAILABLE: ["Aucune nouvelle version n'est disponible.", "No newer version is available.", "Новая версия недоступна."],
     UPDATE_DOWNLOAD_FAILED_404: ["GitHub n'a pas fourni l'archive. Vérifie les droits Contents du jeton.", "GitHub did not provide the archive. Check the token's Contents permission.", "GitHub не предоставил архив. Проверьте разрешение Contents для токена."],
     UPDATE_ARCHIVE_CONTENT_INVALID: ["L'archive reçue ne semble pas contenir une version valide de l'application.", "The downloaded archive does not appear to contain a valid application version.", "В загруженном архиве, похоже, нет корректной версии приложения."],
-    UPDATE_RESTART_TIMEOUT: ["Le serveur n'a pas confirmé le redémarrage après 4 minutes. Ne relance pas l'installation tout de suite. Consulte le journal : %APPDATA%\\AtelierRoman\\Logs\\update-latest.log, puis redémarre Atelier Roman manuellement si nécessaire.", "The server did not confirm its restart after 4 minutes. Do not start another update yet. Check %APPDATA%\\AtelierRoman\\Logs\\update-latest.log, then restart Atelier Roman manually if needed.", "Сервер не подтвердил перезапуск через 4 минуты. Не запускайте обновление повторно. Проверьте журнал %APPDATA%\\AtelierRoman\\Logs\\update-latest.log, затем при необходимости перезапустите Atelier Roman вручную."],
+    UPDATE_RESTART_TIMEOUT: ["Le serveur n'a pas confirmé le redémarrage après 12 minutes. Ne relance pas l'installation tout de suite. Consulte le journal : %APPDATA%\\AtelierRoman\\Logs\\update-latest.log, puis redémarre Atelier Roman manuellement si nécessaire.", "The server did not confirm its restart after 12 minutes. Do not start another update yet. Check %APPDATA%\\AtelierRoman\\Logs\\update-latest.log, then restart Atelier Roman manually if needed.", "Сервер не подтвердил перезапуск через 12 минут. Не запускайте обновление повторно. Проверьте журнал %APPDATA%\\AtelierRoman\\Logs\\update-latest.log, затем при необходимости перезапустите Atelier Roman вручную."],
   };
   const entry = messages[code] || messages[code.split("_").slice(0, 4).join("_")] || null;
   if (entry) return entry[locale === "fr" ? 0 : locale === "ru" ? 2 : 1];
@@ -125,7 +126,9 @@ export function UpdateManager() {
       if (data.started !== true) throw new Error("UPDATE_INSTALL_NOT_STARTED");
 
       const expectedVersion = String(data.latestVersion || status?.latestVersion || "");
+      const expectedSha = String(data.latestSha || status?.latestSha || "");
       if (!expectedVersion) throw new Error("UPDATE_VERSION_UNKNOWN");
+      if (!expectedSha) throw new Error("UPDATE_COMMIT_UNKNOWN");
 
       setMessage(tr(
         "Les fichiers sont prêts. J'attends le redémarrage du serveur…",
@@ -133,7 +136,7 @@ export function UpdateManager() {
         "Файлы готовы. Ожидание перезапуска сервера…",
       ));
 
-      await waitForUpdateToFinish(expectedVersion, () => setMessage(tr(
+      await waitForUpdateToFinish(expectedVersion, expectedSha, () => setMessage(tr(
         "Le serveur redémarre. La page se rechargera automatiquement dès que la nouvelle version répondra.",
         "The server is restarting. This page will reload automatically when the new version responds.",
         "Сервер перезапускается. Страница обновится автоматически, когда новая версия начнёт отвечать.",
