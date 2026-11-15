@@ -7,6 +7,7 @@ import { BookOpen, CheckCircle2, CircleAlert, Library, Languages, LoaderCircle, 
 import { useLocale } from "@/components/Providers";
 import type { Locale } from "@/lib/types";
 import { QuickUpdateButton } from "@/components/QuickUpdateButton";
+import packageJson from "../../package.json";
 
 
 type ProviderStatus = "valid" | "missing" | "invalid" | "limited" | "unavailable" | "configuration" | "error";
@@ -97,7 +98,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <div className="local-status"><span className="status-dot" />{t("localWorkspace")}</div>
           <p>{t("localNotice")}</p>
           <QuickUpdateButton />
-          <div className="sidebar-version">ATELIER ROMAN · 0.2.8</div>
+          <div className="sidebar-version">ATELIER ROMAN · {packageJson.version}</div>
         </div>
       </aside>
 
