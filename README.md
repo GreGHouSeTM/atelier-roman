@@ -10,6 +10,15 @@ La navigation d'un projet distingue cinq espaces principaux (Vue d'ensemble, Éc
 
 Les principes de conception sont documentés dans `docs/PRODUCT-EXPERIENCE.md`.
 
+## Version 0.2.8 — expérience unifiée
+
+- Navigation de projet recentrée sur les espaces de travail fréquents ; les outils secondaires restent accessibles dans un menu fermé par défaut.
+- Brief du roman progressif : synopsis au premier plan, idée d'origine et pitch facultatifs, paramètres avancés repliés.
+- Un seul point d'édition pour le synopsis ; état d'analyse éditoriale explicite quand aucun point n'est détecté.
+- Hiérarchie visuelle harmonisée sur bibliothèque, création, atelier, studio, plan, génération, fiches, révision, analyse et publication.
+- Contrôles clavier et affichage mobile renforcés ; tests E2E ajoutés pour la navigation et le brief.
+- Principes et critères d'acceptation : `docs/PRODUCT-EXPERIENCE.md`.
+
 ## Ce qui est déjà implémenté
 
 ### Création
