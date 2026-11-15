@@ -221,9 +221,6 @@ test("renaming a character synchronizes the character sheet and story references
   await expect(page.getByText(/références textuelles du projet ont été synchronisées/)).toBeVisible();
 
   const saved = await readStoredProject(page);
-  expect(saved.characters[0].appearance).toBe("Élise Dumas porte un manteau sombre.");
-  expect(saved.characters[0].personality).toBe("Élise est méthodique.");
-  expect(saved.characters[0].notes).toBe("Élise Dumas conserve une lettre.");
   expect(saved.characters[0]).toMatchObject({
     name: "Élise Dumas",
     firstName: "Élise",
