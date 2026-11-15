@@ -12,7 +12,7 @@ import { getCharacterFullName, normalizeCharacterForEditing, synchronizeCharacte
 
 const emptyCharacter = (): Character => ({ id: crypto.randomUUID(), name: "", firstName: "", lastName: "", role: "", age: "", gender: "", profession: "", appearance: "", personality: "", motivation: "", fear: "", flaw: "", secret: "", arc: "", voice: "", notes: "" });
 
-const characterFields: Array<{ key: keyof Character; label: string; multiline?: boolean }> = [
+const characterFields: Array<{ key: CharacterFieldKey; label: string; multiline?: boolean }> = [
   { key: "firstName", label: "Prénom" },
   { key: "lastName", label: "Nom de famille" },
   { key: "role", label: "Rôle narratif" },
@@ -47,7 +47,7 @@ export default function CharactersPage() {
 
   useEffect(() => { getProject(params.id).then((p) => setProject(p ?? null)).finally(() => setLoaded(true)); }, [params.id]);
 
-  function update(key: keyof Character, value: string) {
+  function update(key: CharacterFieldKey, value: string) {
     setDraft((current) => {
       if (!current) return current;
       // Editing the name fields must not mutate descriptive text while the user
@@ -85,7 +85,7 @@ export default function CharactersPage() {
   }
 
 
-  async function suggestField(key: keyof Character, label: string) {
+  async function suggestField(key: CharacterFieldKey, label: string) {
     if (!project || !draft) return;
     setBusyField(key); setError("");
     try {
@@ -130,7 +130,7 @@ export default function CharactersPage() {
   if (!loaded) return <div className="empty-state"><div className="loading-pulse" /></div>;
   if (!project) return <div className="empty-state"><h3>{tr("Projet introuvable", "Project not found", "Проект не найден")}</h3><Link href="/" className="button button-primary">{tr("Bibliothèque", "Library", "Библиотека")}</Link></div>;
 
-  const field = (key: keyof Character, label: string, multiline = false) => (
+  const field = (key: CharacterFieldKey, label: string, multiline = false) => (
     <div className="form-field" key={key}><div className="field-heading"><label htmlFor={`character-${key}`}>{label}</label><button type="button" className="field-ai-button" disabled={busyField !== null || busy} onClick={() => suggestField(key, label)}>{busyField === key ? <LoaderCircle size={12} className="spin" /> : <Sparkles size={12} />}{String(draft?.[key] || "").trim() ? tr("Remplacer avec l'IA", "Replace with AI", "Заменить с помощью ИИ") : tr("Proposer avec l'IA", "Suggest with AI", "Предложить с ИИ")}</button></div>{multiline ? <textarea id={`character-${key}`} rows={3} value={draft?.[key] || ""} onChange={(e) => update(key, e.target.value)} /> : <input id={`character-${key}`} value={draft?.[key] || ""} onChange={(e) => update(key, e.target.value)} />}</div>
   );
 
