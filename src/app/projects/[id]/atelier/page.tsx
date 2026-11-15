@@ -134,8 +134,10 @@ export default function AtelierPage() {
   function updateCharacter(key: keyof Character, value: string) {
     setCharacterDraft((current) => {
       if (!current) return current;
-      if (key === "firstName") return withUpdatedCharacterName(current, value, current.lastName || "", originalCharacterRef.current || undefined);
-      if (key === "lastName") return withUpdatedCharacterName(current, current.firstName || "", value, originalCharacterRef.current || undefined);
+      // Keep the author's descriptive fields untouched until Save; this avoids
+      // losing the old name when the first-name input is cleared and retyped.
+      if (key === "firstName") return { ...current, firstName: value, name: [value, current.lastName || ""].filter(Boolean).join(" ") };
+      if (key === "lastName") return { ...current, lastName: value, name: [current.firstName || "", value].filter(Boolean).join(" ") };
       return { ...current, [key]: value };
     });
   }
@@ -162,8 +164,8 @@ export default function AtelierPage() {
         for (const field of characterFields) {
           const key = field.key;
           if (!String(current[key] || "").trim() && data.character?.[key]) {
-            if (key === "firstName") next = withUpdatedCharacterName(next, String(data.character[key]), next.lastName || "", originalCharacterRef.current || undefined);
-            else if (key === "lastName") next = withUpdatedCharacterName(next, next.firstName || "", String(data.character[key]), originalCharacterRef.current || undefined);
+            if (key === "firstName") next = { ...next, firstName: String(data.character[key]), name: [String(data.character[key]), next.lastName || ""].filter(Boolean).join(" ") };
+            else if (key === "lastName") next = { ...next, lastName: String(data.character[key]), name: [next.firstName || "", String(data.character[key])].filter(Boolean).join(" ") };
             else next = { ...next, [key]: String(data.character[key]) } as Character;
           }
         }
@@ -191,7 +193,10 @@ export default function AtelierPage() {
 
   async function saveCharacter() {
     if (!project || !characterDraft) return;
-    const normalized = withUpdatedCharacterName(characterDraft, characterDraft.firstName || "", characterDraft.lastName || "");
+    const normalized: Character = {
+      ...characterDraft,
+      name: [characterDraft.firstName || "", characterDraft.lastName || ""].filter(Boolean).join(" ").trim(),
+    };
     if (!normalized.firstName?.trim()) {
       setError(tr("Le prénom est nécessaire pour enregistrer le personnage.", "A first name is required to save this character.", "Для сохранения персонажа необходимо имя."));
       return;
