@@ -33,6 +33,7 @@ export function UpdateManager() {
   const { locale } = useLocale();
   const [configured, setConfigured] = useState<boolean | null>(null);
   const [token, setToken] = useState("");
+  const [editingToken, setEditingToken] = useState(false);
   const [status, setStatus] = useState<UpdateStatus | null>(null);
   const [savingToken, setSavingToken] = useState(false);
   const [checking, setChecking] = useState(false);
@@ -94,6 +95,7 @@ export function UpdateManager() {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "GITHUB_VALIDATION_FAILED");
       setConfigured(true);
+      setEditingToken(false);
       setToken("");
       setMessage(tr("Accès GitHub enregistré sur ce PC. Tu peux maintenant vérifier les versions.", "GitHub access saved on this PC. You can now check versions.", "Доступ GitHub сохранён на этом ПК. Теперь можно проверять версии."));
       await checkUpdates();
@@ -140,7 +142,7 @@ export function UpdateManager() {
 
       {configured === null ? (
         <div className="update-manager-muted"><LoaderCircle size={14} className="spin" /> {tr("Lecture de la configuration…", "Reading configuration…", "Чтение конфигурации…")}</div>
-      ) : !configured ? (
+      ) : !configured || editingToken ? (
         <form className="update-token-form" onSubmit={saveToken}>
           <div className="update-token-explain">
             <strong>{tr("Connexion GitHub à configurer une seule fois", "One-time GitHub connection", "Однократное подключение GitHub")}</strong>
@@ -158,6 +160,9 @@ export function UpdateManager() {
         <div className="update-manager-actions">
           <div className="update-manager-muted"><ShieldCheck size={15} /> {tr("Accès GitHub enregistré sur ce PC.", "GitHub access saved on this PC.", "Доступ GitHub сохранён на этом ПК.")}</div>
           <div className="update-manager-buttons">
+            <button type="button" className="button button-ghost" onClick={() => setEditingToken(true)} disabled={checking || installing}>
+              <ShieldCheck size={14} /> {tr("Modifier le jeton GitHub", "Change GitHub token", "Изменить токен GitHub")}
+            </button>
             <button type="button" className="button button-secondary" onClick={checkUpdates} disabled={checking || installing}>
               {checking ? <LoaderCircle size={14} className="spin" /> : <RefreshCw size={14} />}
               {checking ? tr("Vérification…", "Checking…", "Проверка…") : tr("Vérifier les mises à jour", "Check for updates", "Проверить обновления")}
