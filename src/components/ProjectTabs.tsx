@@ -24,7 +24,7 @@ const moreTabs = [
 export function ProjectTabs({ projectId }: { projectId: string }) {
   const pathname = usePathname();
   const { locale } = useLocale();
-  const moreIsActive = moreTabs.some((tab) => pathname === `/projects/${projectId}${tab.suffix}`);
+  const activeMoreTab = moreTabs.find((tab) => pathname === `/projects/${projectId}${tab.suffix}`);
   const label = (tab: { fr: string; en: string; ru: string }) => tab[locale];
 
   return (
@@ -40,9 +40,9 @@ export function ProjectTabs({ projectId }: { projectId: string }) {
           );
         })}
       </div>
-      <details className={`project-tabs-more ${moreIsActive ? "active" : ""}`} open={moreIsActive || undefined}>
-        <summary>
-          <span>{locale === "fr" ? "Plus" : locale === "ru" ? "Ещё" : "More"}</span>
+      <details className={`project-tabs-more ${activeMoreTab ? "active" : ""}`}>
+        <summary aria-label={activeMoreTab ? label(activeMoreTab) : locale === "fr" ? "Plus de rubriques" : locale === "ru" ? "Другие разделы" : "More sections"}>
+          <span>{activeMoreTab ? label(activeMoreTab) : locale === "fr" ? "Plus" : locale === "ru" ? "Ещё" : "More"}</span>
           <ChevronDown size={14} />
         </summary>
         <div className="project-tabs-more-menu">

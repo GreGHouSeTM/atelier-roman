@@ -2,6 +2,14 @@
 
 **De l'idée au livre terminé.** Atelier Roman est un studio local-first de création littéraire assistée par IA. Il démarre comme une application web exécutée sur le PC de l'auteur, avec une interface en français, anglais et russe. L'architecture est préparée pour une future synchronisation cloud, qui n'est pas encore activée.
 
+## Direction d'expérience — version 0.2.8
+
+Atelier Roman suit désormais une règle d'interface progressive : les tâches quotidiennes restent visibles, les options avancées sont accessibles sans encombrer les écrans, et chaque information narrative a une place de référence unique. Le synopsis est le résumé complet de l'histoire ; le pitch est une présentation courte ; l'idée d'origine reste une note libre facultative.
+
+La navigation d'un projet distingue cinq espaces principaux (Vue d'ensemble, Écriture, Plan, Personnages, Univers) et les outils complémentaires (Brief, Génération, Révision, Analyse, Publication). Les menus secondaires restent fermés tant que l'auteur ne les ouvre pas.
+
+Les principes de conception sont documentés dans `docs/PRODUCT-EXPERIENCE.md`.
+
 ## Ce qui est déjà implémenté
 
 ### Création

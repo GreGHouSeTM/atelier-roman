@@ -698,6 +698,7 @@ test("core workspaces fit mobile width without horizontal page overflow", async 
   const screens = [
     { name: "library", path: "/" },
     { name: "atelier", path: "/projects/" + PROJECT_ID + "/atelier" },
+    { name: "brief", path: "/projects/" + PROJECT_ID + "/brief" },
     { name: "characters", path: "/projects/" + PROJECT_ID + "/characters" },
     { name: "planning", path: "/projects/" + PROJECT_ID + "/planning" },
     { name: "studio", path: "/projects/" + PROJECT_ID },
@@ -886,7 +887,7 @@ test("plain text import puts the manuscript in the free-writing field", async ({
 });
 
 
-test("the library update manager configures GitHub once and exposes the in-app installer", async ({ page }) => {
+test("the settings update manager configures GitHub once and exposes the in-app installer", async ({ page }) => {
   await page.route("**/api/update/config", async (route) => {
     if (route.request().method() === "GET") {
       await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ configured: false }) });
@@ -916,7 +917,7 @@ test("the library update manager configures GitHub once and exposes the in-app i
   });
 
   page.on("dialog", (dialog) => dialog.accept());
-  await page.goto("/");
+  await page.goto("/settings");
   await expect(page.getByRole("heading", { name: "Mises à jour d'Atelier Roman" })).toBeVisible();
   await page.getByPlaceholder("github_pat_…").fill("github_pat_test_token_12345678901234567890");
   await page.getByRole("button", { name: "Enregistrer l'accès sécurisé" }).click();
@@ -924,4 +925,56 @@ test("the library update manager configures GitHub once and exposes the in-app i
   await page.getByRole("button", { name: "Installer v0.2.1" }).click();
   await expect(page.getByText(/Archive vérifiée et mise à jour préparée/)).toBeVisible();
   console.log("[AUDIT] Library updater token setup, version check and one-click install flow are wired.");
+});
+
+
+test("secondary project navigation stays closed until requested and never blocks page actions", async ({ page }) => {
+  await seedProject(page);
+  await page.route("**/api/ai/analyze-project", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ issues: [] }),
+    });
+  });
+
+  await page.goto("/projects/" + PROJECT_ID + "/editorial");
+  const more = page.locator(".project-tabs-more");
+  await expect(more).not.toHaveAttribute("open", "");
+  await page.getByRole("button", { name: "Analyser avec l'IA" }).click();
+  await expect(page.getByText("Aucune observation", { exact: false })).toBeVisible();
+
+  await more.locator("summary").click();
+  await expect(more).toHaveAttribute("open", "");
+  await expect(more.getByRole("link", { name: "Brief du roman" })).toBeVisible();
+  await more.getByRole("link", { name: "Brief du roman" }).click();
+  await expect(page).toHaveURL(/\/projects\/e2e-novel\/brief$/);
+  await expect(page.locator(".project-tabs")).toBeVisible();
+  console.log("[UI AUDIT] Secondary navigation is contextual but does not overlay a page by default.");
+});
+
+test("the novel brief presents the synopsis first and preserves optional fields", async ({ page }) => {
+  await seedProject(page);
+  await page.goto("/projects/" + PROJECT_ID + "/brief");
+
+  await expect(page.getByRole("heading", { name: "Le cœur de ton histoire" })).toBeVisible();
+  await expect(page.locator("#brief-synopsis")).toBeVisible();
+  await expect(page.locator("#brief-originalIdea")).not.toBeVisible();
+  await expect(page.locator("#brief-pitch")).not.toBeVisible();
+
+  await page.getByText("Mon idée de départ", { exact: true }).click();
+  await expect(page.locator("#brief-originalIdea")).toBeVisible();
+  await page.locator("#brief-originalIdea").fill("Note originale mise à jour.");
+  await page.getByText("Présentation courte", { exact: true }).click();
+  await expect(page.locator("#brief-pitch")).toBeVisible();
+  await page.locator("#brief-pitch").fill("Pitch concis mis à jour.");
+  await page.locator("#brief-synopsis").fill("Synopsis complet mis à jour, du début à la fin.");
+  await page.getByRole("button", { name: "Enregistrer le brief" }).click();
+  await expect(page.getByText("Brief du roman enregistré.", { exact: false })).toBeVisible();
+
+  const saved = await readStoredProject(page);
+  expect(saved.originalIdea).toBe("Note originale mise à jour.");
+  expect(saved.pitch).toBe("Pitch concis mis à jour.");
+  expect(saved.synopsis).toBe("Synopsis complet mis à jour, du début à la fin.");
+  console.log("[UX AUDIT] Synopsis stays primary; pitch and initial idea remain editable and persisted.");
 });

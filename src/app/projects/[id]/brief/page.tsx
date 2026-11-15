@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { ArrowLeft, BookOpen, LoaderCircle, Save } from "lucide-react";
 import { useLocale } from "@/components/Providers";
+import { ProjectTabs } from "@/components/ProjectTabs";
 import { getProject, saveProject } from "@/lib/storage";
 import { EMPTY_DRAFT, type BookDraft, type BookProject } from "@/lib/types";
 import { getCharacterFullName, synchronizeCharacterRename } from "@/lib/characters";
@@ -193,6 +194,7 @@ export default function ProjectBriefPage() {
         <Link href={`/projects/${project.id}/atelier`} className="back-link"><ArrowLeft size={15} /> {tr("Retour à l'atelier", "Back to workshop", "Вернуться в мастерскую")}</Link>
         <span className="brief-save-hint">{tr("Ces informations restent modifiables à tout moment.", "You can edit these details at any time.", "Эти данные можно изменить в любое время.")}</span>
       </div>
+      <ProjectTabs projectId={project.id} />
 
       <header className="brief-page-header">
         <div className="eyebrow"><span className="eyebrow-line" /> {tr("FONDATIONS DU ROMAN", "NOVEL FOUNDATIONS", "ОСНОВА РОМАНА")}</div>

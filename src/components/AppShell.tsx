@@ -85,7 +85,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {nav.map(({ href, key, icon: Icon }) => {
             const active = href === "/" ? pathname === "/" : pathname.startsWith(href);
             return (
-              <Link key={href} href={href} className={`nav-link ${active ? "active" : ""}`}>
+              <Link key={href} href={href} className={`nav-link ${active ? "active" : ""}`} title={t(key)} aria-label={t(key)} aria-current={active ? "page" : undefined}>
                 <Icon size={17} strokeWidth={1.8} />
                 <span>{t(key)}</span>
               </Link>
@@ -97,7 +97,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <div className="local-status"><span className="status-dot" />{t("localWorkspace")}</div>
           <p>{t("localNotice")}</p>
           <QuickUpdateButton />
-          <div className="sidebar-version">ATELIER ROMAN · 0.2.7</div>
+          <div className="sidebar-version">ATELIER ROMAN · 0.2.8</div>
         </div>
       </aside>
 
