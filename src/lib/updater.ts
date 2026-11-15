@@ -88,7 +88,7 @@ async function unprotectToken(encrypted: string): Promise<string> {
 export async function readUpdateConfig(): Promise<UpdateConfig | null> {
   let raw: string;
   try {
-    raw = (await fs.readFile(updateConfigPath(), "utf8")).replace(/^\\uFEFF/, "");
+    raw = (await fs.readFile(updateConfigPath(), "utf8")).replace(/^\uFEFF/, "");
   } catch {
     return null;
   }
