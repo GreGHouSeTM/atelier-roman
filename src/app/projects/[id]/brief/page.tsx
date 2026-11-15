@@ -31,8 +31,8 @@ function projectToBrief(project: BookProject): BriefForm {
     centralConflict: project.centralConflict || EMPTY_DRAFT.centralConflict,
     ending: project.ending || EMPTY_DRAFT.ending,
     styleNotes: project.styleNotes || EMPTY_DRAFT.styleNotes,
-    targetWords: project.targetWords || EMPTY_DRAFT.targetWords,
-    targetChapters: project.targetChapters || EMPTY_DRAFT.targetChapters,
+    targetWords: project.targetWords ?? EMPTY_DRAFT.targetWords,
+    targetChapters: project.targetChapters ?? EMPTY_DRAFT.targetChapters,
     storyLanguage: project.storyLanguage || EMPTY_DRAFT.storyLanguage,
     originalIdea: project.originalIdea || "",
   };
