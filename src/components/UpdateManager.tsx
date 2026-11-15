@@ -3,6 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Download, ExternalLink, LoaderCircle, RefreshCw, ShieldCheck, UploadCloud } from "lucide-react";
 import { useLocale } from "@/components/Providers";
+import { waitForUpdateToFinish } from "@/lib/client-updater";
 
 type UpdateStatus = {
   configured: boolean;
@@ -23,6 +24,7 @@ function errorText(code: string, locale: string): string {
     UPDATE_NOT_AVAILABLE: ["Aucune nouvelle version n'est disponible.", "No newer version is available.", "Новая версия недоступна."],
     UPDATE_DOWNLOAD_FAILED_404: ["GitHub n'a pas fourni l'archive. Vérifie les droits Contents du jeton.", "GitHub did not provide the archive. Check the token's Contents permission.", "GitHub не предоставил архив. Проверьте разрешение Contents для токена."],
     UPDATE_ARCHIVE_CONTENT_INVALID: ["L'archive reçue ne semble pas contenir une version valide de l'application.", "The downloaded archive does not appear to contain a valid application version.", "В загруженном архиве, похоже, нет корректной версии приложения."],
+    UPDATE_RESTART_TIMEOUT: ["Le serveur n'a pas confirmé le redémarrage après 4 minutes. Ne relance pas l'installation tout de suite. Consulte le journal : %APPDATA%\\AtelierRoman\\Logs\\update-latest.log, puis redémarre Atelier Roman manuellement si nécessaire.", "The server did not confirm its restart after 4 minutes. Do not start another update yet. Check %APPDATA%\\AtelierRoman\\Logs\\update-latest.log, then restart Atelier Roman manually if needed.", "Сервер не подтвердил перезапуск через 4 минуты. Не запускайте обновление повторно. Проверьте журнал %APPDATA%\\AtelierRoman\\Logs\\update-latest.log, затем при необходимости перезапустите Atelier Roman вручную."],
   };
   const entry = messages[code] || messages[code.split("_").slice(0, 4).join("_")] || null;
   if (entry) return entry[locale === "fr" ? 0 : locale === "ru" ? 2 : 1];
@@ -120,11 +122,29 @@ export function UpdateManager() {
       const response = await fetch("/api/update/install", { method: "POST" });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "UPDATE_INSTALL_FAILED");
+      if (data.started !== true) throw new Error("UPDATE_INSTALL_NOT_STARTED");
+
+      const expectedVersion = String(data.latestVersion || status?.latestVersion || "");
+      if (!expectedVersion) throw new Error("UPDATE_VERSION_UNKNOWN");
+
       setMessage(tr(
-        "Archive vérifiée et mise à jour préparée. Le serveur va redémarrer automatiquement. Lorsque l'application revient, actualise la page si nécessaire.",
-        "Archive verified and update prepared. The server will restart automatically. Refresh the page if needed once the application is back.",
-        "Архив проверен, обновление подготовлено. Сервер перезапустится автоматически. При необходимости обновите страницу после запуска.",
+        "Les fichiers sont prêts. J'attends le redémarrage du serveur…",
+        "Files are ready. Waiting for the server to restart…",
+        "Файлы готовы. Ожидание перезапуска сервера…",
       ));
+
+      await waitForUpdateToFinish(expectedVersion, () => setMessage(tr(
+        "Le serveur redémarre. La page se rechargera automatiquement dès que la nouvelle version répondra.",
+        "The server is restarting. This page will reload automatically when the new version responds.",
+        "Сервер перезапускается. Страница обновится автоматически, когда новая версия начнёт отвечать.",
+      )));
+
+      setMessage(tr(
+        "Mise à jour installée. Rechargement de l'application…",
+        "Update installed. Reloading the application…",
+        "Обновление установлено. Перезагрузка приложения…",
+      ));
+      window.setTimeout(() => window.location.reload(), 900);
     } catch (err) {
       setInstalling(false);
       setMessage("");
