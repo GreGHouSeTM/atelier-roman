@@ -218,8 +218,8 @@ export function createBookProjectFromImport(payload: unknown, fileName = "Roman 
 
 /** Read either the structured JSON hand-off or a plain-text manuscript file. */
 export async function readImportedBookFile(file: File): Promise<BookProject> {
+  if (file.size > 25 * 1024 * 1024) throw new Error("IMPORT_FILE_TOO_LARGE");
   const text = await file.text();
-  if (text.length > 25 * 1024 * 1024) throw new Error("IMPORT_FILE_TOO_LARGE");
   const trimmed = text.trim();
   if (!trimmed) throw new Error("IMPORT_FILE_EMPTY");
 
