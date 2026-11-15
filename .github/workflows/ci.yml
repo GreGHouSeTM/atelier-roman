@@ -17,7 +17,7 @@ concurrency:
 jobs:
   validate:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -30,6 +30,9 @@ jobs:
       - name: Install dependencies
         run: npm install --no-audit --no-fund
 
+      - name: Install Chromium for browser tests
+        run: npx playwright install --with-deps chromium
+
       - name: TypeScript check
         run: npm run typecheck
 
@@ -37,3 +40,21 @@ jobs:
         run: npm run build
         env:
           GEMINI_API_KEY: ci-placeholder-not-a-real-key
+
+      - name: Browser end-to-end tests
+        run: npm run test:e2e
+        env:
+          CI: true
+          AI_PROVIDER: auto
+          GEMINI_API_KEY: ci-placeholder-not-a-real-key
+
+      - name: Upload browser report and screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: atelier-roman-browser-audit
+          path: |
+            playwright-report/
+            test-results/
+          if-no-files-found: ignore
+          retention-days: 14
