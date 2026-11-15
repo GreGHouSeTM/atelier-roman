@@ -3,11 +3,23 @@
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, ChevronDown, ChevronRight, LoaderCircle, Plus, RefreshCw, Save, Sparkles, Trash2 } from "lucide-react";
+import { ArrowLeft, ChevronDown, ChevronRight, LoaderCircle, Lock, Plus, RefreshCw, Save, Sparkles, Trash2, Unlock } from "lucide-react";
 import { useLocale } from "@/components/Providers";
 import { ProjectTabs } from "@/components/ProjectTabs";
 import { getProject, saveProject } from "@/lib/storage";
 import type { BookProject, Chapter, Scene } from "@/lib/types";
+
+function chapterHasProtectedWork(chapter: Chapter): boolean {
+  return (chapter.scenes || []).some((scene) => Boolean(
+    scene.text?.trim()
+    || scene.annotations?.length
+    || scene.revisionHistory?.length,
+  ));
+}
+
+function chapterIsProtected(chapter: Chapter): boolean {
+  return Boolean(chapter.locked || chapterHasProtectedWork(chapter));
+}
 
 export default function PlanningPage() {
   const params = useParams<{ id: string }>();
@@ -33,45 +45,163 @@ export default function PlanningPage() {
     setDirty(false);
   }
 
-  async function generateOutline() {
-    if (!project) return;
-    if (project.chapters?.length && !window.confirm(tr("Le plan actuel sera remplacé. Le manuscrit existant ne sera pas touché. Continuer ?", "The current outline will be replaced. Existing manuscript text will not be changed. Continue?", "Текущий план будет заменён. Текст рукописи не изменится. Продолжить?"))) return;
-    setGenerating(true); setError("");
+  async function toggleChapterLock(chapterId: string) {
+    if (!project || generating) return;
+    const target = project.chapters.find((chapter) => chapter.id === chapterId);
+    if (!target) return;
+    const next = {
+      ...project,
+      chapters: project.chapters.map((chapter) => chapter.id === chapterId
+        ? { ...chapter, locked: !chapter.locked }
+        : chapter),
+    };
     try {
-      const total = Math.max(1, Number.parseInt(project.targetChapters || "30", 10) || 30);
-      let all: Chapter[] = [];
-      for (let start = 1; start <= total; start += 8) {
-        const count = Math.min(8, total - start + 1);
-        setProgress(`${tr("Création du plan", "Outline generation", "Создание плана")} ${start}–${start + count - 1} / ${total}`);
+      await persist(next);
+      setError("");
+    } catch {
+      setError(tr(
+        "Impossible d'enregistrer le verrouillage du chapitre.",
+        "Could not save the chapter lock.",
+        "Не удалось сохранить блокировку главы.",
+      ));
+    }
+  }
+
+  async function generateOutline() {
+    if (!project || generating) return;
+
+    const configuredTotal = Math.max(1, Number.parseInt(project.targetChapters || "30", 10) || 30);
+    // Keep manually locked chapters, chapters containing manuscript text or
+    // annotations, and chapters beyond the configured target. The last two
+    // cases are protected automatically to prevent accidental data loss.
+    const preservedChapters = (project.chapters || []).filter((chapter) =>
+      chapterIsProtected(chapter) || chapter.number > configuredTotal,
+    );
+    const total = Math.max(configuredTotal, ...preservedChapters.map((chapter) => chapter.number));
+    const byNumber = new Map<number, Chapter>();
+    for (const chapter of preservedChapters) byNumber.set(chapter.number, chapter);
+
+    const numbersToGenerate = Array.from({ length: total }, (_, index) => index + 1)
+      .filter((number) => !byNumber.has(number));
+    const replaceableCount = (project.chapters || []).filter((chapter) => !preservedChapters.includes(chapter)).length;
+
+    if (!numbersToGenerate.length) {
+      setError(tr(
+        "Tous les chapitres sont protégés. Déverrouille un chapitre vide pour permettre à l'IA de le régénérer.",
+        "All chapters are protected. Unlock an empty chapter to let AI regenerate it.",
+        "Все главы защищены. Разблокируйте пустую главу, чтобы ИИ мог её создать заново.",
+      ));
+      return;
+    }
+
+    if (project.chapters?.length && !window.confirm(tr(
+      `Les ${preservedChapters.length} chapitre(s) verrouillé(s) ou contenant du texte/des annotations seront conservés. Les ${replaceableCount} autre(s) chapitre(s) seront remplacés, et les numéros manquants seront générés. Continuer ?`,
+      `${preservedChapters.length} locked chapters or chapters containing text/annotations will be kept. The ${replaceableCount} other chapter(s) will be replaced, and missing chapter numbers will be generated. Continue?`,
+      `Главы с блокировкой, текстом или заметками (${preservedChapters.length}) будут сохранены. Остальные главы (${replaceableCount}) будут заменены, а пропущенные номера — созданы. Продолжить?`,
+    ))) return;
+
+    setGenerating(true);
+    setError("");
+    const newlyGeneratedIds: string[] = [];
+    try {
+      let cursor = 0;
+      while (cursor < numbersToGenerate.length) {
+        const start = numbersToGenerate[cursor];
+        let count = 1;
+        while (
+          count < 8
+          && cursor + count < numbersToGenerate.length
+          && numbersToGenerate[cursor + count] === start + count
+        ) count += 1;
+
+        const end = start + count - 1;
+        const orderedBeforeRequest = [...byNumber.values()].sort((a, b) => a.number - b.number);
+        setProgress(`${tr("Création du plan", "Outline generation", "Создание плана")} ${start}–${end} / ${total}`);
+
         const response = await fetch("/api/ai/generate-outline", {
-          method: "POST", headers: { "Content-Type": "application/json" },
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            project,
+            project: { ...project, chapters: orderedBeforeRequest },
             locale,
             startNumber: start,
             count,
-            previousOutline: all.map((chapter) => ({ number: chapter.number, title: chapter.title, summary: chapter.summary })),
+            previousOutline: orderedBeforeRequest
+              .filter((chapter) => chapter.number < start)
+              .map((chapter) => ({ number: chapter.number, title: chapter.title, summary: chapter.summary })),
+            protectedOutline: preservedChapters.map((chapter) => ({
+              number: chapter.number,
+              title: chapter.title,
+              summary: chapter.summary,
+              objective: chapter.objective,
+              turningPoint: chapter.turningPoint,
+            })),
           }),
         });
+
         const data = await response.json();
         if (!response.ok) throw new Error(data.error || "OUTLINE_ERROR");
-        const generated = (data.chapters as Array<Omit<Chapter, "id" | "status" | "scenes"> & { scenes: Array<Omit<Scene, "id" | "text" | "status" | "wordCount">> }>).map((chapter) => ({
-          ...chapter,
-          id: crypto.randomUUID(),
-          status: "planned" as const,
-          scenes: (chapter.scenes || []).map((scene) => ({ ...scene, id: crypto.randomUUID(), text: "", status: "planned" as const, wordCount: 0 })),
-        }));
-        all = [...all, ...generated];
-        const updated = { ...project, chapters: [...all], status: "planning" as const, updatedAt: new Date().toISOString() };
+        if (!Array.isArray(data.chapters) || data.chapters.length !== count) {
+          throw new Error("AI_OUTLINE_INVALID_COUNT");
+        }
+
+        const expectedNumbers = new Set(Array.from({ length: count }, (_, index) => start + index));
+        const returnedNumbers = new Set<number>();
+        const generated = (data.chapters as Array<Omit<Chapter, "id" | "status" | "scenes" | "locked"> & {
+          scenes: Array<Omit<Scene, "id" | "text" | "status" | "wordCount">>;
+        }>).map((chapter) => {
+          if (!Number.isInteger(chapter.number) || !expectedNumbers.has(chapter.number) || returnedNumbers.has(chapter.number)) {
+            throw new Error("AI_OUTLINE_INVALID_NUMBERS");
+          }
+          returnedNumbers.add(chapter.number);
+          return {
+            ...chapter,
+            id: crypto.randomUUID(),
+            locked: false,
+            status: "planned" as const,
+            scenes: (chapter.scenes || []).map((scene) => ({
+              ...scene,
+              id: crypto.randomUUID(),
+              text: "",
+              status: "planned" as const,
+              wordCount: 0,
+            })),
+          } satisfies Chapter;
+        });
+        if (returnedNumbers.size !== count) throw new Error("AI_OUTLINE_INVALID_NUMBERS");
+
+        for (const chapter of generated) {
+          byNumber.set(chapter.number, chapter);
+          newlyGeneratedIds.push(chapter.id);
+        }
+
+        // Save every batch with all protected chapters still present. If a
+        // later AI request fails, already completed chapters remain available.
+        const updated = {
+          ...project,
+          chapters: [...byNumber.values()].sort((a, b) => a.number - b.number),
+          status: "planning" as const,
+          updatedAt: new Date().toISOString(),
+        };
         await saveProject(updated);
         setProject(updated);
+        cursor += count;
       }
-      setProgress("");
-      setExpanded(all[0]?.id ?? null);
+
+      setExpanded(newlyGeneratedIds[0] || preservedChapters[0]?.id || null);
+      setDirty(false);
+      if (preservedChapters.length) {
+        setError("");
+      }
     } catch (err) {
       const message = err instanceof Error ? err.message : "OUTLINE_ERROR";
-      setError(message === "GEMINI_API_KEY_MISSING" ? tr("Ajoutez GEMINI_API_KEY dans .env.local.", "Add GEMINI_API_KEY to .env.local.", "Добавьте GEMINI_API_KEY в .env.local.") : message);
-    } finally { setGenerating(false); setProgress(""); }
+      setError(message === "GEMINI_API_KEY_MISSING"
+        ? tr("Ajoutez GEMINI_API_KEY dans .env.local.", "Add GEMINI_API_KEY in .env.local.", "Добавьте GEMINI_API_KEY в .env.local.")
+        : message);
+    } finally {
+      setGenerating(false);
+      setProgress("");
+    }
   }
 
   function updateChapter(id: string, key: keyof Chapter, value: string | number) {
