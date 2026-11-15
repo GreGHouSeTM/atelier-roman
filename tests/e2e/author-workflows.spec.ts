@@ -211,15 +211,19 @@ test("renaming a character synchronizes the character sheet and story references
   await page.getByLabel("Prénom").fill("");
   await page.getByLabel("Prénom").pressSequentially("Élise");
   // Match the user's report: change only the first name and retain the surname.
-  await expect(page.locator("#character-appearance")).toHaveValue("Élise Dumas porte un manteau sombre.");
-  await expect(page.locator("#character-personality")).toHaveValue("Élise est méthodique.");
-  await expect(page.locator("#character-notes")).toHaveValue("Élise Dumas conserve une lettre.");
+  await expect(page.getByLabel("Nom de famille")).toHaveValue("Dumas");
+  // Descriptive fields remain intact while editing and are synchronized on Save.
+  await expect(page.locator("#character-appearance")).toHaveValue("Camille Dumas porte un manteau sombre.");
   await page.getByRole("button", { name: "Enregistrer le personnage" }).click();
 
-  await expect(page.getByRole("heading", { name: "Élise Moreau" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Élise Dumas" })).toBeVisible();
+  await expect(page.locator("#character-appearance")).toHaveCount(0);
   await expect(page.getByText(/références textuelles du projet ont été synchronisées/)).toBeVisible();
 
   const saved = await readStoredProject(page);
+  expect(saved.characters[0].appearance).toBe("Élise Dumas porte un manteau sombre.");
+  expect(saved.characters[0].personality).toBe("Élise est méthodique.");
+  expect(saved.characters[0].notes).toBe("Élise Dumas conserve une lettre.");
   expect(saved.characters[0]).toMatchObject({
     name: "Élise Dumas",
     firstName: "Élise",
