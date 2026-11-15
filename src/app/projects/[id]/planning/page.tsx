@@ -88,17 +88,17 @@ export default function PlanningPage() {
 
     if (!numbersToGenerate.length) {
       setError(tr(
-        "Tous les chapitres sont protégés. Déverrouille un chapitre vide pour permettre à l'IA de le régénérer.",
-        "All chapters are protected. Unlock an empty chapter to let AI regenerate it.",
-        "Все главы защищены. Разблокируйте пустую главу, чтобы ИИ мог её создать заново.",
+        "Tous les numéros demandés sont déjà occupés par des chapitres protégés. Augmente le nombre cible ou déverrouille un chapitre vide à régénérer.",
+        "All requested chapter numbers are already occupied by protected chapters. Increase the target count or unlock an empty chapter to regenerate.",
+        "Все запрошенные номера уже заняты защищёнными главами. Увеличьте целевое число глав или разблокируйте пустую главу.",
       ));
       return;
     }
 
     if (project.chapters?.length && !window.confirm(tr(
-      `Les ${preservedChapters.length} chapitre(s) verrouillé(s) ou contenant du texte/des annotations seront conservés. Les ${replaceableCount} autre(s) chapitre(s) seront remplacés, et les numéros manquants seront générés. Continuer ?`,
-      `${preservedChapters.length} locked chapters or chapters containing text/annotations will be kept. The ${replaceableCount} other chapter(s) will be replaced, and missing chapter numbers will be generated. Continue?`,
-      `Главы с блокировкой, текстом или заметками (${preservedChapters.length}) будут сохранены. Остальные главы (${replaceableCount}) будут заменены, а пропущенные номера — созданы. Продолжить?`,
+      `Les ${preservedChapters.length} chapitre(s) verrouillé(s), approuvé(s) ou contenant du texte/des annotations seront conservés. Les ${replaceableCount} autre(s) chapitre(s) seront remplacés, et les numéros manquants seront générés. Continuer ?`,
+      `${preservedChapters.length} locked, approved, or text/annotation-containing chapters will be kept. The ${replaceableCount} other chapter(s) will be replaced, and missing chapter numbers will be generated. Continue?`,
+      `Главы с блокировкой, утверждённые главы, главы с текстом или заметками (${preservedChapters.length}) будут сохранены. Остальные главы (${replaceableCount}) будут заменены, а пропущенные номера — созданы. Продолжить?`,
     ))) return;
 
     setGenerating(true);
@@ -306,7 +306,7 @@ export default function PlanningPage() {
       <ProjectTabs projectId={project.id} />
       <div className="project-page-heading">
         <div><div className="eyebrow">{tr("ARCHITECTURE NARRATIVE", "STORY ARCHITECTURE", "АРХИТЕКТУРА ИСТОРИИ")}</div><h1>{tr("Plan du roman", "Story plan", "План романа")}</h1><p>{tr("Organisez les chapitres et les scènes avant la rédaction. Le plan reste indépendant du manuscrit.", "Organize chapters and scenes before drafting. The outline stays independent from the manuscript.", "Организуйте главы и сцены до написания. План не изменяет рукопись.")}</p>
-          <div className="plan-lock-guidance"><Lock size={13} /><span>{tr("Verrouille les chapitres que tu veux conserver. Les chapitres contenant déjà du texte ou des annotations sont protégés automatiquement.", "Lock the chapters you want to keep. Chapters that already contain text or annotations are protected automatically.", "Заблокируйте главы, которые хотите сохранить. Главы с текстом или заметками защищаются автоматически.")}</span></div>
+          <div className="plan-lock-guidance"><Lock size={13} /><span>{tr("Verrouille les chapitres que tu veux conserver. Les chapitres approuvés, contenant du texte, des annotations ou un historique de révision sont protégés automatiquement.", "Lock the chapters you want to keep. Approved chapters and chapters containing text, annotations or revision history are protected automatically.", "Заблокируйте главы, которые хотите сохранить. Утверждённые главы и главы с текстом, заметками или историей правок защищаются автоматически.")}</span></div>
         </div>
         <div className="plan-actions">
           <button className="button button-secondary" onClick={addChapter}><Plus size={15} /> {tr("Ajouter un chapitre", "Add chapter", "Добавить главу")}</button>
@@ -334,7 +334,7 @@ export default function PlanningPage() {
                   {chapter.locked
                     ? <small className="chapter-protection-badge"><Lock size={10} />{tr("Verrouillé", "Locked", "Заблокировано")}</small>
                     : chapterHasProtectedWork(chapter)
-                      ? <small className="chapter-protection-badge automatic"><Lock size={10} />{tr("Texte protégé", "Text protected", "Текст защищён")}</small>
+                      ? <small className="chapter-protection-badge automatic"><Lock size={10} />{tr("Protégé automatiquement", "Auto-protected", "Защищено автоматически")}</small>
                       : null}
                 </div>
                 <span>{chapter.scenes?.length || 0} {tr("scènes", "scenes", "сцен")} · {chapter.wordTarget.toLocaleString()} {tr("mots", "words", "слов")}</span>
