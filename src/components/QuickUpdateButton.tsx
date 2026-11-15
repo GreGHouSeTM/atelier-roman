@@ -85,7 +85,9 @@ export function QuickUpdateButton() {
 
       if (result.started !== true) throw new Error("UPDATE_INSTALL_NOT_STARTED");
       const expectedVersion = String(result.latestVersion || status.latestVersion || "");
+      const expectedSha = String(result.latestSha || status.latestSha || "");
       if (!expectedVersion) throw new Error("UPDATE_VERSION_UNKNOWN");
+      if (!expectedSha) throw new Error("UPDATE_COMMIT_UNKNOWN");
 
       setState((current) => ({
         ...current,
@@ -97,7 +99,7 @@ export function QuickUpdateButton() {
         feedbackKind: "neutral",
       }));
 
-      await waitForUpdateToFinish(expectedVersion, () => setState((current) => ({
+      await waitForUpdateToFinish(expectedVersion, expectedSha, () => setState((current) => ({
         ...current,
         feedback: tr(
           "Le serveur redémarre. La page se rechargera dès que la nouvelle version répondra.",
@@ -119,7 +121,7 @@ export function QuickUpdateButton() {
     } catch (error) {
       const code = error instanceof Error ? error.message : "UPDATE_FAILED";
       const message = code === "UPDATE_RESTART_TIMEOUT"
-        ? tr("Le serveur n'a pas confirmé le redémarrage après 4 minutes. Ne relance pas la mise à jour avant d'avoir consulté le journal dans %APPDATA%\\AtelierRoman\\Logs\\update-latest.log.", "The server did not confirm its restart after 4 minutes. Check %APPDATA%\\AtelierRoman\\Logs\\update-latest.log before trying again.", "Сервер не подтвердил перезапуск через 4 минуты. Проверьте журнал %APPDATA%\\AtelierRoman\\Logs\\update-latest.log перед повторной попыткой.")
+        ? tr("Le serveur n'a pas confirmé le redémarrage après 12 minutes. Ne relance pas la mise à jour avant d'avoir consulté le journal dans %APPDATA%\\AtelierRoman\\Logs\\update-latest.log.", "The server did not confirm its restart after 12 minutes. Check %APPDATA%\\AtelierRoman\\Logs\\update-latest.log before trying again.", "Сервер не подтвердил перезапуск через 12 минут. Проверьте журнал %APPDATA%\\AtelierRoman\\Logs\\update-latest.log перед повторной попыткой.")
         : code === "GITHUB_TOKEN_REQUIRED"
         ? tr("Configure d'abord l'accès GitHub dans Paramètres.", "Set up GitHub access in Settings first.", "Сначала настройте доступ GitHub в параметрах.")
         : code === "GITHUB_REPOSITORY_ACCESS_DENIED"
