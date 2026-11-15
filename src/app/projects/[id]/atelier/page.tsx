@@ -57,8 +57,7 @@ const locationFields: Array<{ key: keyof Location; label: [string, string, strin
   { key: "notes", label: ["Notes", "Notes", "Заметки"], multiline: true },
 ];
 
-const plotFields: Array<{ key: "synopsis" | "centralConflict" | "ending" | "themes" | "tone"; label: [string, string, string]; multiline?: boolean }> = [
-  { key: "synopsis", label: ["Synopsis", "Synopsis", "Синопсис"], multiline: true },
+const plotFields: Array<{ key: "centralConflict" | "ending" | "themes" | "tone"; label: [string, string, string]; multiline?: boolean }> = [
   { key: "centralConflict", label: ["Conflit central", "Central conflict", "Центральный конфликт"], multiline: true },
   { key: "ending", label: ["Direction de la fin", "Ending direction", "Направление финала"], multiline: true },
   { key: "themes", label: ["Thèmes", "Themes", "Темы"], multiline: true },
@@ -77,7 +76,7 @@ export default function AtelierPage() {
   const [characterDraft, setCharacterDraft] = useState<Character | null>(null);
   const originalCharacterRef = useRef<Character | null>(null);
   const [locationDraft, setLocationDraft] = useState<Location | null>(null);
-  const [plotDraft, setPlotDraft] = useState<Pick<BookProject, "synopsis" | "centralConflict" | "ending" | "themes" | "tone"> | null>(null);
+  const [plotDraft, setPlotDraft] = useState<Pick<BookProject, "centralConflict" | "ending" | "themes" | "tone"> | null>(null);
   const [instruction, setInstruction] = useState("");
   const [busy, setBusy] = useState(false);
   const [busyField, setBusyField] = useState<string | null>(null);
@@ -124,7 +123,6 @@ export default function AtelierPage() {
   function openPlot() {
     if (!project) return;
     setPlotDraft({
-      synopsis: project.synopsis,
       centralConflict: project.centralConflict,
       ending: project.ending,
       themes: project.themes,
@@ -513,6 +511,10 @@ export default function AtelierPage() {
               <div className="atelier-modal-body">
                 <div className="atelier-ai-helper"><div className="atelier-ai-helper-icon"><Sparkles size={18} /></div><div><strong>{tr("Faire émerger l'intrigue", "Bring the story into focus", "Прояснить сюжет")}</strong><span>{tr("Les suggestions restent indépendantes : tu peux en accepter une sans modifier les autres.", "Each suggestion is independent: accept one without changing the others.", "Каждое предложение независимо: можно принять одно, не меняя остальные.")}</span></div><button type="button" className="button button-ai" disabled={busy || Boolean(busyField)} onClick={generatePlot}>{busy ? <LoaderCircle size={14} className="spin" /> : <WandSparkles size={14} />}{tr("Proposer les champs vides", "Suggest empty fields", "Предложить для пустых полей")}</button></div>
                 <label className="atelier-instruction"><span>{tr("Direction supplémentaire (facultatif)", "Additional direction (optional)", "Дополнительное направление (необязательно)")}</span><input value={instruction} onChange={(event) => setInstruction(event.target.value)} placeholder={tr("Ex. : privilégier le mystère plutôt que l'action…", "e.g. Focus on mystery rather than action…", "Например: сделать упор на тайну, а не на действие…")} /></label>
+                <div className="atelier-plot-guidance">
+                  <span>{tr("Le résumé complet de l'histoire se modifie dans le brief. Ici, tu règles seulement les repères de l'intrigue.", "The complete story summary is edited in the novel brief. Here, you only adjust the story details.", "Полное изложение истории редактируется в описании романа. Здесь настраиваются только дополнительные элементы сюжета.")}</span>
+                  <Link href={`/projects/${project.id}/brief`} className="text-link">{tr("Ouvrir le brief du roman", "Open novel brief", "Открыть описание романа")} →</Link>
+                </div>
                 <div className="atelier-modal-form-grid atelier-modal-form-single">{plotFields.map((field) => plotEditorField(field.key, field.label[languageIndex], Boolean(field.multiline)))}</div>
                 {error && <div className="message message-error">{error}</div>}
                 <div className="atelier-modal-footer"><button className="button button-ghost" onClick={closeModal}>{tr("Fermer", "Close", "Закрыть")}</button><button className="button button-primary" onClick={savePlot}><Save size={14} /> {tr("Enregistrer l'intrigue", "Save story direction", "Сохранить сюжет")}</button></div>
