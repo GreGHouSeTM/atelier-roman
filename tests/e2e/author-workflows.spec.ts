@@ -725,3 +725,142 @@ test("core workspaces fit mobile width without horizontal page overflow", async 
     });
   }
 });
+
+
+test("editorial batch review selects one conflicting proposal and can safely undo it", async ({ page }) => {
+  await page.route("**/api/ai/analyze-project", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        issues: [
+          { severity: "high", title: "Première observation", detail: "Le résumé doit clarifier l'arrivée.", chapterNumber: 1, recommendation: "Préciser l'entrée en scène." },
+          { severity: "medium", title: "Seconde observation", detail: "Le résumé peut mieux annoncer le signal.", chapterNumber: 1, recommendation: "Mettre l'accent sur le signal." },
+        ],
+      }),
+    });
+  });
+  await page.route("**/api/ai/propose-editorial-fix", async (route) => {
+    const body = route.request().postDataJSON() as { issue?: { title?: string } };
+    const isSecond = body.issue?.title === "Seconde observation";
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        summary: "Correction ciblée du résumé.",
+        changes: [{
+          id: "change-1",
+          kind: "replace",
+          collection: "chapters",
+          entityId: "chapter-1",
+          field: "summary",
+          before: "Camille Dumas arrive à la station.",
+          after: isSecond
+            ? "Camille découvre le signal dans la station."
+            : "Camille entre dans la station et observe les lieux.",
+          label: isSecond ? "Correction B" : "Correction A",
+          reason: "Rendre le résumé plus informatif.",
+        }],
+      }),
+    });
+  });
+
+  await page.goto("/projects/" + PROJECT_ID + "/editorial");
+  await page.getByRole("button", { name: "Analyser avec l'IA" }).click();
+  await expect(page.getByRole("heading", { name: "Première observation" })).toBeVisible();
+  await page.getByRole("button", { name: "Préparer toutes les corrections" }).click();
+
+  const firstChoice = page.getByRole("checkbox", { name: "Sélectionner Correction A" });
+  const secondChoice = page.getByRole("checkbox", { name: "Sélectionner Correction B" });
+  await expect(firstChoice).toBeChecked();
+  await expect(secondChoice).not.toBeChecked();
+
+  // Choosing the second proposal automatically deselects the first because
+  // both point to the same chapter summary field.
+  await secondChoice.check();
+  await expect(secondChoice).toBeChecked();
+  await expect(firstChoice).not.toBeChecked();
+  await page.getByRole("button", { name: "Appliquer 1 modification(s)" }).click();
+  await expect(page.getByText(/1 modification\(s\) enregistrée/)).toBeVisible();
+
+  const afterApply = await readStoredProject(page);
+  expect(afterApply.chapters[0].summary).toBe("Camille découvre le signal dans la station.");
+  expect(afterApply.editorialHistory).toHaveLength(1);
+
+  await page.getByRole("button", { name: "Annuler l'application" }).click();
+  await expect(page.getByText(/1 modification\(s\) annulée/)).toBeVisible();
+  const afterUndo = await readStoredProject(page);
+  expect(afterUndo.chapters[0].summary).toBe("Camille Dumas arrive à la station.");
+  expect(afterUndo.editorialHistory || []).toHaveLength(0);
+  console.log("[AUDIT] Editorial batch selection, conflict exclusion, apply and undo persistence checked.");
+});
+
+test("a structured external AI file creates a complete local novel with remapped references", async ({ page }) => {
+  const importPayload = {
+    format: "atelier-roman-import",
+    version: 1,
+    project: {
+      title: "Le livre importé",
+      pitch: "Une archiviste découvre un carnet qui prédit les disparitions.",
+      synopsis: "Aline suit les indices jusqu'à une ancienne gare.",
+      genre: "Mystère",
+      storyLanguage: "Français",
+    },
+    characters: [{
+      id: "source-character",
+      firstName: "Aline",
+      lastName: "Durand",
+      name: "Aline Durand",
+      role: "Protagoniste",
+      age: "29",
+      profession: "Archiviste",
+    }],
+    locations: [{ id: "source-location", name: "La gare abandonnée", type: "Gare", description: "Un lieu désert." }],
+    plotThreads: [{ id: "thread-1", title: "Le carnet", description: "Comprendre qui écrit les prédictions." }],
+    timelineEvents: [{
+      id: "event-1",
+      label: "Découverte du carnet",
+      date: "Jour 1",
+      description: "Aline trouve le carnet dans les archives.",
+      chapterId: "source-chapter",
+      characterIds: ["source-character"],
+    }],
+    chapters: [{
+      id: "source-chapter",
+      number: 1,
+      title: "Les archives",
+      summary: "Aline trouve un carnet.",
+      objective: "Introduire le mystère.",
+      turningPoint: "Le carnet décrit un événement futur.",
+      scenes: [{
+        id: "source-scene",
+        title: "La découverte",
+        summary: "Aline ouvre le carnet.",
+        objective: "Déclencher l'enquête.",
+        text: "Aline ouvrit le carnet. Une date y était inscrite.",
+      }],
+    }],
+    manuscript: "",
+  };
+
+  await page.goto("/import");
+  await page.locator('input[type="file"]').setInputFiles({
+    name: "le-livre-import.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(importPayload)),
+  });
+  await expect(page.getByRole("heading", { name: "Le livre importé" })).toBeVisible();
+  await expect(page.getByText("1", { exact: true }).first()).toBeVisible();
+  await page.getByRole("button", { name: "Créer le roman dans Atelier Roman" }).click();
+  await expect(page).toHaveURL(/\/projects\/[^/]+\/atelier$/);
+
+  const projectId = new URL(page.url()).pathname.split("/")[2];
+  const imported = await readStoredProject(page, projectId);
+  expect(imported.title).toBe("Le livre importé");
+  expect(imported.characters[0]).toMatchObject({ name: "Aline Durand", firstName: "Aline", lastName: "Durand" });
+  expect(imported.chapters[0].scenes[0].text).toContain("Une date y était inscrite");
+  expect(imported.timelineEvents[0].chapterId).toBe(imported.chapters[0].id);
+  expect(imported.timelineEvents[0].characterIds).toEqual([imported.characters[0].id]);
+  expect(imported.chapters[0].id).not.toBe("source-chapter");
+  console.log("[AUDIT] External JSON import created a complete project and remapped timeline references.");
+});
