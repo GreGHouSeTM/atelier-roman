@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { LoaderCircle, RefreshCw } from "lucide-react";
 import { useLocale } from "@/components/Providers";
+import { waitForUpdateToFinish } from "@/lib/client-updater";
 
 type QuickUpdateState = {
   configured: boolean | null;
@@ -44,8 +45,6 @@ export function QuickUpdateButton() {
     if (!state.configured || state.busy) return;
 
     setState((current) => ({ ...current, busy: true, feedback: "", feedbackKind: "neutral" }));
-    let installationStarted = false;
-
     try {
       const checkResponse = await fetch("/api/update/check", { cache: "no-store" });
       const status = await checkResponse.json();
@@ -84,28 +83,51 @@ export function QuickUpdateButton() {
       const result = await installResponse.json();
       if (!installResponse.ok) throw new Error(result.error || "UPDATE_INSTALL_FAILED");
 
-      installationStarted = true;
+      if (result.started !== true) throw new Error("UPDATE_INSTALL_NOT_STARTED");
+      const expectedVersion = String(result.latestVersion || status.latestVersion || "");
+      if (!expectedVersion) throw new Error("UPDATE_VERSION_UNKNOWN");
+
       setState((current) => ({
         ...current,
         feedback: tr(
-          "Mise à jour préparée. Le serveur redémarre…",
-          "Update prepared. The server is restarting…",
-          "Обновление подготовлено. Сервер перезапускается…",
+          "Mise à jour lancée. Attente du redémarrage du serveur…",
+          "Update started. Waiting for the server to restart…",
+          "Обновление запущено. Ожидание перезапуска сервера…",
+        ),
+        feedbackKind: "neutral",
+      }));
+
+      await waitForUpdateToFinish(expectedVersion, () => setState((current) => ({
+        ...current,
+        feedback: tr(
+          "Le serveur redémarre. La page se rechargera dès que la nouvelle version répondra.",
+          "The server is restarting. This page will reload when the new version responds.",
+          "Сервер перезапускается. Страница обновится, когда новая версия начнёт отвечать.",
+        ),
+      })));
+
+      setState((current) => ({
+        ...current,
+        feedback: tr(
+          "Mise à jour installée. Rechargement…",
+          "Update installed. Reloading…",
+          "Обновление установлено. Перезагрузка…",
         ),
         feedbackKind: "success",
       }));
+      window.setTimeout(() => window.location.reload(), 900);
     } catch (error) {
       const code = error instanceof Error ? error.message : "UPDATE_FAILED";
-      const message = code === "GITHUB_TOKEN_REQUIRED"
+      const message = code === "UPDATE_RESTART_TIMEOUT"
+        ? tr("Le serveur n'a pas confirmé le redémarrage après 4 minutes. Ne relance pas la mise à jour avant d'avoir consulté le journal dans %APPDATA%\\AtelierRoman\\Logs\\update-latest.log.", "The server did not confirm its restart after 4 minutes. Check %APPDATA%\\AtelierRoman\\Logs\\update-latest.log before trying again.", "Сервер не подтвердил перезапуск через 4 минуты. Проверьте журнал %APPDATA%\\AtelierRoman\\Logs\\update-latest.log перед повторной попыткой.")
+        : code === "GITHUB_TOKEN_REQUIRED"
         ? tr("Configure d'abord l'accès GitHub dans Paramètres.", "Set up GitHub access in Settings first.", "Сначала настройте доступ GitHub в параметрах.")
         : code === "GITHUB_REPOSITORY_ACCESS_DENIED"
           ? tr("Le jeton GitHub n'a pas accès au dépôt. Vérifie ses permissions dans Paramètres.", "The GitHub token cannot access the repository. Check its permissions in Settings.", "Токен GitHub не имеет доступа к репозиторию. Проверьте разрешения в параметрах.")
           : code;
       setState((current) => ({ ...current, feedback: message, feedbackKind: "error" }));
     } finally {
-      if (!installationStarted) {
-        setState((current) => ({ ...current, busy: false }));
-      }
+      setState((current) => ({ ...current, busy: false }));
     }
   }
 
