@@ -193,9 +193,10 @@ export async function getUpdateStatus(): Promise<UpdateStatus> {
   const remotePackage = JSON.parse(Buffer.from(packageFile.content, "base64").toString("utf8")) as { version?: string };
   const latestVersion = String(remotePackage.version || "0.0.0");
   const latestSha = commit.sha;
-  const updateAvailable = config.installedSha
-    ? latestSha !== config.installedSha
-    : compareVersions(latestVersion, localVersion) > 0;
+  // Only a version increase is advertised as an available release.
+  // installedSha is used by the installer to confirm completion, not as a
+  // freshness signal: manual ZIP installs do not update the local config SHA.
+  const updateAvailable = compareVersions(latestVersion, localVersion) > 0;
 
   return {
     configured: true,
