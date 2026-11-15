@@ -63,6 +63,7 @@ export default function EditorialPage() {
   const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [issues, setIssues] = useState<Issue[]>([]);
+  const [analysisCompleted, setAnalysisCompleted] = useState(false);
   const [proposals, setProposals] = useState<Record<number, EditorialProposal>>({});
   const [proposalBusy, setProposalBusy] = useState<number | null>(null);
   const [batchPreparing, setBatchPreparing] = useState(false);
@@ -122,6 +123,7 @@ export default function EditorialPage() {
   async function analyze() {
     if (!project) return;
     setBusy(true);
+    setAnalysisCompleted(false);
     setError("");
     setNotice("");
     setIssues([]);
@@ -138,6 +140,7 @@ export default function EditorialPage() {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "ANALYSIS_ERROR");
       setIssues(Array.isArray(data.issues) ? data.issues : []);
+      setAnalysisCompleted(true);
     } catch (err) {
       const message = err instanceof Error ? err.message : "ANALYSIS_ERROR";
       setError(message === "GEMINI_API_KEY_MISSING"
@@ -435,7 +438,7 @@ export default function EditorialPage() {
             )}
           </div>
         </div>
-        {!issues.length && !busy && <div className="analysis-empty"><Search size={20} /><p>{tr("Aucune analyse IA n'a encore été lancée.", "No AI review has been run yet.", "Анализ ИИ ещё не запускался.")}</p></div>}
+        {!issues.length && !busy && <div className={"analysis-empty " + (analysisCompleted ? "analysis-empty-complete" : "")}><Search size={20} /><p>{analysisCompleted ? tr("Analyse terminée : aucune observation particulière à signaler.", "Analysis complete: no specific issues were found.", "Анализ завершён: особых замечаний не обнаружено.") : tr("Aucune analyse IA n'a encore été lancée.", "No AI review has been run yet.", "Анализ ИИ ещё не запускался.")}</p></div>}
 
         {issues.map((issue, index) => {
           const proposal = proposals[index];

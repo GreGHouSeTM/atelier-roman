@@ -942,7 +942,7 @@ test("secondary project navigation stays closed until requested and never blocks
   const more = page.locator(".project-tabs-more");
   await expect(more).not.toHaveAttribute("open", "");
   await page.getByRole("button", { name: "Analyser avec l'IA" }).click();
-  await expect(page.getByText("Aucune observation", { exact: false })).toBeVisible();
+  await expect(page.getByText("Analyse terminée : aucune observation particulière à signaler.", { exact: true })).toBeVisible();
 
   await more.locator("summary").click();
   await expect(more).toHaveAttribute("open", "");
