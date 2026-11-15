@@ -3,9 +3,10 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
-import { BookOpen, CheckCircle2, CircleAlert, Library, Languages, LoaderCircle, RefreshCw } from "lucide-react";
+import { BookOpen, CheckCircle2, CircleAlert, Library, Languages, LoaderCircle, RefreshCw, Settings } from "lucide-react";
 import { useLocale } from "@/components/Providers";
 import type { Locale } from "@/lib/types";
+import { QuickUpdateButton } from "@/components/QuickUpdateButton";
 
 
 type ProviderStatus = "valid" | "missing" | "invalid" | "limited" | "unavailable" | "configuration" | "error";
@@ -20,6 +21,7 @@ type ProviderHealth = {
 
 const nav = [
   { href: "/", key: "library" as const, icon: Library },
+  { href: "/settings", key: "settings" as const, icon: Settings },
 ];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -95,6 +97,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <div className="sidebar-bottom">
           <div className="local-status"><span className="status-dot" />{t("localWorkspace")}</div>
           <p>{t("localNotice")}</p>
+          <QuickUpdateButton />
           <div className="sidebar-version">ATELIER ROMAN · 0.2.0</div>
         </div>
       </aside>
