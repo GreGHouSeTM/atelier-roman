@@ -1,4 +1,5 @@
 import { promises as fs } from "node:fs";
+import { closeSync, openSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { spawn } from "node:child_process";
@@ -210,18 +211,33 @@ export async function POST(request: Request) {
     await fs.mkdir(logDirectory, { recursive: true });
     await fs.writeFile(logPath, "Atelier Roman update request: " + new Date().toISOString() + "\r\nTarget commit: " + status.latestSha + "\r\n", "utf8");
     const scriptPath = path.join(tempDirectory, "apply-update.ps1");
+    const powershellOutputLog = path.join(logDirectory, "powershell-output-latest.log");
+    const powershellErrorLog = path.join(logDirectory, "powershell-error-latest.log");
     await fs.writeFile(scriptPath, makeInstallScript(root, stage, tempDirectory, status.latestSha), "utf8");
+    await fs.writeFile(powershellOutputLog, "PowerShell installer output\\r\\n", "utf8");
+    await fs.writeFile(powershellErrorLog, "PowerShell installer errors\\r\\n", "utf8");
 
+    const outputFd = openSync(powershellOutputLog, "a");
+    const errorFd = openSync(powershellErrorLog, "a");
     const child = spawn("powershell.exe", [
+      "-NoLogo",
       "-NoProfile",
+      "-NonInteractive",
       "-ExecutionPolicy", "Bypass",
-      "-WindowStyle", "Hidden",
       "-File", scriptPath,
-    ], { detached: true, stdio: "ignore", windowsHide: true });
+    ], { detached: true, stdio: ["ignore", outputFd, errorFd], windowsHide: true });
 
     await new Promise<void>((resolve, reject) => {
-      child.once("spawn", () => resolve());
-      child.once("error", (error) => reject(error));
+      child.once("spawn", () => {
+        closeSync(outputFd);
+        closeSync(errorFd);
+        resolve();
+      });
+      child.once("error", (error) => {
+        closeSync(outputFd);
+        closeSync(errorFd);
+        reject(error);
+      });
     });
     child.unref();
 
@@ -232,6 +248,7 @@ export async function POST(request: Request) {
       latestSha: status.latestSha,
       filesPrepared: writtenFiles,
       logPath,
+      powershellErrorLog,
     });
   } catch (error) {
     if (tempDirectory) await fs.rm(tempDirectory, { recursive: true, force: true }).catch(() => undefined);
