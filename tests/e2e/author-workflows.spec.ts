@@ -438,6 +438,9 @@ test("AI outline generation preserves a locked chapter and generates the missing
   await expect(firstChapter).toBeVisible();
   await firstChapter.getByRole("button", { name: "Verrouiller le chapitre 1" }).click();
   await expect(firstChapter).toContainText("Verrouillé");
+  await page.reload();
+  const reloadedFirstChapter = page.locator(".chapter-card").filter({ hasText: "Le chapitre que je veux garder" });
+  await expect(reloadedFirstChapter).toContainText("Verrouillé");
 
   await page.getByRole("button", { name: "Générer / compléter le plan avec l'IA" }).click();
   await expect(page.locator(".chapter-card")).toHaveCount(3);
