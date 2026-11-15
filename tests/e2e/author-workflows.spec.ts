@@ -41,8 +41,6 @@ const fixture = {
     {
       id: "character-camille",
       name: "Camille Dumas",
-      firstName: "Camille",
-      lastName: "Dumas",
       role: "Protagoniste",
       age: "32",
       gender: "",
@@ -210,8 +208,10 @@ test("renaming a character synchronizes the character sheet and story references
   await page.goto("/projects/" + PROJECT_ID + "/characters");
   await page.getByRole("button", { name: "Modifier", exact: true }).first().click();
 
-  await page.getByLabel("Prénom").fill("Élise");
-  await page.getByLabel("Nom de famille").fill("Moreau");
+  await page.getByLabel("Prénom").fill("");
+  await page.getByLabel("Prénom").pressSequentially("Élise");
+  await page.getByLabel("Nom de famille").fill("");
+  await page.getByLabel("Nom de famille").pressSequentially("Moreau");
   await page.getByRole("button", { name: "Enregistrer le personnage" }).click();
 
   await expect(page.getByRole("heading", { name: "Élise Moreau" })).toBeVisible();
@@ -232,6 +232,32 @@ test("renaming a character synchronizes the character sheet and story references
   expect(saved.chapters[0].scenes[0].text).toContain("Élise");
   expect(saved.characters[1].name).toBe("Jonas Keller");
   console.log("[AUDIT] Character rename: project metadata, synopsis, manuscript, chapter and scene references checked.");
+});
+
+test("renaming a legacy character from Atelier synchronizes story references too", async ({ page }) => {
+  await page.goto("/projects/" + PROJECT_ID + "/atelier");
+  await page.locator(".atelier-card-characters").click();
+  await page.getByRole("button", { name: "Ouvrir la fiche" }).first().click();
+
+  await expect(page.locator("#atelier-character-firstName")).toHaveValue("Camille");
+  await expect(page.locator("#atelier-character-lastName")).toHaveValue("Dumas");
+  await page.locator("#atelier-character-firstName").fill("Ariane");
+  await page.locator("#atelier-character-lastName").fill("Leroy");
+  await page.getByRole("button", { name: "Enregistrer le personnage" }).click();
+  await expect(page.getByText(/Personnage enregistré/)).toBeVisible();
+
+  const saved = await readStoredProject(page);
+  expect(saved.characters[0]).toMatchObject({
+    name: "Ariane Leroy",
+    firstName: "Ariane",
+    lastName: "Leroy",
+  });
+  expect(saved.protagonistName).toBe("Ariane Leroy");
+  expect(saved.pitch).toContain("Ariane Leroy");
+  expect(saved.manuscript).toContain("Ariane Leroy");
+  expect(saved.chapters[0].scenes[0].text).toContain("Ariane");
+  expect(saved.characters[1].name).toBe("Jonas Keller");
+  console.log("[AUDIT] Legacy combined name recovered and renamed from Atelier; story references remained synchronized.");
 });
 
 test("the Atelier modal can create and persist a new character and a new location", async ({ page }) => {
