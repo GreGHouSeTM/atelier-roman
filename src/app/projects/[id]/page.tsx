@@ -28,7 +28,7 @@ function splitTranslationText(value: string, maxLength = 4400): string[] {
       const preferred = paragraphBreak > start + 1800 ? paragraphBreak + 2 : wordBreak > start + 1800 ? wordBreak + 1 : end;
       end = preferred;
     }
-    if (end > start && /[\\uD800-\\uDBFF]/.test(value[end - 1])) end -= 1;
+    if (end > start && /[\uD800-\uDBFF]/.test(value[end - 1])) end -= 1;
     if (end <= start) end = Math.min(start + maxLength, value.length);
     chunks.push(value.slice(start, end));
     start = end;
@@ -406,7 +406,7 @@ export default function ProjectStudioPage() {
       translatedProject.updatedAt = translatedProject.createdAt;
       translatedProject.storyLanguage = targetLabels[translationTarget];
       const sceneText = translatedProject.chapters.flatMap((chapter) => chapter.scenes).map((scene) => scene.text || "").join(" ");
-      translatedProject.wordCount = [translatedProject.manuscript || "", sceneText].join(" ").trim().split(/\\s+/).filter(Boolean).length;
+      translatedProject.wordCount = [translatedProject.manuscript || "", sceneText].join(" ").trim().split(/\s+/).filter(Boolean).length;
       await saveProject(translatedProject);
       setTranslationMessage(tr("Traduction terminée. Ouverture de la copie traduite…", "Translation complete. Opening the translated copy…", "Перевод завершён. Открываем переведённую копию…"));
       router.push(`/projects/${translatedProject.id}`);
