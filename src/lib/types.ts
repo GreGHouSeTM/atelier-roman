@@ -136,6 +136,30 @@ export type TimelineEvent = {
   characterIds: string[];
 };
 
+export type EditorialUndoOperation =
+  | {
+      id: string;
+      kind: "replace";
+      collection: "project" | "characters" | "chapters" | "scenes" | "locations" | "plotThreads" | "timelineEvents";
+      entityId?: string;
+      field: string;
+      before: string;
+      after: string;
+    }
+  | {
+      id: string;
+      kind: "append";
+      collection: "chapters" | "locations" | "plotThreads" | "timelineEvents";
+      items: Array<Record<string, unknown>>;
+    };
+
+export type EditorialHistoryEntry = {
+  id: string;
+  createdAt: string;
+  summary: string;
+  operations: EditorialUndoOperation[];
+};
+
 export type BookProject = BookDraft & {
   /** The author's original free-form idea, kept separate from AI-polished pitch/synopsis. */
   originalIdea?: string;
@@ -153,6 +177,8 @@ export type BookProject = BookDraft & {
   locations: Location[];
   plotThreads: PlotThread[];
   timelineEvents: TimelineEvent[];
+  /** Reversible applications made by the editorial correction workspace. */
+  editorialHistory?: EditorialHistoryEntry[];
 };
 
 export const EMPTY_DRAFT: BookDraft = {
