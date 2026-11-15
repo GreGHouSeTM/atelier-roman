@@ -97,7 +97,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <div className="local-status"><span className="status-dot" />{t("localWorkspace")}</div>
           <p>{t("localNotice")}</p>
           <QuickUpdateButton />
-          <div className="sidebar-version">ATELIER ROMAN · 0.2.6</div>
+          <div className="sidebar-version">ATELIER ROMAN · 0.2.7</div>
         </div>
       </aside>
 
