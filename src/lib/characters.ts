@@ -126,7 +126,7 @@ function replaceNamesInContent<T>(value: T, aliases: Array<[string, string]>, ke
   let changed = 0;
   const result: Record<string, unknown> = {};
   for (const [property, child] of Object.entries(source)) {
-    if (isCharacterRecord && (property === "name" || property === "firstName" || property === "lastName")) {
+    if (isCharacterRecord && (property === "name" || property === "firstName" || property === "lastName" || property === "nameHistory")) {
       result[property] = child;
       continue;
     }
@@ -137,7 +137,40 @@ function replaceNamesInContent<T>(value: T, aliases: Array<[string, string]>, ke
   return { value: result as T, changed };
 }
 
-/** Update textual references to a character while keeping IDs unchanged. */
+function addNameAlias(aliases: Array<[string, string]>, oldValue: string, newValue: string) {
+  const oldName = oldValue.trim().replace(/\\s+/g, " ");
+  const newName = newValue.trim().replace(/\\s+/g, " ");
+  if (oldName && newName && oldName !== newName && !aliases.some(([old]) => old === oldName)) {
+    aliases.push([oldName, newName]);
+  }
+}
+
+function nameHistoryEntry(firstName: string, lastName: string): { firstName: string; lastName: string; fullName: string } | null {
+  const first = firstName.trim();
+  const last = lastName.trim();
+  const fullName = [first, last].filter(Boolean).join(" ");
+  return fullName ? { firstName: first, lastName: last, fullName } : null;
+}
+
+function isProtagonistCharacter(project: BookProject, character: Character, knownNames: string[]): boolean {
+  const role = String(character.role || "")
+    .normalize("NFD")
+    .replace(/\\p{Diacritic}/gu, "")
+    .toLowerCase();
+  if (/protagonist|personnage principal|heroine|heros|main character/.test(role)) return true;
+
+  const protagonistName = String(project.protagonistName || "").trim().replace(/\\s+/g, " ").toLocaleLowerCase();
+  return Boolean(protagonistName && knownNames.some((name) => name.toLocaleLowerCase() === protagonistName));
+}
+
+/**
+ * Synchronize a character rename through the project.
+ *
+ * In addition to the currently displayed name, this keeps a small history of
+ * previous names. That matters when an older application version changed only
+ * the character card: the structured protagonist name can still contain the
+ * original name even though the card has already moved on.
+ */
 export function synchronizeCharacterRename(
   project: BookProject,
   previous: Character | undefined,
@@ -151,24 +184,68 @@ export function synchronizeCharacterRename(
     else characters.push(normalized);
     return { project: { ...project, characters }, changedReferences: 0 };
   }
+
   const before = getCharacterNameParts(previous);
   const after = getCharacterNameParts(normalized);
   const newFullName = getCharacterFullName(normalized);
-  const oldFullNames = [...new Set([
-    getCharacterFullName(previous),
-    String(previous.name || "").trim().replace(/\s+/g, " "),
-  ].filter(Boolean))];
   const aliases: Array<[string, string]> = [];
-  for (const oldFullName of oldFullNames) {
-    if (newFullName && oldFullName !== newFullName) aliases.push([oldFullName, newFullName]);
+  const knownNames = [
+    getCharacterFullName(previous),
+    String(previous.name || "").trim().replace(/\\s+/g, " "),
+    before.firstName,
+    ...(previous.nameHistory || []).flatMap((entry) => [entry.fullName, entry.firstName]),
+  ].filter(Boolean);
+
+  // Current name and every known earlier name are valid references.
+  for (const entry of previous.nameHistory || []) {
+    addNameAlias(aliases, entry.fullName, newFullName);
+    addNameAlias(aliases, entry.firstName, after.firstName);
+    if (entry.lastName && after.lastName) addNameAlias(aliases, entry.lastName, after.lastName);
   }
-  if (before.firstName && after.firstName && before.firstName !== after.firstName) aliases.push([before.firstName, after.firstName]);
-  if (before.lastName && after.lastName && before.lastName !== after.lastName) aliases.push([before.lastName, after.lastName]);
+  for (const oldFullName of [...new Set([
+    getCharacterFullName(previous),
+    String(previous.name || "").trim().replace(/\\s+/g, " "),
+  ].filter(Boolean))]) {
+    addNameAlias(aliases, oldFullName, newFullName);
+  }
+  if (before.firstName && after.firstName) addNameAlias(aliases, before.firstName, after.firstName);
+  if (before.lastName && after.lastName) addNameAlias(aliases, before.lastName, after.lastName);
+
+  const protagonistName = String(project.protagonistName || "").trim().replace(/\\s+/g, " ");
+  const isProtagonist = isProtagonistCharacter(project, previous, knownNames);
+  let history = [...(previous.nameHistory || [])];
+  const oldCharacterEntry = nameHistoryEntry(before.firstName, before.lastName);
+  if (oldCharacterEntry) history.push(oldCharacterEntry);
+
+  // Recover the former protagonist name from project metadata when a previous
+  // rename changed the card but failed to update any of the story text.
+  if (isProtagonist && protagonistName) {
+    const protagonistParts = protagonistName.split(" ");
+    const legacyEntry = nameHistoryEntry(protagonistParts[0] || "", protagonistParts.slice(1).join(" "));
+    if (legacyEntry && !knownNames.some((name) => name.toLocaleLowerCase() === legacyEntry.fullName.toLocaleLowerCase())) {
+      addNameAlias(aliases, legacyEntry.fullName, newFullName);
+      addNameAlias(aliases, legacyEntry.firstName, after.firstName);
+      if (legacyEntry.lastName && after.lastName) addNameAlias(aliases, legacyEntry.lastName, after.lastName);
+      history.push(legacyEntry);
+    }
+  }
+
+  const uniqueHistory = [...new Map(
+    history
+      .filter((entry) => entry.fullName && entry.fullName !== newFullName)
+      .map((entry) => [entry.fullName.toLocaleLowerCase(), entry]),
+  ).values()].slice(-20);
+
   const rewritten = replaceNamesInContent(project, aliases);
   const next = rewritten.value as BookProject;
   const characters = [...(next.characters || [])];
   const index = characters.findIndex((item) => item.id === normalized.id);
-  if (index >= 0) characters[index] = normalized;
-  else characters.push(normalized);
-  return { project: { ...next, characters, updatedAt: new Date().toISOString() }, changedReferences: rewritten.changed };
+  const savedCharacter: Character = { ...normalized, nameHistory: uniqueHistory };
+  if (index >= 0) characters[index] = savedCharacter;
+  else characters.push(savedCharacter);
+
+  return {
+    project: { ...next, characters, updatedAt: new Date().toISOString() },
+    changedReferences: rewritten.changed,
+  };
 }
