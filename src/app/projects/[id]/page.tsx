@@ -564,6 +564,22 @@ export default function ProjectStudioPage() {
               <textarea rows={3} maxLength={2000} value={annotationNote} onChange={(event) => setAnnotationNote(event.target.value)} placeholder={tr("Ex. : Rendre cette réaction plus crédible. Jennifer devrait hésiter avant de répondre, car elle vient de comprendre le risque…", "e.g. Make this reaction more believable. Jennifer should hesitate before answering because she has just realized the risk…", "Например: Сделать эту реакцию убедительнее. Дженнифер должна замешкаться, прежде чем ответить…")} />
               <div className="scene-annotation-actions">
                 <button type="button" className="button button-secondary" onClick={() => { setAnnotationAnchor(null); setAnnotationNote(""); }}>{tr("Annuler", "Cancel", "Отмена")}</button>
+                <button
+                  type="button"
+                  className="button button-ai"
+                  disabled={busy}
+                  onClick={() => {
+                    const editor = manuscriptRef.current;
+                    if (!editor || !annotationAnchor || annotationAnchor.documentId !== selectedSceneId) return;
+                    editor.focus();
+                    editor.setSelectionRange(annotationAnchor.start, annotationAnchor.end);
+                    setAnnotationAnchor(null);
+                    setAnnotationNote("");
+                    void rewriteSelection();
+                  }}
+                >
+                  <Sparkles size={13}/>{tr("Réécrire ce passage", "Rewrite this passage", "Переписать этот фрагмент")}
+                </button>
                 <button type="button" className="button button-primary" onClick={saveAnnotation} disabled={!annotationNote.trim()}><Save size={13}/>{tr("Enregistrer la note", "Save note", "Сохранить заметку")}</button>
               </div>
             </div>
