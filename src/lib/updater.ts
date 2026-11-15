@@ -1,6 +1,10 @@
 import { promises as fs } from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+
+const execFileAsync = promisify(execFile);
 
 export const UPDATE_REPOSITORY = "GreGHouSeTM/atelier-roman";
 
@@ -20,7 +24,9 @@ export type UpdateStatus = {
 
 export function assertLocalRequest(request: Request): void {
   const host = request.headers.get("host") || "";
-  const hostname = host.split(":")[0].replace(/^\[|\]$/g, "").toLowerCase();
+  const hostname = host.startsWith("[")
+    ? host.slice(1, host.indexOf("]")).toLowerCase()
+    : host.split(":")[0].toLowerCase();
   if (!["127.0.0.1", "localhost", "::1"].includes(hostname)) {
     throw new Error("LOCAL_ONLY");
   }
@@ -41,22 +47,78 @@ function updateConfigPath(): string {
   return path.join(base, "AtelierRoman", "update-config.json");
 }
 
+async function protectToken(token: string): Promise<string> {
+  if (process.platform !== "win32") throw new Error("WINDOWS_UPDATER_ONLY");
+  const { stdout } = await execFileAsync(
+    "powershell.exe",
+    [
+      "-NoProfile", "-NonInteractive", "-Command",
+      "$secure = ConvertTo-SecureString $env:ATELIER_UPDATER_TOKEN -AsPlainText -Force; ConvertFrom-SecureString $secure",
+    ],
+    {
+      windowsHide: true,
+      maxBuffer: 16 * 1024,
+      env: { ...process.env, ATELIER_UPDATER_TOKEN: token },
+    },
+  );
+  const encrypted = stdout.trim();
+  if (!encrypted) throw new Error("TOKEN_ENCRYPTION_FAILED");
+  return encrypted;
+}
+
+async function unprotectToken(encrypted: string): Promise<string> {
+  if (process.platform !== "win32") throw new Error("WINDOWS_UPDATER_ONLY");
+  const { stdout } = await execFileAsync(
+    "powershell.exe",
+    [
+      "-NoProfile", "-NonInteractive", "-Command",
+      "$secure = ConvertTo-SecureString $env:ATELIER_UPDATER_TOKEN_ENCRYPTED; $pointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure); try { [Runtime.InteropServices.Marshal]::PtrToStringBSTR($pointer) } finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($pointer) }",
+    ],
+    {
+      windowsHide: true,
+      maxBuffer: 16 * 1024,
+      env: { ...process.env, ATELIER_UPDATER_TOKEN_ENCRYPTED: encrypted },
+    },
+  );
+  const token = stdout.trim();
+  if (!token) throw new Error("TOKEN_DECRYPTION_FAILED");
+  return token;
+}
+
 export async function readUpdateConfig(): Promise<UpdateConfig | null> {
+  let raw: string;
   try {
-    const raw = await fs.readFile(updateConfigPath(), "utf8");
-    const parsed = JSON.parse(raw) as Partial<UpdateConfig>;
-    return typeof parsed.token === "string" && parsed.token.trim()
-      ? { token: parsed.token.trim(), installedSha: typeof parsed.installedSha === "string" ? parsed.installedSha : "" }
-      : null;
+    raw = await fs.readFile(updateConfigPath(), "utf8");
   } catch {
     return null;
   }
+
+  const parsed = JSON.parse(raw) as {
+    tokenEncrypted?: unknown;
+    token?: unknown;
+    installedSha?: unknown;
+  };
+  let token = "";
+  if (typeof parsed.tokenEncrypted === "string" && parsed.tokenEncrypted.trim()) {
+    token = await unprotectToken(parsed.tokenEncrypted.trim());
+  } else if (typeof parsed.token === "string" && parsed.token.trim()) {
+    // Migrate any earlier unencrypted local configuration into Windows DPAPI.
+    token = parsed.token.trim();
+    await saveUpdateConfig({ token, installedSha: typeof parsed.installedSha === "string" ? parsed.installedSha : "" });
+  }
+  return token
+    ? { token, installedSha: typeof parsed.installedSha === "string" ? parsed.installedSha : "" }
+    : null;
 }
 
 export async function saveUpdateConfig(config: UpdateConfig): Promise<void> {
   const filePath = updateConfigPath();
   await fs.mkdir(path.dirname(filePath), { recursive: true });
-  await fs.writeFile(filePath, JSON.stringify(config, null, 2), { encoding: "utf8", mode: 0o600 });
+  const tokenEncrypted = await protectToken(config.token);
+  await fs.writeFile(filePath, JSON.stringify({
+    tokenEncrypted,
+    installedSha: config.installedSha || "",
+  }, null, 2), { encoding: "utf8", mode: 0o600 });
 }
 
 export async function clearUpdateConfig(): Promise<void> {
