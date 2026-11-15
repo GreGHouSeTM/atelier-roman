@@ -210,8 +210,10 @@ test("renaming a character synchronizes the character sheet and story references
 
   await page.getByLabel("Prénom").fill("");
   await page.getByLabel("Prénom").pressSequentially("Élise");
-  await page.getByLabel("Nom de famille").fill("");
-  await page.getByLabel("Nom de famille").pressSequentially("Moreau");
+  // Match the user's report: change only the first name and retain the surname.
+  await expect(page.locator("#character-appearance")).toHaveValue("Élise Dumas porte un manteau sombre.");
+  await expect(page.locator("#character-personality")).toHaveValue("Élise est méthodique.");
+  await expect(page.locator("#character-notes")).toHaveValue("Élise Dumas conserve une lettre.");
   await page.getByRole("button", { name: "Enregistrer le personnage" }).click();
 
   await expect(page.getByRole("heading", { name: "Élise Moreau" })).toBeVisible();
@@ -219,16 +221,19 @@ test("renaming a character synchronizes the character sheet and story references
 
   const saved = await readStoredProject(page);
   expect(saved.characters[0]).toMatchObject({
-    name: "Élise Moreau",
+    name: "Élise Dumas",
     firstName: "Élise",
-    lastName: "Moreau",
+    lastName: "Dumas",
   });
-  expect(saved.protagonistName).toBe("Élise Moreau");
-  expect(saved.pitch).toContain("Élise Moreau");
-  expect(saved.synopsis).toContain("Élise Moreau");
-  expect(saved.centralConflict).toContain("Élise Moreau");
-  expect(saved.manuscript).toContain("Élise Moreau");
-  expect(saved.chapters[0].summary).toContain("Élise Moreau");
+  expect(saved.characters[0].appearance).toBe("Élise Dumas porte un manteau sombre.");
+  expect(saved.characters[0].personality).toBe("Élise est méthodique.");
+  expect(saved.characters[0].notes).toBe("Élise Dumas conserve une lettre.");
+  expect(saved.protagonistName).toBe("Élise Dumas");
+  expect(saved.pitch).toContain("Élise Dumas");
+  expect(saved.synopsis).toContain("Élise Dumas");
+  expect(saved.centralConflict).toContain("Élise Dumas");
+  expect(saved.manuscript).toContain("Élise Dumas");
+  expect(saved.chapters[0].summary).toContain("Élise Dumas");
   expect(saved.chapters[0].scenes[0].text).toContain("Élise");
   expect(saved.characters[1].name).toBe("Jonas Keller");
   console.log("[AUDIT] Character rename: project metadata, synopsis, manuscript, chapter and scene references checked.");
@@ -295,6 +300,9 @@ test("a rename repairs old story references when the character card was already 
   expect(saved.chapters[0].summary).toContain("Noémie");
   expect(saved.chapters[0].scenes[0].text).toContain("Noémie");
   expect(saved.chapters[0].scenes[0].text).not.toContain("Camille");
+  expect(saved.characters[0].appearance).toBe("Noémie Leroy porte un manteau sombre.");
+  expect(saved.characters[0].personality).toBe("Noémie est méthodique.");
+  expect(saved.characters[0].notes).toBe("Noémie Leroy conserve une lettre.");
   expect(saved.characters[0].nameHistory).toEqual(expect.arrayContaining([
     expect.objectContaining({ fullName: "Ariane Leroy" }),
     expect.objectContaining({ fullName: "Camille Dumas" }),
@@ -353,6 +361,170 @@ test("the Atelier modal can create and persist a new character and a new locatio
   saved = await readStoredProject(page);
   expect(saved.locations.some((item: any) => item.name === "La tour des brumes" && item.type === "Phare")).toBe(true);
   console.log("[AUDIT] Character and location creation persisted to the local project database.");
+});
+
+test("AI outline generation preserves a locked chapter and generates the missing chapters", async ({ page }) => {
+  await page.evaluate(async (id) => {
+    await new Promise<void>((resolve, reject) => {
+      const request = indexedDB.open("atelier-roman", 1);
+      request.onerror = () => reject(request.error || new Error("IndexedDB open failed"));
+      request.onsuccess = () => {
+        const db = request.result;
+        const transaction = db.transaction("projects", "readwrite");
+        const store = transaction.objectStore("projects");
+        const getRequest = store.get(id);
+        getRequest.onsuccess = () => {
+          const project = getRequest.result;
+          project.targetChapters = "3";
+          project.chapters[0] = {
+            ...project.chapters[0],
+            locked: false,
+            title: "Le chapitre que je veux garder",
+            summary: "Un premier chapitre déjà construit par l'auteur.",
+            objective: "Installer l'univers et la promesse du récit.",
+            turningPoint: "Le signal se déclenche.",
+            scenes: [{
+              ...project.chapters[0].scenes[0],
+              title: "La scène fondatrice",
+              summary: "Camille découvre le signal.",
+              text: "",
+              wordCount: 0,
+              annotations: [],
+              revisionHistory: [],
+            }],
+          };
+          store.put(project);
+        };
+        transaction.oncomplete = () => { db.close(); resolve(); };
+        transaction.onerror = () => reject(transaction.error || new Error("IndexedDB update failed"));
+      };
+    });
+  }, PROJECT_ID);
+
+  let outlineRequest: any = null;
+  await page.route("**/api/ai/generate-outline", async (route) => {
+    outlineRequest = route.request().postDataJSON();
+    const body = outlineRequest;
+    const chapters = Array.from({ length: body.count }, (_, index) => {
+      const number = body.startNumber + index;
+      return {
+        number,
+        title: "Chapitre IA " + number,
+        summary: "La suite fait progresser le conflit au chapitre " + number + ".",
+        objective: "Faire avancer l'intrigue.",
+        turningPoint: "Une nouvelle conséquence apparaît.",
+        wordTarget: 2400,
+        scenes: [{
+          title: "Scène IA " + number,
+          summary: "Une scène qui fait progresser l'histoire.",
+          objective: "Faire évoluer la situation.",
+        }],
+      };
+    });
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ chapters }),
+    });
+  });
+
+  page.on("dialog", (dialog) => dialog.accept());
+  await page.goto("/projects/" + PROJECT_ID + "/planning");
+  const firstChapter = page.locator(".chapter-card").filter({ hasText: "Le chapitre que je veux garder" });
+  await expect(firstChapter).toBeVisible();
+  await firstChapter.getByRole("button", { name: "Verrouiller le chapitre 1" }).click();
+  await expect(firstChapter).toContainText("Verrouillé");
+
+  await page.getByRole("button", { name: "Générer / compléter le plan avec l'IA" }).click();
+  await expect(page.locator(".chapter-card")).toHaveCount(3);
+  await expect(page.locator(".chapter-card").nth(1)).toContainText("Chapitre IA 2");
+  await expect(page.locator(".chapter-card").nth(2)).toContainText("Chapitre IA 3");
+
+  const saved = await readStoredProject(page);
+  expect(saved.chapters.map((chapter: any) => chapter.number)).toEqual([1, 2, 3]);
+  expect(saved.chapters[0]).toMatchObject({
+    id: "chapter-1",
+    locked: true,
+    title: "Le chapitre que je veux garder",
+    summary: "Un premier chapitre déjà construit par l'auteur.",
+    objective: "Installer l'univers et la promesse du récit.",
+    turningPoint: "Le signal se déclenche.",
+  });
+  expect(saved.chapters[0].scenes[0]).toMatchObject({
+    id: "scene-1",
+    title: "La scène fondatrice",
+    summary: "Camille découvre le signal.",
+    text: "",
+  });
+  expect(saved.chapters[1].title).toBe("Chapitre IA 2");
+  expect(saved.chapters[2].title).toBe("Chapitre IA 3");
+  expect(outlineRequest.startNumber).toBe(2);
+  expect(outlineRequest.count).toBe(2);
+  expect(outlineRequest.protectedOutline).toEqual(expect.arrayContaining([
+    expect.objectContaining({ number: 1, title: "Le chapitre que je veux garder" }),
+  ]));
+  console.log("[AUDIT] Locked chapter #1 preserved byte-for-byte; AI generated only chapters 2 and 3.");
+});
+
+test("AI outline generation automatically protects chapters that already contain manuscript text", async ({ page }) => {
+  await page.evaluate(async (id) => {
+    await new Promise<void>((resolve, reject) => {
+      const request = indexedDB.open("atelier-roman", 1);
+      request.onerror = () => reject(request.error || new Error("IndexedDB open failed"));
+      request.onsuccess = () => {
+        const db = request.result;
+        const transaction = db.transaction("projects", "readwrite");
+        const store = transaction.objectStore("projects");
+        const getRequest = store.get(id);
+        getRequest.onsuccess = () => {
+          const project = getRequest.result;
+          project.targetChapters = "2";
+          project.chapters[0] = {
+            ...project.chapters[0],
+            locked: false,
+            title: "Premier chapitre rédigé",
+            scenes: [{
+              ...project.chapters[0].scenes[0],
+              text: "Ce passage doit absolument rester intact.",
+              wordCount: 7,
+            }],
+          };
+          store.put(project);
+        };
+        transaction.oncomplete = () => { db.close(); resolve(); };
+        transaction.onerror = () => reject(transaction.error || new Error("IndexedDB update failed"));
+      };
+    });
+  }, PROJECT_ID);
+
+  await page.route("**/api/ai/generate-outline", async (route) => {
+    const body = route.request().postDataJSON();
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        chapters: [{
+          number: body.startNumber,
+          title: "La suite de l'histoire",
+          summary: "Le récit progresse.",
+          objective: "Poursuivre le conflit.",
+          turningPoint: "Une nouvelle piste.",
+          wordTarget: 2500,
+          scenes: [{ title: "Une piste", summary: "Le héros découvre une piste.", objective: "Relancer le récit." }],
+        }],
+      }),
+    });
+  });
+  page.on("dialog", (dialog) => dialog.accept());
+  await page.goto("/projects/" + PROJECT_ID + "/planning");
+  await page.getByRole("button", { name: "Générer / compléter le plan avec l'IA" }).click();
+  await expect(page.locator(".chapter-card")).toHaveCount(2);
+
+  const saved = await readStoredProject(page);
+  expect(saved.chapters[0].title).toBe("Premier chapitre rédigé");
+  expect(saved.chapters[0].scenes[0].text).toBe("Ce passage doit absolument rester intact.");
+  expect(saved.chapters[1].title).toBe("La suite de l'histoire");
+  console.log("[AUDIT] Any chapter containing manuscript text is automatically protected from outline replacement.");
 });
 
 test("chapter and scene title edits persist after leaving and reopening the plan", async ({ page }) => {
