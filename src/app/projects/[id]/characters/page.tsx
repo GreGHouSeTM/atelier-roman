@@ -49,8 +49,10 @@ export default function CharactersPage() {
   function update(key: keyof Character, value: string) {
     setDraft((current) => {
       if (!current) return current;
-      if (key === "firstName") return withUpdatedCharacterName(current, value, current.lastName || "", originalCharacterRef.current || undefined);
-      if (key === "lastName") return withUpdatedCharacterName(current, current.firstName || "", value, originalCharacterRef.current || undefined);
+      // Editing the name fields must not mutate descriptive text while the user
+      // is still typing. The complete rename is applied once, on Save.
+      if (key === "firstName") return { ...current, firstName: value, name: [value, current.lastName || ""].filter(Boolean).join(" ") };
+      if (key === "lastName") return { ...current, lastName: value, name: [current.firstName || "", value].filter(Boolean).join(" ")};
       return { ...current, [key]: value };
     });
     setSaved(false);
@@ -68,8 +70,8 @@ export default function CharactersPage() {
         let next = { ...current };
         for (const key of ["firstName", "lastName", "role", "age", "gender", "profession", "appearance", "personality", "motivation", "fear", "flaw", "secret", "arc", "voice", "notes"] as const) {
           if (!String(current[key] || "").trim() && data.character?.[key]) {
-            if (key === "firstName") next = withUpdatedCharacterName(next, String(data.character[key]), next.lastName || "", originalCharacterRef.current || undefined);
-            else if (key === "lastName") next = withUpdatedCharacterName(next, next.firstName || "", String(data.character[key]), originalCharacterRef.current || undefined);
+            if (key === "firstName") next = { ...next, firstName: String(data.character[key]), name: [String(data.character[key]), next.lastName || ""].filter(Boolean).join(" ") };
+            else if (key === "lastName") next = { ...next, lastName: String(data.character[key]), name: [next.firstName || "", String(data.character[key])].filter(Boolean).join(" ")};
             else next = { ...next, [key]: String(data.character[key]) };
           }
         }
@@ -98,7 +100,10 @@ export default function CharactersPage() {
 
   async function saveCharacter() {
     if (!project || !draft) return;
-    const normalized = withUpdatedCharacterName(draft, draft.firstName || "", draft.lastName || "");
+    const normalized: Character = {
+      ...draft,
+      name: [draft.firstName || "", draft.lastName || ""].filter(Boolean).join(" ").trim(),
+    };
     if (!normalized.firstName?.trim()) {
       setError(tr("Le prénom est nécessaire pour enregistrer le personnage.", "A first name is required to save this character.", "Для сохранения персонажа необходимо имя."));
       return;
