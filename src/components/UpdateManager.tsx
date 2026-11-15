@@ -154,6 +154,7 @@ export function UpdateManager() {
             {savingToken ? <LoaderCircle size={14} className="spin" /> : <ShieldCheck size={14} />}
             {savingToken ? tr("Vérification…", "Verifying…", "Проверка…") : tr("Enregistrer l'accès sécurisé", "Save secure access", "Сохранить защищённый доступ")}
           </button>
+          {configured && editingToken && <button type="button" className="button button-ghost" onClick={() => { setEditingToken(false); setToken(""); }} disabled={savingToken}>{tr("Annuler", "Cancel", "Отмена")}</button>}
           <small>{tr("Le jeton est enregistré dans le dossier de configuration Windows de ton compte utilisateur, hors du dossier de l'application et hors de .env.local. Il n'est jamais renvoyé à l'interface.", "The token is stored in your Windows user configuration folder, outside the application folder and .env.local. It is never returned to the interface.", "Токен хранится в папке конфигурации Windows вашей учётной записи, вне папки приложения и .env.local. Он никогда не возвращается в интерфейс.")}</small>
         </form>
       ) : (
