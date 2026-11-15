@@ -887,7 +887,8 @@ test("plain text import puts the manuscript in the free-writing field", async ({
 });
 
 
-test("the settings update manager configures GitHub once and exposes the in-app installer", async ({ page }) => {
+test("the settings update manager configures GitHub once and verifies the restarted version", async ({ page }) => {
+  let installed = false;
   await page.route("**/api/update/config", async (route) => {
     if (route.request().method() === "GET") {
       await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ configured: false }) });
@@ -901,14 +902,15 @@ test("the settings update manager configures GitHub once and exposes the in-app 
       contentType: "application/json",
       body: JSON.stringify({
         configured: true,
-        localVersion: "0.2.0",
+        localVersion: installed ? "0.2.1" : "0.2.0",
         latestVersion: "0.2.1",
         latestSha: "a".repeat(40),
-        updateAvailable: true,
+        updateAvailable: !installed,
       }),
     });
   });
   await page.route("**/api/update/install", async (route) => {
+    installed = true;
     await route.fulfill({
       status: 200,
       contentType: "application/json",
@@ -922,9 +924,12 @@ test("the settings update manager configures GitHub once and exposes the in-app 
   await page.getByPlaceholder("github_pat_…").fill("github_pat_test_token_12345678901234567890");
   await page.getByRole("button", { name: "Enregistrer l'accès sécurisé" }).click();
   await expect(page.getByRole("button", { name: "Installer v0.2.1" })).toBeVisible();
+  await page.clock.install();
   await page.getByRole("button", { name: "Installer v0.2.1" }).click();
-  await expect(page.getByText(/Archive vérifiée et mise à jour préparée/)).toBeVisible();
-  console.log("[AUDIT] Library updater token setup, version check and one-click install flow are wired.");
+  await expect(page.getByText(/Les fichiers sont prêts/)).toBeVisible();
+  await page.clock.fastForward(8_000);
+  await expect(page.getByText(/Mise à jour installée/)).toBeVisible();
+  console.log("[AUDIT] Settings updater configuration, installation request, new-version confirmation and reload handoff are wired.");
 });
 
 
