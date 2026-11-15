@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { askGemini, extractJson, getAIHttpStatus } from "@/lib/gemini";
+import { askGeminiJson, getAIHttpStatus } from "@/lib/gemini";
 import type { BookProject, Locale } from "@/lib/types";
 
 export const runtime = "nodejs";
@@ -72,8 +72,7 @@ RULES:
 - Never generate a replacement for a locked chapter; only return the exact requested chapter numbers.
 - Output valid JSON only with the shape {"chapters":[...]}. No Markdown fences or commentary.`;
 
-    const raw = await askGemini(prompt);
-    const result = extractJson<OutlineResult>(raw);
+    const result = await askGeminiJson<OutlineResult>(prompt);
     if (!Array.isArray(result.chapters) || result.chapters.length !== count) {
       return NextResponse.json({ error: "AI_OUTLINE_INVALID_COUNT", received: result.chapters?.length ?? 0, expected: count }, { status: 502 });
     }
