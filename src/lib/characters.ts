@@ -138,8 +138,8 @@ function replaceNamesInContent<T>(value: T, aliases: Array<[string, string]>, ke
 }
 
 function addNameAlias(aliases: Array<[string, string]>, oldValue: string, newValue: string) {
-  const oldName = oldValue.trim().replace(/\\s+/g, " ");
-  const newName = newValue.trim().replace(/\\s+/g, " ");
+  const oldName = oldValue.trim().replace(/\s+/g, " ");
+  const newName = newValue.trim().replace(/\s+/g, " ");
   if (oldName && newName && oldName !== newName && !aliases.some(([old]) => old === oldName)) {
     aliases.push([oldName, newName]);
   }
@@ -155,11 +155,11 @@ function nameHistoryEntry(firstName: string, lastName: string): { firstName: str
 function isProtagonistCharacter(project: BookProject, character: Character, knownNames: string[]): boolean {
   const role = String(character.role || "")
     .normalize("NFD")
-    .replace(/\\p{Diacritic}/gu, "")
+    .replace(/\p{Diacritic}/gu, "")
     .toLowerCase();
   if (/protagonist|personnage principal|heroine|heros|main character/.test(role)) return true;
 
-  const protagonistName = String(project.protagonistName || "").trim().replace(/\\s+/g, " ").toLocaleLowerCase();
+  const protagonistName = String(project.protagonistName || "").trim().replace(/\s+/g, " ").toLocaleLowerCase();
   return Boolean(protagonistName && knownNames.some((name) => name.toLocaleLowerCase() === protagonistName));
 }
 
@@ -191,7 +191,7 @@ export function synchronizeCharacterRename(
   const aliases: Array<[string, string]> = [];
   const knownNames = [
     getCharacterFullName(previous),
-    String(previous.name || "").trim().replace(/\\s+/g, " "),
+    String(previous.name || "").trim().replace(/\s+/g, " "),
     before.firstName,
     ...(previous.nameHistory || []).flatMap((entry) => [entry.fullName, entry.firstName]),
   ].filter(Boolean);
@@ -204,14 +204,14 @@ export function synchronizeCharacterRename(
   }
   for (const oldFullName of [...new Set([
     getCharacterFullName(previous),
-    String(previous.name || "").trim().replace(/\\s+/g, " "),
+    String(previous.name || "").trim().replace(/\s+/g, " "),
   ].filter(Boolean))]) {
     addNameAlias(aliases, oldFullName, newFullName);
   }
   if (before.firstName && after.firstName) addNameAlias(aliases, before.firstName, after.firstName);
   if (before.lastName && after.lastName) addNameAlias(aliases, before.lastName, after.lastName);
 
-  const protagonistName = String(project.protagonistName || "").trim().replace(/\\s+/g, " ");
+  const protagonistName = String(project.protagonistName || "").trim().replace(/\s+/g, " ");
   const isProtagonist = isProtagonistCharacter(project, previous, knownNames);
   let history = [...(previous.nameHistory || [])];
   const oldCharacterEntry = nameHistoryEntry(before.firstName, before.lastName);
