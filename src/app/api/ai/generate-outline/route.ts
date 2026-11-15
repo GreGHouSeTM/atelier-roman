@@ -26,6 +26,7 @@ export async function POST(request: Request) {
       startNumber?: number;
       count?: number;
       previousOutline?: Array<{ number: number; title: string; summary: string }>;
+      protectedOutline?: Array<{ number: number; title: string; summary: string; objective?: string; turningPoint?: string }>;
     };
     if (!body.project) return NextResponse.json({ error: "Project context is required." }, { status: 400 });
 
@@ -35,6 +36,7 @@ export async function POST(request: Request) {
     const count = Math.max(1, Math.min(8, Math.floor(body.count || 8)));
     const language = project.storyLanguage || languageNames[locale];
     const previous = (body.previousOutline || []).slice(-12);
+    const protectedChapters = body.protectedOutline || [];
     const prompt = `You are a senior fiction plot architect. Build a detailed, coherent chapter outline for the novel below.
 
 NOVEL BIBLE:
@@ -42,6 +44,9 @@ ${JSON.stringify({ title: project.title, pitch: project.pitch, synopsis: project
 
 PREVIOUS CHAPTERS (continuity reference):
 ${JSON.stringify(previous, null, 2)}
+
+LOCKED CHAPTERS (fixed story anchors; these chapters must never be rewritten):
+${JSON.stringify(protectedChapters, null, 2)}
 
 Generate exactly ${count} chapters, numbered ${startNumber} through ${startNumber + count - 1}. The entire book aims for approximately ${project.targetChapters || "30"} chapters and ${project.targetWords || "80000"} words.
 
@@ -62,6 +67,9 @@ RULES:
 - Build escalation and leave unresolved threads intentionally, not accidentally.
 - Do not resolve the entire central conflict before the final chapters.
 - If previous chapters are supplied, continue their events without retelling them.
+- Locked chapters are fixed story anchors. Respect their established facts, choices, reveals, characters and consequences.
+- When a locked chapter occurs after the chapters you are generating, build a believable progression toward it without contradicting it or prematurely repeating its events.
+- Never generate a replacement for a locked chapter; only return the exact requested chapter numbers.
 - Output valid JSON only with the shape {"chapters":[...]}. No Markdown fences or commentary.`;
 
     const raw = await askGemini(prompt);
