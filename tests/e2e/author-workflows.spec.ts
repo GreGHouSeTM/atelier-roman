@@ -217,7 +217,7 @@ test("renaming a character synchronizes the character sheet and story references
   await page.getByRole("button", { name: "Enregistrer le personnage" }).click();
 
   await expect(page.getByRole("heading", { name: "Élise Dumas" })).toBeVisible();
-  await expect(page.getByText(/champ\\(s\\) du projet ont été mis à jour/)).toBeVisible();
+  await expect(page.getByText(/champ\(s\) du projet ont été mis à jour/)).toBeVisible();
 
   await page.reload();
   await expect(page.getByRole("heading", { name: "Élise Dumas" })).toBeVisible();
