@@ -21,7 +21,6 @@ type ProviderHealth = {
 
 const nav = [
   { href: "/", key: "library" as const, icon: Library },
-  { href: "/settings", key: "settings" as const, icon: Settings },
 ];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -106,6 +105,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <header className="topbar">
           <div className="topbar-left"><span className="topbar-context">{t("tagline")}</span></div>
           <div className="topbar-actions">
+            <div className="topbar-utility-group">
             <div className="api-health-wrap">
               <button
                 type="button"
@@ -151,17 +151,28 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </div>
               )}
             </div>
-            <Languages size={16} className="muted-icon" />
-            <select
-              className="language-select"
-              aria-label={t("language")}
-              value={locale}
-              onChange={(event) => setLocale(event.target.value as Locale)}
+            <label className="topbar-language">
+              <Languages size={16} className="muted-icon" />
+              <select
+                className="language-select"
+                aria-label={t("language")}
+                value={locale}
+                onChange={(event) => setLocale(event.target.value as Locale)}
+              >
+                <option value="fr">FR</option>
+                <option value="en">EN</option>
+                <option value="ru">RU</option>
+              </select>
+            </label>
+            <Link
+              href="/settings"
+              className={pathname.startsWith("/settings") ? "topbar-settings-button active" : "topbar-settings-button"}
+              aria-label={tr("Paramètres", "Settings", "Настройки")}
+              title={tr("Paramètres", "Settings", "Настройки")}
             >
-              <option value="fr">FR</option>
-              <option value="en">EN</option>
-              <option value="ru">RU</option>
-            </select>
+              <Settings size={17} />
+            </Link>
+            </div>
             <div className="avatar">A</div>
           </div>
         </header>
