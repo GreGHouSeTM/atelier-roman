@@ -8,7 +8,7 @@ import { useLocale } from "@/components/Providers";
 import { getProject, saveProject } from "@/lib/storage";
 import { EMPTY_DRAFT, type BookDraft, type BookProject } from "@/lib/types";
 
-type BriefForm = BookDraft & { originalIdea: string };
+type BriefForm = BookDraft & { originalIdea: string; creationInstruction: string };
 
 function projectToBrief(project: BookProject): BriefForm {
   return {
@@ -35,6 +35,7 @@ function projectToBrief(project: BookProject): BriefForm {
     targetChapters: project.targetChapters ?? EMPTY_DRAFT.targetChapters,
     storyLanguage: project.storyLanguage || EMPTY_DRAFT.storyLanguage,
     originalIdea: project.originalIdea || "",
+    creationInstruction: project.creationInstruction || "",
   };
 }
 
@@ -180,6 +181,7 @@ export default function ProjectBriefPage() {
             {textField("title", tr("Titre du roman", "Novel title", "Название романа"))}
             {textField("subtitle", tr("Sous-titre", "Subtitle", "Подзаголовок"))}
             {textField("originalIdea", tr("Mon idée de départ", "My original idea", "Моя исходная идея"), { multiline: true, full: true, hint: tr("Le texte libre que tu avais saisi au tout début de la création.", "The free-form text you entered at the very beginning.", "Свободный текст, который вы ввели в самом начале создания.") })}
+            {textField("creationInstruction", tr("Consigne particulière donnée à l'IA (facultatif)", "Additional direction given to AI (optional)", "Дополнительное указание для ИИ (необязательно)"), { multiline: true, full: true, hint: tr("La direction que tu avais saisie sur le premier écran. Elle est conservée ici comme repère modifiable.", "The direction you entered on the first screen. It is preserved here as an editable reference.", "Указание, введённое на первом экране. Оно сохранено здесь как изменяемая заметка.") })}
             {textField("pitch", tr("Pitch du roman", "Novel pitch", "Краткое описание романа"), { multiline: true, full: true, hint: tr("La présentation courte et accrocheuse de l'histoire.", "A short, engaging presentation of the story.", "Краткое и выразительное описание истории.") })}
             {textField("synopsis", tr("Synopsis", "Synopsis", "Синопсис"), { multiline: true, full: true })}
           </div>
