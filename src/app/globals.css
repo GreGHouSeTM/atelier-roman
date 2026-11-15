@@ -273,6 +273,15 @@ input::placeholder, textarea::placeholder { color: #667168; }
 .generation-progress { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; padding: 12px 14px; margin: 15px 0; border: 1px solid rgba(198,167,123,.2); border-radius: 9px; background: rgba(198,167,123,.08); color: #d8c09e; font-size: 10px; }
 .generation-progress span { margin-left: auto; color: #839087; font-size: 9px; }
 .chapter-list { display: grid; gap: 10px; }
+.chapter-card-title-row { display:flex; align-items:center; flex-wrap:wrap; gap:8px; min-width:0; }
+.chapter-protection-badge { display:inline-flex; align-items:center; gap:4px; width:max-content; padding:3px 6px; border:1px solid rgba(198,167,123,.28); border-radius:999px; color:#d7bd91; background:rgba(198,167,123,.08); font:600 9px/1.2 Arial,sans-serif; letter-spacing:.02em; }
+.chapter-protection-badge.automatic { color:#a9b9ac; border-color:rgba(139,165,145,.2); background:rgba(139,165,145,.07); }
+.chapter-lock-button { display:grid; place-items:center; width:29px; height:29px; border:1px solid var(--border); border-radius:7px; color:#aab2aa; background:#202621; cursor:pointer; }
+.chapter-lock-button:hover { border-color:rgba(198,167,123,.45); color:var(--accent-bright); }
+.chapter-lock-button.is-locked { color:#d7bd91; border-color:rgba(198,167,123,.35); background:rgba(198,167,123,.1); }
+.chapter-lock-button:disabled { opacity:.45; cursor:not-allowed; }
+.plan-lock-guidance { display:flex; align-items:flex-start; gap:7px; max-width:720px; margin-top:12px; color:#9ca69d; font-size:10px; line-height:1.55; }
+.plan-lock-guidance svg { flex:0 0 auto; margin-top:1px; color:#c5a77c; }
 .chapter-card, .generation-chapter { overflow: hidden; border: 1px solid var(--border); border-radius: 12px; background: #191e1a; }
 .chapter-card.expanded { border-color: rgba(198,167,123,.28); }
 .chapter-card-head { display: flex; align-items: center; gap: 12px; min-height: 69px; padding: 11px 15px; }
