@@ -31,7 +31,12 @@ export async function POST(request: Request) {
     }
 
     await validateGitHubToken(token);
-    const previous = await readUpdateConfig();
+    let previous = null;
+    try {
+      previous = await readUpdateConfig();
+    } catch {
+      // Allow the user to replace a DPAPI token that cannot be decrypted anymore.
+    }
     await saveUpdateConfig({ token, installedSha: previous?.installedSha || "" });
     return NextResponse.json({ configured: true });
   } catch (error) {
