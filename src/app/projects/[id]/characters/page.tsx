@@ -10,6 +10,8 @@ import { getProject, saveProject } from "@/lib/storage";
 import type { BookProject, Character } from "@/lib/types";
 import { getCharacterFullName, normalizeCharacterForEditing, synchronizeCharacterRename } from "@/lib/characters";
 
+type CharacterFieldKey = Exclude<keyof Character, "id" | "name" | "nameHistory">;
+
 const emptyCharacter = (): Character => ({ id: crypto.randomUUID(), name: "", firstName: "", lastName: "", role: "", age: "", gender: "", profession: "", appearance: "", personality: "", motivation: "", fear: "", flaw: "", secret: "", arc: "", voice: "", notes: "" });
 
 const characterFields: Array<{ key: CharacterFieldKey; label: string; multiline?: boolean }> = [
