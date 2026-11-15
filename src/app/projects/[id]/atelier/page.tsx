@@ -385,6 +385,9 @@ export default function AtelierPage() {
         <div className="atelier-progress">
           <div className="atelier-progress-ring"><span>{atelierProgress}%</span></div>
           <small>{tr("Univers en construction", "World in progress", "Мир создаётся")}</small>
+          <Link href={`/projects/${project.id}/brief`} className="button button-ghost atelier-edit-brief">
+            <PenLine size={14} /> {tr("Modifier le brief", "Edit novel brief", "Изменить описание")}
+          </Link>
         </div>
       </section>
 
