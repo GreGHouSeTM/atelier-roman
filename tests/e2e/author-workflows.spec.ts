@@ -217,8 +217,14 @@ test("renaming a character synchronizes the character sheet and story references
   await page.getByRole("button", { name: "Enregistrer le personnage" }).click();
 
   await expect(page.getByRole("heading", { name: "Élise Dumas" })).toBeVisible();
-  await expect(page.locator("#character-appearance")).toHaveCount(0);
-  await expect(page.getByText(/références textuelles du projet ont été synchronisées/)).toBeVisible();
+  await expect(page.getByText(/champ\\(s\\) du projet ont été mis à jour/)).toBeVisible();
+
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Élise Dumas" })).toBeVisible();
+  await page.getByRole("button", { name: "Modifier", exact: true }).first().click();
+  await expect(page.locator("#character-firstName")).toHaveValue("Élise");
+  await expect(page.locator("#character-appearance")).toHaveValue("Élise Dumas porte un manteau sombre.");
+  await expect(page.locator("#character-personality")).toHaveValue("Élise est méthodique.");
 
   const saved = await readStoredProject(page);
   expect(saved.characters[0]).toMatchObject({
