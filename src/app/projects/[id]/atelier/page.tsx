@@ -12,7 +12,7 @@ import { useLocale } from "@/components/Providers";
 import { ProjectTabs } from "@/components/ProjectTabs";
 import { getProject, saveProject } from "@/lib/storage";
 import type { BookProject, Character, Location } from "@/lib/types";
-import { getCharacterFullName, normalizeCharacterForEditing, synchronizeCharacterRename, withUpdatedCharacterName } from "@/lib/characters";
+import { getCharacterFullName, normalizeCharacterForEditing, synchronizeCharacterRename } from "@/lib/characters";
 
 type ModalKind = "characters" | "places" | "plot" | null;
 
