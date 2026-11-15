@@ -30,19 +30,19 @@ function safeArchivePath(value: string): boolean {
 function makeInstallScript(root: string, stage: string, tempDirectory: string, latestSha: string): string {
   const logPath = path.join(tempDirectory, "atelier-update.log");
   const configPath = path.join(process.env.APPDATA || path.join(os.homedir(), "AppData", "Roaming"), "AtelierRoman", "update-config.json");
+  const backup = path.join(tempDirectory, "backup");
   return [
     "$ErrorActionPreference = 'Stop'",
     "$root = " + psQuote(root),
     "$stage = " + psQuote(stage),
     "$tempDirectory = " + psQuote(tempDirectory),
+    "$backup = " + psQuote(backup),
     "$log = " + psQuote(logPath),
     "$configPath = " + psQuote(configPath),
     "$latestSha = " + psQuote(latestSha),
+    "$preserve = @('.env.local', 'node_modules', '.git')",
     "'Atelier Roman update started: ' + (Get-Date) | Set-Content -LiteralPath $log",
     "Start-Sleep -Seconds 3",
-    "$oldLockHash = ''",
-    "$oldLock = Join-Path $root 'package-lock.json'",
-    "if (Test-Path -LiteralPath $oldLock) { $oldLockHash = (Get-FileHash -LiteralPath $oldLock -Algorithm SHA256).Hash }",
     "$owners = Get-NetTCPConnection -LocalPort 3000 -State Listen -ErrorAction SilentlyContinue | Select-Object -ExpandProperty OwningProcess -Unique",
     "foreach ($owner in $owners) { if ($owner -and $owner -ne $PID) { & taskkill.exe /PID $owner /T /F 2>&1 | Out-File -Append -FilePath $log } }",
     "for ($i = 0; $i -lt 40; $i++) {",
@@ -50,28 +50,50 @@ function makeInstallScript(root: string, stage: string, tempDirectory: string, l
     "  if (-not $stillListening) { break }",
     "  Start-Sleep -Milliseconds 500",
     "}",
-    "$preserve = @('.env.local', 'node_modules', '.git')",
-    "Get-ChildItem -LiteralPath $root -Force | Where-Object { $preserve -notcontains $_.Name } | ForEach-Object { Remove-Item -LiteralPath $_.FullName -Recurse -Force }",
-    "Copy-Item -Path (Join-Path $stage '*') -Destination $root -Recurse -Force",
-    "$newLock = Join-Path $root 'package-lock.json'",
-    "$newLockHash = ''",
-    "if (Test-Path -LiteralPath $newLock) { $newLockHash = (Get-FileHash -LiteralPath $newLock -Algorithm SHA256).Hash }",
-    "if (-not (Test-Path -LiteralPath (Join-Path $root 'node_modules')) -or $oldLockHash -ne $newLockHash) {",
-    "  'Installing updated dependencies...' | Out-File -Append -FilePath $log",
-    "  Push-Location $root",
-    "  & npm install --no-audit --no-fund 2>&1 | Out-File -Append -FilePath $log",
-    "  $npmExit = $LASTEXITCODE",
-    "  Pop-Location",
-    "  if ($npmExit -ne 0) { 'Dependency installation failed. Review this log.' | Out-File -Append -FilePath $log; Start-Process notepad.exe -ArgumentList $log; exit 1 }",
+    "New-Item -ItemType Directory -Path $backup -Force | Out-Null",
+    "Get-ChildItem -LiteralPath $root -Force | Where-Object { $preserve -notcontains $_.Name } | ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $backup -Recurse -Force }",
+    "try {",
+    "  $oldPackageHash = ''",
+    "  $newPackageHash = ''",
+    "  $oldPackage = Join-Path $backup 'package.json'",
+    "  $newPackage = Join-Path $stage 'package.json'",
+    "  if (Test-Path -LiteralPath $oldPackage) { $oldPackageHash = (Get-FileHash -LiteralPath $oldPackage -Algorithm SHA256).Hash }",
+    "  if (Test-Path -LiteralPath $newPackage) { $newPackageHash = (Get-FileHash -LiteralPath $newPackage -Algorithm SHA256).Hash }",
+    "  $oldLockHash = ''",
+    "  $oldLock = Join-Path $backup 'package-lock.json'",
+    "  if (Test-Path -LiteralPath $oldLock) { $oldLockHash = (Get-FileHash -LiteralPath $oldLock -Algorithm SHA256).Hash }",
+    "  Get-ChildItem -LiteralPath $root -Force | Where-Object { $preserve -notcontains $_.Name } | ForEach-Object { Remove-Item -LiteralPath $_.FullName -Recurse -Force }",
+    "  Copy-Item -Path (Join-Path $stage '*') -Destination $root -Recurse -Force",
+    "  $newLockHash = ''",
+    "  $newLock = Join-Path $root 'package-lock.json'",
+    "  if (Test-Path -LiteralPath $newLock) { $newLockHash = (Get-FileHash -LiteralPath $newLock -Algorithm SHA256).Hash }",
+    "  if (-not (Test-Path -LiteralPath (Join-Path $root 'node_modules')) -or $oldPackageHash -ne $newPackageHash -or $oldLockHash -ne $newLockHash) {",
+    "    'Installing updated dependencies...' | Out-File -Append -FilePath $log",
+    "    Push-Location $root",
+    "    & npm install --no-audit --no-fund 2>&1 | Out-File -Append -FilePath $log",
+    "    $npmExit = $LASTEXITCODE",
+    "    Pop-Location",
+    "    if ($npmExit -ne 0) { throw 'DEPENDENCY_INSTALL_FAILED' }",
+    "  }",
+    "  if (Test-Path -LiteralPath $configPath) {",
+    "    $configText = Get-Content -LiteralPath $configPath -Raw",
+    "    $config = $configText | ConvertFrom-Json",
+    "    $config | Add-Member -NotePropertyName installedSha -NotePropertyValue $latestSha -Force",
+    "    $config | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $configPath -Encoding UTF8",
+    "  }",
+    "  'Update files installed. Restarting Atelier Roman...' | Out-File -Append -FilePath $log",
+    "  $launcher = Join-Path $root 'START-ATELIER.vbs'",
+    "  if (Test-Path -LiteralPath $launcher) { Start-Process -FilePath 'wscript.exe' -ArgumentList ('"' + $launcher + '"') } else { Start-Process -FilePath 'cmd.exe' -ArgumentList @('/c', 'START-WINDOWS.bat') -WorkingDirectory $root }",
+    "} catch {",
+    "  ('Update failed: ' + $_.Exception.Message + '. Restoring the previous application...') | Out-File -Append -FilePath $log",
+    "  Get-ChildItem -LiteralPath $root -Force | Where-Object { $preserve -notcontains $_.Name } | ForEach-Object { Remove-Item -LiteralPath $_.FullName -Recurse -Force -ErrorAction SilentlyContinue }",
+    "  Get-ChildItem -LiteralPath $backup -Force | ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $root -Recurse -Force }",
+    "  'Previous application restored. Restarting...' | Out-File -Append -FilePath $log",
+    "  $launcher = Join-Path $root 'START-ATELIER.vbs'",
+    "  if (Test-Path -LiteralPath $launcher) { Start-Process -FilePath 'wscript.exe' -ArgumentList ('"' + $launcher + '"') } else { Start-Process -FilePath 'cmd.exe' -ArgumentList @('/c', 'START-WINDOWS.bat') -WorkingDirectory $root }",
+    "  Start-Process notepad.exe -ArgumentList ('"' + $log + '"')",
+    "  exit 1",
     "}",
-    "if (Test-Path -LiteralPath $configPath) {",
-    "  $config = Get-Content -LiteralPath $configPath -Raw | ConvertFrom-Json",
-    "  $config | Add-Member -NotePropertyName installedSha -NotePropertyValue $latestSha -Force",
-    "  $config | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $configPath -Encoding UTF8",
-    "}",
-    "'Update files installed. Restarting Atelier Roman...' | Out-File -Append -FilePath $log",
-    "$launcher = Join-Path $root 'START-ATELIER.vbs'",
-    "if (Test-Path -LiteralPath $launcher) { Start-Process -FilePath 'wscript.exe' -ArgumentList @($launcher) } else { Start-Process -FilePath 'cmd.exe' -ArgumentList @('/c', 'START-WINDOWS.bat') -WorkingDirectory $root }",
     "Start-Sleep -Seconds 2",
     "Remove-Item -LiteralPath $tempDirectory -Recurse -Force -ErrorAction SilentlyContinue",
   ].join("\r\n");
@@ -117,17 +139,23 @@ export async function POST(request: Request) {
 
     const rootPrefix = entries[0].name.split("/")[0] + "/";
     let writtenFiles = 0;
+    let uncompressedBytes = 0;
     for (const entry of entries) {
       if (!entry.name.startsWith(rootPrefix)) continue;
       const relative = entry.name.slice(rootPrefix.length).replace(/\\/g, "/");
       if (!relative || !safeArchivePath(relative)) continue;
       const target = path.resolve(stage, relative);
       if (!target.startsWith(stage + path.sep)) throw new Error("UPDATE_ARCHIVE_PATH_INVALID");
+      const fileBuffer = await entry.async("nodebuffer");
+      uncompressedBytes += fileBuffer.byteLength;
+      if (uncompressedBytes > 250 * 1024 * 1024) throw new Error("UPDATE_ARCHIVE_TOO_LARGE");
       await fs.mkdir(path.dirname(target), { recursive: true });
-      await fs.writeFile(target, await entry.async("nodebuffer"));
+      await fs.writeFile(target, fileBuffer);
       writtenFiles += 1;
     }
-    if (writtenFiles < 10) throw new Error("UPDATE_ARCHIVE_CONTENT_INVALID");
+    if (writtenFiles < 10 || !await fs.stat(path.join(stage, "package.json")).catch(() => null)) {
+      throw new Error("UPDATE_ARCHIVE_CONTENT_INVALID");
+    }
 
     const root = process.cwd();
     const scriptPath = path.join(tempDirectory, "apply-update.ps1");
