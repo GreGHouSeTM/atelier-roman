@@ -3,6 +3,13 @@ import { GoogleGenAI } from "@google/genai";
 type ProviderName = "Gemini" | "Groq";
 type ProviderPreference = "auto" | "gemini" | "groq";
 
+export type AIRequestOptions = {
+  timeoutMs?: number;
+  maxCompletionTokens?: number;
+  reasoningEffort?: "low" | "medium" | "high";
+  responseFormat?: "json_object";
+};
+
 class AIProviderError extends Error {
   constructor(
     public readonly provider: ProviderName | "Auto",
@@ -33,7 +40,7 @@ function safeErrorDetail(error: unknown): string {
     .slice(0, 360) || "Erreur fournisseur sans détail.";
 }
 
-const AI_REQUEST_TIMEOUT_MS = 45_000;
+const AI_REQUEST_TIMEOUT_MS = 120_000;
 
 function getProviderPreference(): ProviderPreference {
   const value = process.env.AI_PROVIDER?.trim().toLowerCase();
@@ -72,8 +79,9 @@ function getErrorStatus(error: unknown): number {
   if (/400|INVALID_ARGUMENT|invalid argument|bad request/i.test(message)) return 400;
   if (/404|NOT_FOUND|not found/i.test(message)) return 404;
   if (/422|unprocessable/i.test(message)) return 422;
+  if (/504|deadline.?exceeded|deadline expired|operation could not complete/i.test(message)) return 504;
   if (/timeout|timed out|aborted|aborterror/i.test(message)) return 504;
-  if (/503|502|504|temporarily unavailable|service unavailable|overloaded|500|INTERNAL/i.test(message)) return 503;
+  if (/503|502|temporarily unavailable|service unavailable|overloaded|500|INTERNAL/i.test(message)) return 503;
   return 502;
 }
 
@@ -89,7 +97,7 @@ function isTemporaryProviderFailure(error: unknown): boolean {
   return status === 400 || status === 401 || status === 403 || status === 404 || status === 422 || status === 429 || status >= 500;
 }
 
-async function askWithGemini(prompt: string): Promise<string> {
+async function askWithGemini(prompt: string, options: AIRequestOptions = {}): Promise<string> {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey) {
     throw new AIProviderError("Gemini", 503, "GEMINI_API_KEY_MISSING");
@@ -102,7 +110,7 @@ async function askWithGemini(prompt: string): Promise<string> {
       model,
       contents: prompt,
       config: {
-        httpOptions: { timeout: AI_REQUEST_TIMEOUT_MS },
+        httpOptions: { timeout: options.timeoutMs ?? AI_REQUEST_TIMEOUT_MS },
       },
     });
     const text = response.text?.trim();
@@ -113,7 +121,7 @@ async function askWithGemini(prompt: string): Promise<string> {
   }
 }
 
-async function askWithGroq(prompt: string): Promise<string> {
+async function askWithGroq(prompt: string, options: AIRequestOptions = {}): Promise<string> {
   const apiKey = process.env.GROQ_API_KEY?.trim();
   if (!apiKey) {
     throw new AIProviderError("Groq", 503, "GROQ_API_KEY_MISSING");
@@ -131,13 +139,28 @@ async function askWithGroq(prompt: string): Promise<string> {
       body: JSON.stringify({
         model,
         messages: [{ role: "user", content: prompt }],
+        max_completion_tokens: options.maxCompletionTokens ?? 8192,
+        ...(model.startsWith("openai/gpt-oss-")
+          ? {
+              reasoning_effort: options.reasoningEffort ?? "low",
+              include_reasoning: false,
+            }
+          : {}),
+        ...(options.responseFormat ? { response_format: { type: options.responseFormat } } : {}),
       }),
       cache: "no-store",
-      signal: AbortSignal.timeout(AI_REQUEST_TIMEOUT_MS),
+      signal: AbortSignal.timeout(options.timeoutMs ?? AI_REQUEST_TIMEOUT_MS),
     });
 
     const payload = await response.json().catch(() => null) as
-      | { choices?: Array<{ message?: { content?: string | null } }>; error?: { message?: string } }
+      | {
+          choices?: Array<{
+            finish_reason?: string | null;
+            message?: { content?: string | null; reasoning?: string | null };
+          }>;
+          usage?: { completion_tokens?: number; total_tokens?: number };
+          error?: { message?: string };
+        }
       | null;
 
     if (!response.ok) {
@@ -145,8 +168,23 @@ async function askWithGroq(prompt: string): Promise<string> {
       throw new AIProviderError("Groq", response.status, detail);
     }
 
-    const text = payload?.choices?.[0]?.message?.content?.trim();
-    if (!text) throw new AIProviderError("Groq", 502, "EMPTY_AI_RESPONSE");
+    const choice = payload?.choices?.[0];
+    const text = choice?.message?.content?.trim();
+    if (!text) {
+      const finishReason = choice?.finish_reason || "unknown";
+      const reasoningPresent = Boolean(choice?.message?.reasoning?.trim());
+      const completionTokens = payload?.usage?.completion_tokens ?? "unknown";
+      const detail = finishReason === "length"
+        ? "GROQ_OUTPUT_LIMIT_REACHED"
+        : "GROQ_EMPTY_CONTENT";
+      throw new AIProviderError(
+        "Groq",
+        502,
+        detail + ": finish_reason=" + finishReason
+          + "; reasoning_present=" + reasoningPresent
+          + "; completion_tokens=" + completionTokens,
+      );
+    }
     return text;
   } catch (error) {
     throw asProviderError("Groq", error);
@@ -162,13 +200,13 @@ async function askWithGroq(prompt: string): Promise<string> {
  *
  * AI_PROVIDER=gemini or AI_PROVIDER=groq forces that provider without fallback.
  */
-export async function askGemini(prompt: string): Promise<string> {
+export async function askGemini(prompt: string, options: AIRequestOptions = {}): Promise<string> {
   const preference = getProviderPreference();
   const hasGemini = Boolean(process.env.GEMINI_API_KEY?.trim());
   const hasGroq = Boolean(process.env.GROQ_API_KEY?.trim());
 
-  if (preference === "gemini") return askWithGemini(prompt);
-  if (preference === "groq") return askWithGroq(prompt);
+  if (preference === "gemini") return askWithGemini(prompt, options);
+  if (preference === "groq") return askWithGroq(prompt, options);
 
   // Gemini is the preferred provider. Groq is used only when Gemini is not configured
   // or as a fallback after a rate limit / temporary provider failure.
@@ -178,11 +216,11 @@ export async function askGemini(prompt: string): Promise<string> {
   const hasSecondary = secondary === "Groq" ? hasGroq : hasGemini;
 
   if (!hasPrimary) {
-    if (hasSecondary) return secondary === "Groq" ? askWithGroq(prompt) : askWithGemini(prompt);
+    if (hasSecondary) return secondary === "Groq" ? askWithGroq(prompt, options) : askWithGemini(prompt, options);
     throw new AIProviderError("Auto", 503, "AI_KEYS_MISSING: configure GEMINI_API_KEY or GROQ_API_KEY in .env.local");
   }
 
-  const ask = (provider: ProviderName) => provider === "Groq" ? askWithGroq(prompt) : askWithGemini(prompt);
+  const ask = (provider: ProviderName) => provider === "Groq" ? askWithGroq(prompt, options) : askWithGemini(prompt, options);
 
   try {
     return await ask(primary);
@@ -283,7 +321,8 @@ export async function testAIProviders(): Promise<AIProviderHealth[]> {
           body: JSON.stringify({
             model,
             messages: [{ role: "user", content: "Reply with OK only." }],
-            max_completion_tokens: 24,
+            max_completion_tokens: 128,
+            ...(model.startsWith("openai/gpt-oss-") ? { reasoning_effort: "low", include_reasoning: false } : {}),
           }),
           cache: "no-store",
           signal: AbortSignal.timeout(12_000),
@@ -293,7 +332,7 @@ export async function testAIProviders(): Promise<AIProviderHealth[]> {
           throw new AIProviderError("Groq", response.status, payload?.error?.message || `HTTP ${response.status}`);
         }
         const payload = await response.json() as { choices?: Array<{ message?: { content?: string | null } }> };
-        if (!payload.choices?.length) throw new AIProviderError("Groq", 502, "EMPTY_AI_RESPONSE");
+        if (!payload.choices?.[0]?.message?.content?.trim()) throw new AIProviderError("Groq", 502, "EMPTY_AI_RESPONSE");
         return { provider: "Groq", status: "valid", latencyMs: Date.now() - startedAt, model, keyConfigured: true };
       } catch (error) {
         return classifyHealthError("Groq", error);
@@ -318,8 +357,8 @@ export function extractJson<T>(text: string): T {
  * original response as untrusted data and asks the model to preserve its
  * content rather than regenerate the creative result.
  */
-export async function askGeminiJson<T>(prompt: string): Promise<T> {
-  const originalResponse = await askGemini(prompt);
+export async function askGeminiJson<T>(prompt: string, options: AIRequestOptions = {}): Promise<T> {
+  const originalResponse = await askGemini(prompt, options);
 
   try {
     return extractJson<T>(originalResponse);
@@ -338,7 +377,7 @@ Do not add Markdown fences or explanations.
 INPUT DATA:
 ${JSON.stringify({ validationError, invalidResponse: originalResponse }, null, 2)}`;
 
-    const repairedResponse = await askGemini(repairPrompt);
+    const repairedResponse = await askGemini(repairPrompt, { ...options, maxCompletionTokens: Math.min(options.maxCompletionTokens ?? 4096, 4096) });
     try {
       return extractJson<T>(repairedResponse);
     } catch {
