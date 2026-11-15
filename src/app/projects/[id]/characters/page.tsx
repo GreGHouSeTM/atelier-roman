@@ -8,7 +8,7 @@ import { useLocale } from "@/components/Providers";
 import { ProjectTabs } from "@/components/ProjectTabs";
 import { getProject, saveProject } from "@/lib/storage";
 import type { BookProject, Character } from "@/lib/types";
-import { getCharacterFullName, normalizeCharacterForEditing, synchronizeCharacterRename, withUpdatedCharacterName } from "@/lib/characters";
+import { getCharacterFullName, normalizeCharacterForEditing, synchronizeCharacterRename } from "@/lib/characters";
 
 const emptyCharacter = (): Character => ({ id: crypto.randomUUID(), name: "", firstName: "", lastName: "", role: "", age: "", gender: "", profession: "", appearance: "", personality: "", motivation: "", fear: "", flaw: "", secret: "", arc: "", voice: "", notes: "" });
 
