@@ -445,6 +445,20 @@ export default function ChapterRevisionPage() {
               "Аннотированный фрагмент изменился и не может быть найден однозначно. Откройте заметку в Студии и выделите фрагмент заново.",
             ));
           }
+          if (data.error === "ANNOTATIONS_OVERLAP") {
+            throw new Error(tr(
+              "Deux notes concernent des passages qui se chevauchent. Sépare les sélections dans le Studio avant de relancer le traitement.",
+              "Two notes overlap. Separate their selections in the Studio before running the rewrite again.",
+              "Две заметки относятся к пересекающимся фрагментам. Разделите выделения в Студии и повторите обработку.",
+            ));
+          }
+          if (data.error === "ANNOTATION_REWRITE_INCOMPLETE") {
+            throw new Error(tr(
+              "L'IA n'a pas fourni une proposition complète pour toutes les notes. Le texte original est intact ; tu peux relancer le traitement.",
+              "The AI did not return a complete proposal for every note. The original text is intact; you can run the process again.",
+              "ИИ не подготовил полное предложение для всех заметок. Исходный текст не изменён; можно повторить обработку.",
+            ));
+          }
           throw new Error(data.message || data.error || "ANNOTATED_REWRITE_FAILED");
         }
         const proposedText = String(data.text || "").trim();
