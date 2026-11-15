@@ -215,9 +215,9 @@ export async function POST(request: Request) {
     const powershellOutputLog = path.join(logDirectory, "powershell-output-latest.log");
     const powershellErrorLog = path.join(logDirectory, "powershell-error-latest.log");
     await fs.writeFile(scriptPath, makeInstallScript(root, stage, tempDirectory, status.latestSha), "utf8");
-    await fs.writeFile(powershellOutputLog, "PowerShell installer output\\r\\n", "utf8");
-    await fs.writeFile(powershellErrorLog, "PowerShell installer errors\\r\\n", "utf8");
-    await fs.writeFile(bootstrapLog, "Windows update bootstrap created: " + new Date().toISOString() + "\\r\\n", "utf8");
+    await fs.writeFile(powershellOutputLog, "PowerShell installer output\r\n", "utf8");
+    await fs.writeFile(powershellErrorLog, "PowerShell installer errors\r\n", "utf8");
+    await fs.writeFile(bootstrapLog, "Windows update bootstrap created: " + new Date().toISOString() + "\r\n", "utf8");
 
     const batchQuote = (value: string) => '"' + value.replace(/"/g, '""') + '"';
     const bootstrapScript = [
@@ -233,7 +233,7 @@ export async function POST(request: Request) {
       "echo PowerShell exit code: %PS_EXIT%>> " + batchQuote(bootstrapLog),
       "echo Bootstrap finished at %DATE% %TIME%>> " + batchQuote(bootstrapLog),
       "exit /b %PS_EXIT%",
-    ].join("\\r\\n");
+    ].join("\r\n");
     await fs.writeFile(bootstrapPath, bootstrapScript, "utf8");
 
     const commandProcessor = process.env.ComSpec || "cmd.exe";
@@ -257,6 +257,7 @@ export async function POST(request: Request) {
       filesPrepared: writtenFiles,
       logPath,
       powershellErrorLog,
+      bootstrapLog,
     });
   } catch (error) {
     if (tempDirectory) await fs.rm(tempDirectory, { recursive: true, force: true }).catch(() => undefined);
