@@ -148,7 +148,7 @@ async function seedProject(page: Page) {
   await expect(page.getByText("Le dernier signal").first()).toBeVisible();
 }
 
-async function readStoredProject(page: Page) {
+async function readStoredProject(page: Page, projectId = PROJECT_ID) {
   return page.evaluate(async (id) => {
     return new Promise<any>((resolve, reject) => {
       const request = indexedDB.open("atelier-roman", 1);
@@ -167,6 +167,43 @@ async function readStoredProject(page: Page) {
 
 test.beforeEach(async ({ page }) => {
   await seedProject(page);
+});
+
+test("a newly created project correctly splits a suggested protagonist full name", async ({ page }) => {
+  await page.route("**/api/ai/generate-setup", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        values: {
+          title: "Les archives de minuit",
+          genre: "Thriller",
+          pitch: "Une journaliste découvre un message oublié.",
+          synopsis: "Camille Dumas suit une piste enfouie dans les archives.",
+          protagonistName: "Camille Dumas",
+          protagonistAge: "32",
+          protagonistProfession: "Journaliste",
+        },
+      }),
+    });
+  });
+
+  await page.goto("/projects/new");
+  await page.locator(".idea-textarea").fill("Une journaliste découvre un signal mystérieux dans des archives.");
+  await page.getByRole("button", { name: "Développer mon idée" }).click();
+  await expect(page.getByRole("heading", { name: "Les archives de minuit" })).toBeVisible();
+  await page.getByRole("button", { name: /Garder cette direction et ouvrir l'atelier/ }).click();
+  await expect(page).toHaveURL(/\/projects\/[^/]+\/atelier$/);
+
+  const projectId = new URL(page.url()).pathname.split("/")[2];
+  const saved = await readStoredProject(page, projectId);
+  expect(saved.characters).toHaveLength(1);
+  expect(saved.characters[0]).toMatchObject({
+    name: "Camille Dumas",
+    firstName: "Camille",
+    lastName: "Dumas",
+  });
+  console.log("[AUDIT] Suggested full protagonist name split into firstName and lastName in the newly created project.");
 });
 
 test("renaming a character synchronizes the character sheet and story references", async ({ page }) => {
