@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
-import { askGemini, extractJson, getAIHttpStatus } from "@/lib/gemini";
+import { askGeminiJson, getAIHttpStatus } from "@/lib/gemini";
 import type { BookProject, Chapter, Location, PlotThread, Scene, TimelineEvent } from "@/lib/types";
 import { validateEditorialChange, type EditorialChange, type EditorialAppendChange, type EditorialCollection } from "@/lib/editorial-changes";
 
@@ -188,8 +188,7 @@ export async function POST(request: Request) {
       "- Return JSON only. No Markdown fences.",
     ].join("\n");
 
-    const raw = await askGemini(prompt);
-    const parsed = extractJson<{ summary?: string; changes?: RawChange[] }>(raw);
+    const parsed = await askGeminiJson<{ summary?: string; changes?: RawChange[] }>(prompt);
     const changes: EditorialChange[] = [];
 
     for (const [index, rawChange] of (Array.isArray(parsed.changes) ? parsed.changes : []).entries()) {
