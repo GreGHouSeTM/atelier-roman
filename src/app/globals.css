@@ -1626,3 +1626,16 @@ input::placeholder,textarea::placeholder { opacity:1; }
   .nav-link { min-width:76px; padding:0 8px; }
   .sidebar-update-button { min-width:82px; padding:0 9px; }
 }
+
+@media (max-width:720px) {
+  .api-health-panel {
+    position:fixed;
+    top:calc(62px + env(safe-area-inset-top));
+    right:8px;
+    left:auto;
+    width:min(355px,calc(100vw - 16px));
+    max-height:calc(100dvh - 150px);
+    overflow-y:auto;
+    overscroll-behavior:contain;
+  }
+}
