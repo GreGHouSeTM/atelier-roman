@@ -1,0 +1,344 @@
+import { expect, test, type Page } from "@playwright/test";
+
+const PROJECT_ID = "e2e-novel";
+const ORIGINAL_PASSAGE = "Le couloir était vide.";
+const REWRITTEN_PASSAGE = "Le couloir semblait désert, presque irréel.";
+const ORIGINAL_TEXT = "Camille poussa la porte. Le couloir était vide. Elle retint son souffle.";
+
+const fixture = {
+  id: PROJECT_ID,
+  title: "Le dernier signal",
+  subtitle: "Une histoire de secrets",
+  pitch: "Camille Dumas découvre un signal étrange au cœur de la ville.",
+  synopsis: "Camille Dumas enquête sur un message oublié. Camille comprend que la vérité est plus proche qu'elle ne le croit.",
+  genre: "Thriller",
+  subgenre: "Mystère",
+  themes: "Mémoire, vérité",
+  tone: "Tendu",
+  pointOfView: "Troisième personne",
+  tense: "Passé",
+  setting: "Une ville portuaire",
+  era: "Contemporain",
+  targetAudience: "Adulte",
+  protagonistName: "Camille Dumas",
+  protagonistAge: "32",
+  protagonistProfession: "Journaliste",
+  centralConflict: "Camille Dumas doit découvrir qui envoie le signal.",
+  ending: "Une révélation",
+  styleNotes: "Phrases précises.",
+  targetWords: "80000",
+  targetChapters: "30",
+  storyLanguage: "Français",
+  originalIdea: "Camille Dumas reçoit un signal impossible.",
+  createdAt: "2026-01-01T10:00:00.000Z",
+  updatedAt: "2026-01-01T10:00:00.000Z",
+  mode: "advanced" as const,
+  wordCount: 15,
+  status: "writing" as const,
+  manuscript: "Camille Dumas observa le port depuis la fenêtre.",
+  manuscriptAnnotations: [],
+  characters: [
+    {
+      id: "character-camille",
+      name: "Camille Dumas",
+      firstName: "Camille",
+      lastName: "Dumas",
+      role: "Protagoniste",
+      age: "32",
+      gender: "",
+      profession: "Journaliste",
+      appearance: "Camille Dumas porte un manteau sombre.",
+      personality: "Camille est méthodique.",
+      motivation: "Comprendre le signal.",
+      fear: "",
+      flaw: "",
+      secret: "",
+      arc: "",
+      voice: "",
+      notes: "Camille Dumas conserve une lettre.",
+    },
+    {
+      id: "character-jonas",
+      name: "Jonas Keller",
+      firstName: "Jonas",
+      lastName: "Keller",
+      role: "Allié",
+      age: "35",
+      gender: "",
+      profession: "Archiviste",
+      appearance: "Grand et discret.",
+      personality: "Prudent.",
+      motivation: "Protéger les archives.",
+      fear: "",
+      flaw: "",
+      secret: "",
+      arc: "",
+      voice: "",
+      notes: "Jonas Keller connaît la ville.",
+    },
+  ],
+  locations: [
+    {
+      id: "location-port",
+      name: "Le vieux port",
+      type: "Quartier",
+      description: "Camille Dumas connaît ce quartier.",
+      atmosphere: "Brumeuse",
+      history: "",
+      rules: "",
+      notes: "",
+    },
+  ],
+  plotThreads: [],
+  timelineEvents: [],
+  chapters: [
+    {
+      id: "chapter-1",
+      number: 1,
+      title: "La station oubliée",
+      summary: "Camille Dumas arrive à la station.",
+      objective: "Présenter Camille.",
+      turningPoint: "Le signal apparaît.",
+      wordTarget: 2500,
+      status: "draft" as const,
+      scenes: [
+        {
+          id: "scene-1",
+          title: "La porte rouge",
+          summary: "Camille Dumas entre dans la station.",
+          objective: "Faire monter la tension.",
+          text: ORIGINAL_TEXT,
+          status: "draft" as const,
+          wordCount: 11,
+          revisionHistory: [],
+          annotations: [],
+        },
+      ],
+    },
+  ],
+};
+
+async function seedProject(page: Page) {
+  await page.goto("/");
+  await page.evaluate(async (project) => {
+    await new Promise<void>((resolve, reject) => {
+      const request = indexedDB.open("atelier-roman", 1);
+      request.onupgradeneeded = () => {
+        const db = request.result;
+        if (!db.objectStoreNames.contains("projects")) {
+          const store = db.createObjectStore("projects", { keyPath: "id" });
+          store.createIndex("by-updated", "updatedAt");
+        }
+      };
+      request.onerror = () => reject(request.error || new Error("IndexedDB open failed"));
+      request.onsuccess = () => {
+        const db = request.result;
+        const transaction = db.transaction("projects", "readwrite");
+        transaction.objectStore("projects").put(project);
+        transaction.oncomplete = () => {
+          db.close();
+          resolve();
+        };
+        transaction.onerror = () => reject(transaction.error || new Error("IndexedDB seed failed"));
+        transaction.onabort = () => reject(transaction.error || new Error("IndexedDB seed aborted"));
+      };
+    });
+  }, fixture);
+  await page.reload();
+  await expect(page.getByText("Le dernier signal").first()).toBeVisible();
+}
+
+async function readStoredProject(page: Page) {
+  return page.evaluate(async (id) => {
+    return new Promise<any>((resolve, reject) => {
+      const request = indexedDB.open("atelier-roman", 1);
+      request.onerror = () => reject(request.error || new Error("IndexedDB read failed"));
+      request.onsuccess = () => {
+        const db = request.result;
+        const transaction = db.transaction("projects", "readonly");
+        const getRequest = transaction.objectStore("projects").get(id);
+        getRequest.onsuccess = () => resolve(getRequest.result);
+        getRequest.onerror = () => reject(getRequest.error || new Error("Project read failed"));
+        transaction.oncomplete = () => db.close();
+      };
+    });
+  }, PROJECT_ID);
+}
+
+test.beforeEach(async ({ page }) => {
+  await seedProject(page);
+});
+
+test("renaming a character synchronizes the character sheet and story references", async ({ page }) => {
+  await page.goto("/projects/" + PROJECT_ID + "/characters");
+  await page.getByRole("button", { name: "Modifier", exact: true }).first().click();
+
+  await page.getByLabel("Prénom").fill("Élise");
+  await page.getByLabel("Nom de famille").fill("Moreau");
+  await page.getByRole("button", { name: "Enregistrer le personnage" }).click();
+
+  await expect(page.getByRole("heading", { name: "Élise Moreau" })).toBeVisible();
+  await expect(page.getByText(/références textuelles du projet ont été synchronisées/)).toBeVisible();
+
+  const saved = await readStoredProject(page);
+  expect(saved.characters[0]).toMatchObject({
+    name: "Élise Moreau",
+    firstName: "Élise",
+    lastName: "Moreau",
+  });
+  expect(saved.protagonistName).toBe("Élise Moreau");
+  expect(saved.pitch).toContain("Élise Moreau");
+  expect(saved.synopsis).toContain("Élise Moreau");
+  expect(saved.centralConflict).toContain("Élise Moreau");
+  expect(saved.manuscript).toContain("Élise Moreau");
+  expect(saved.chapters[0].summary).toContain("Élise Moreau");
+  expect(saved.chapters[0].scenes[0].text).toContain("Élise");
+  expect(saved.characters[1].name).toBe("Jonas Keller");
+  console.log("[AUDIT] Character rename: project metadata, synopsis, manuscript, chapter and scene references checked.");
+});
+
+test("the Atelier modal can create and persist a new character and a new location", async ({ page }) => {
+  await page.goto("/projects/" + PROJECT_ID + "/atelier");
+  await page.locator(".atelier-card-characters").click();
+  await page.getByRole("button", { name: "Créer un personnage" }).click();
+  await page.locator("#atelier-character-firstName").fill("Noémie");
+  await page.locator("#atelier-character-lastName").fill("Roux");
+  await page.locator("#atelier-character-role").fill("Témoin");
+  await page.getByRole("button", { name: "Enregistrer le personnage" }).click();
+  await expect(page.getByText("Personnage enregistré.", { exact: true })).toBeVisible();
+
+  let saved = await readStoredProject(page);
+  expect(saved.characters.some((item: any) => item.firstName === "Noémie" && item.lastName === "Roux" && item.role === "Témoin")).toBe(true);
+
+  await page.getByRole("button", { name: "Fermer" }).click();
+  await page.locator(".atelier-card-places").click();
+  await page.getByRole("button", { name: "Créer un lieu" }).click();
+  await page.locator("#atelier-location-name").fill("La tour des brumes");
+  await page.locator("#atelier-location-type").fill("Phare");
+  await page.locator("#atelier-location-description").fill("Un ancien phare au bout de la jetée.");
+  await page.getByRole("button", { name: "Enregistrer le lieu" }).click();
+  await expect(page.getByText("Lieu enregistré.", { exact: true })).toBeVisible();
+
+  saved = await readStoredProject(page);
+  expect(saved.locations.some((item: any) => item.name === "La tour des brumes" && item.type === "Phare")).toBe(true);
+  console.log("[AUDIT] Character and location creation persisted to the local project database.");
+});
+
+test("chapter and scene title edits persist after leaving and reopening the plan", async ({ page }) => {
+  await page.goto("/projects/" + PROJECT_ID + "/planning");
+  await page.locator(".chapter-expand").first().click();
+
+  await page.locator("#chapter-chapter-1-title").fill("Les lumières sous la jetée");
+  await page.locator("#chapter-chapter-1-summary").fill("Élise découvre une seconde entrée.");
+  await page.locator("#scene-scene-1-title").fill("Le passage sous-marin");
+  await page.locator("#scene-scene-1-summary").fill("Une porte dissimulée mène au tunnel.");
+
+  await page.getByRole("button", { name: "Enregistrer le plan" }).click();
+  await expect(page.getByText("Modifications non enregistrées")).toHaveCount(0);
+
+  await page.reload();
+  await expect(page.locator(".chapter-card")).toContainText("Les lumières sous la jetée");
+  await page.locator(".chapter-expand").first().click();
+  await expect(page.locator("#chapter-chapter-1-title")).toHaveValue("Les lumières sous la jetée");
+  await expect(page.locator("#scene-scene-1-title")).toHaveValue("Le passage sous-marin");
+
+  const saved = await readStoredProject(page);
+  expect(saved.chapters[0].summary).toBe("Élise découvre une seconde entrée.");
+  expect(saved.chapters[0].scenes[0].title).toBe("Le passage sous-marin");
+  expect(saved.chapters[0].scenes[0].summary).toBe("Une porte dissimulée mène au tunnel.");
+  console.log("[AUDIT] Chapter title, chapter summary, scene title and scene summary survived reload.");
+});
+
+test("the Studio renames the book and replaces only the selected passage", async ({ page }) => {
+  let rewriteRequest: any = null;
+  await page.route("**/api/ai/rewrite-selection", async (route) => {
+    rewriteRequest = route.request().postDataJSON();
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ text: REWRITTEN_PASSAGE }),
+    });
+  });
+
+  await page.goto("/projects/" + PROJECT_ID);
+  await page.getByLabel("Titre du roman").fill("Le dernier signal — version révisée");
+  await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
+
+  const editor = page.locator(".manuscript-textarea");
+  await expect(editor).toHaveValue(ORIGINAL_TEXT);
+  await editor.evaluate((element, passage) => {
+    const input = element as HTMLTextAreaElement;
+    const start = input.value.indexOf(passage);
+    if (start < 0) throw new Error("Passage to select was not found");
+    input.focus();
+    input.setSelectionRange(start, start + passage.length);
+    input.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
+  }, ORIGINAL_PASSAGE);
+
+  await page.getByRole("button", { name: "Réécrire la sélection" }).click();
+  await expect(page.getByText("Comparer avant de remplacer")).toBeVisible();
+  expect(rewriteRequest?.selectedText).toBe(ORIGINAL_PASSAGE);
+  await page.getByRole("button", { name: "Remplacer uniquement la sélection" }).click();
+
+  const expected = "Camille poussa la porte. " + REWRITTEN_PASSAGE + " Elle retint son souffle.";
+  await expect(editor).toHaveValue(expected);
+  await expect(page.getByText("Enregistré automatiquement")).toBeVisible();
+
+  const saved = await readStoredProject(page);
+  expect(saved.title).toBe("Le dernier signal — version révisée");
+  expect(saved.chapters[0].scenes[0].text).toBe(expected);
+  console.log("[AUDIT] Selected passage rewritten; prefix and suffix stayed byte-for-byte unchanged.");
+});
+
+test("selected text annotations can be added, edited, reloaded and deleted", async ({ page }) => {
+  await page.goto("/projects/" + PROJECT_ID);
+  const editor = page.locator(".manuscript-textarea");
+  await editor.evaluate((element) => {
+    const input = element as HTMLTextAreaElement;
+    const quote = "Elle retint son souffle.";
+    const start = input.value.indexOf(quote);
+    if (start < 0) throw new Error("Annotation test passage not found");
+    input.focus();
+    input.setSelectionRange(start, start + quote.length);
+    input.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
+  });
+
+  await expect(page.getByText("Ajouter une note sur ce passage")).toBeVisible();
+  const noteInput = page.locator(".scene-annotation-popover textarea");
+  await noteInput.fill("Renforcer la réaction physique et ajouter un détail sensoriel.");
+  await page.getByRole("button", { name: "Enregistrer la note" }).click();
+
+  const annotation = page.locator(".scene-annotation-item");
+  await expect(annotation).toContainText("Elle retint son souffle.");
+  await expect(annotation).toContainText("Renforcer la réaction physique");
+
+  await annotation.getByRole("button", { name: "Modifier" }).click();
+  await page.locator(".scene-annotation-popover textarea").fill("La peur doit être plus visible dans sa respiration.");
+  await page.getByRole("button", { name: "Enregistrer la note" }).click();
+  await expect(annotation).toContainText("La peur doit être plus visible");
+
+  await expect(page.getByText("Enregistré automatiquement")).toBeVisible();
+  await page.reload();
+  const restoredAnnotation = page.locator(".scene-annotation-item");
+  await expect(restoredAnnotation).toContainText("La peur doit être plus visible");
+  await restoredAnnotation.getByRole("button", { name: "Supprimer" }).click();
+  await expect(page.locator(".scene-annotation-item")).toHaveCount(0);
+
+  console.log("[AUDIT] Annotation lifecycle exercised: create, edit, persist across reload, delete.");
+});
+
+test("main screens fit a narrow mobile viewport without horizontal page overflow", async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  const metrics = await page.evaluate(() => ({
+    viewportWidth: window.innerWidth,
+    documentWidth: document.documentElement.scrollWidth,
+    bodyWidth: document.body.scrollWidth,
+    mainWidth: document.querySelector("main")?.getBoundingClientRect().width || 0,
+  }));
+  console.log("[UI AUDIT] Mobile library layout: " + JSON.stringify(metrics));
+  expect(metrics.documentWidth).toBeLessThanOrEqual(metrics.viewportWidth + 1);
+
+  const screenshotPath = testInfo.outputPath("mobile-library.png");
+  await page.screenshot({ path: screenshotPath, fullPage: true });
+});
