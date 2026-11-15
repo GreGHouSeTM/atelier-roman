@@ -50,5 +50,5 @@ echo Lancement d'Atelier Roman...
 echo Laisse cette fenetre ouverte pendant l'utilisation.
 echo Adresse : http://127.0.0.1:3000
 start "" /b powershell.exe -NoProfile -WindowStyle Hidden -Command "Start-Sleep -Seconds 5; Start-Process 'http://127.0.0.1:3000'"
-call npm run dev
+call npm run dev -- --hostname 127.0.0.1
 pause
