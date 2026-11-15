@@ -4,6 +4,7 @@ import {
   clearUpdateConfig,
   readUpdateConfig,
   saveUpdateConfig,
+  getUpdateStatus,
   validateGitHubToken,
 } from "@/lib/updater";
 
@@ -38,6 +39,18 @@ export async function POST(request: Request) {
       // Allow the user to replace a DPAPI token that cannot be decrypted anymore.
     }
     await saveUpdateConfig({ token, installedSha: previous?.installedSha || "" });
+    if (!previous?.installedSha) {
+      try {
+        const current = await getUpdateStatus();
+        // When the local release already matches the published version, pin
+        // its current commit so later same-version commits are still detected.
+        if (!current.updateAvailable && current.latestSha) {
+          await saveUpdateConfig({ token, installedSha: current.latestSha });
+        }
+      } catch {
+        // Keep the token; the user can retry the explicit version check.
+      }
+    }
     return NextResponse.json({ configured: true });
   } catch (error) {
     const message = error instanceof Error ? error.message : "UPDATE_CONFIG_ERROR";
