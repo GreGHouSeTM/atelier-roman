@@ -2,183 +2,180 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
-import { BookOpen, CheckCircle2, CircleAlert, Library, Languages, LoaderCircle, RefreshCw, Settings } from "lucide-react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import {
+  BookOpen, BookOpenCheck, ChevronLeft, CircleAlert, Check, FileUp, Globe2, LayoutDashboard, Library, ListTree,
+  LoaderCircle, Menu as MenuIcon, PanelLeft, PenLine, Plus, ScrollText, Settings, SpellCheck, Users,
+} from "lucide-react";
 import { useLocale } from "@/components/Providers";
-import type { Locale } from "@/lib/types";
-import { QuickUpdateButton } from "@/components/QuickUpdateButton";
+import { useOptionalProject } from "@/components/project/ProjectProvider";
+import { ProgressBar } from "@/components/ui";
+import { formatNumber } from "@/lib/text";
 import packageJson from "../../package.json";
 
-
-type ProviderStatus = "valid" | "missing" | "invalid" | "limited" | "unavailable" | "configuration" | "error";
-type ProviderHealth = {
-  provider: "Gemini" | "Groq";
-  status: ProviderStatus;
-  latencyMs?: number;
-  model?: string;
-  detail?: string;
-  keyConfigured: boolean;
+type ShellContextValue = {
+  /** Hide the sidebar completely (focus mode of the editor). */
+  immersive: boolean;
+  setImmersive: (value: boolean) => void;
 };
 
-const nav = [
-  { href: "/", key: "library" as const, icon: Library },
-];
+const ShellContext = createContext<ShellContextValue>({ immersive: false, setImmersive: () => undefined });
+
+/** `const { immersive, setImmersive } = useShell()` — lets a page take the whole window. */
+export function useShell(): ShellContextValue {
+  return useContext(ShellContext);
+}
+
+const COLLAPSE_KEY = "atelier-roman-sidebar";
+
+type NavItem = { href: string; label: string; icon: React.ReactNode; exact?: boolean; badge?: number };
+type NavGroup = { label?: string; items: NavItem[] };
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const { locale, setLocale, t } = useLocale();
-  const [apiPanelOpen, setApiPanelOpen] = useState(false);
-  const [apiTesting, setApiTesting] = useState(false);
-  const [apiProviders, setApiProviders] = useState<ProviderHealth[] | null>(null);
-  const [apiTestError, setApiTestError] = useState("");
+  const { tr, locale } = useLocale();
+  const projectContext = useOptionalProject();
+  const [collapsed, setCollapsed] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [immersive, setImmersive] = useState(false);
 
-  const tr = (fr: string, en: string, ru: string) => locale === "fr" ? fr : locale === "ru" ? ru : en;
+  useEffect(() => {
+    try { setCollapsed(window.localStorage.getItem(COLLAPSE_KEY) === "collapsed"); } catch { /* ignore */ }
+  }, []);
 
-  async function testApiConnections() {
-    setApiProviders(null);
-    setApiTesting(true);
-    setApiTestError("");
-    try {
-      const response = await fetch("/api/ai/status", { method: "POST", cache: "no-store" });
-      const data = await response.json();
-      if (!response.ok || !Array.isArray(data.providers)) throw new Error(data.error || "AI_HEALTH_CHECK_FAILED");
-      setApiProviders(data.providers as ProviderHealth[]);
-    } catch {
-      setApiTestError(tr("Impossible de joindre le serveur local.", "Could not reach the local server.", "Не удалось связаться с локальным сервером."));
-    } finally {
-      setApiTesting(false);
-    }
-  }
+  useEffect(() => { setDrawerOpen(false); }, [pathname]);
 
-  function providerStatusLabel(status: ProviderStatus) {
-    const labels: Record<ProviderStatus, [string, string, string]> = {
-      valid: ["Clé valide · service accessible", "Key valid · service reachable", "Ключ действителен · сервис доступен"],
-      missing: ["Clé non configurée", "Key not configured", "Ключ не настроен"],
-      invalid: ["Clé refusée ou accès interdit", "Key rejected or access forbidden", "Ключ отклонён или доступ запрещён"],
-      limited: ["Quota ou limite atteint", "Quota or rate limit reached", "Достигнута квота или лимит"],
-      unavailable: ["Service indisponible ou délai dépassé", "Service unavailable or timed out", "Сервис недоступен или превышено время ожидания"],
-      configuration: ["Modèle ou configuration à vérifier", "Check model or configuration", "Проверьте модель или настройки"],
-      error: ["Échec du test", "Test failed", "Ошибка проверки"],
-    };
-    return labels[status][locale === "fr" ? 0 : locale === "ru" ? 2 : 1];
-  }
+  const toggleCollapsed = useCallback(() => {
+    setCollapsed((current) => {
+      const next = !current;
+      try { window.localStorage.setItem(COLLAPSE_KEY, next ? "collapsed" : "expanded"); } catch { /* ignore */ }
+      return next;
+    });
+  }, []);
 
-  const validProviders = apiProviders?.filter((provider) => provider.status === "valid").length ?? 0;
-  const configuredProviders = apiProviders?.filter((provider) => provider.status !== "missing").length ?? 0;
-  const apiOverall = !apiProviders
-    ? "untested"
-    : validProviders === 0
-      ? "error"
-      : validProviders === configuredProviders
-        ? "valid"
-        : "partial";
+  const shell = useMemo(() => ({ immersive, setImmersive }), [immersive]);
+
+  const inProject = pathname.startsWith("/projects/") && !pathname.startsWith("/projects/new");
+  const projectId = inProject ? pathname.split("/")[2] : "";
+  const base = `/projects/${projectId}`;
+  const project = projectContext?.project;
+  const stats = projectContext?.stats;
+
+  const groups: NavGroup[] = inProject
+    ? [
+        { items: [{ href: base, label: tr("Vue d'ensemble", "Overview", "Обзор"), icon: <LayoutDashboard size={17} />, exact: true }] },
+        {
+          label: tr("Préparer", "Prepare", "Подготовка"),
+          items: [
+            { href: `${base}/brief`, label: tr("Brief", "Brief", "Замысел"), icon: <ScrollText size={17} /> },
+            { href: `${base}/characters`, label: tr("Personnages", "Characters", "Персонажи"), icon: <Users size={17} /> },
+            { href: `${base}/world`, label: tr("Univers", "World", "Мир"), icon: <Globe2 size={17} /> },
+          ],
+        },
+        {
+          label: tr("Construire", "Build", "Структура"),
+          items: [{ href: `${base}/plan`, label: tr("Plan", "Outline", "План"), icon: <ListTree size={17} /> }],
+        },
+        {
+          label: tr("Écrire", "Write", "Текст"),
+          items: [{ href: `${base}/write`, label: tr("Manuscrit", "Manuscript", "Рукопись"), icon: <PenLine size={17} /> }],
+        },
+        {
+          label: tr("Réviser", "Revise", "Редактура"),
+          items: [{ href: `${base}/review`, label: tr("Révision", "Revision", "Редактура"), icon: <SpellCheck size={17} />, badge: stats?.openAnnotations || undefined }],
+        },
+        {
+          label: tr("Publier", "Publish", "Публикация"),
+          items: [{ href: `${base}/publish`, label: tr("Livre", "Book", "Книга"), icon: <BookOpenCheck size={17} /> }],
+        },
+      ]
+    : [
+        {
+          items: [
+            { href: "/", label: tr("Bibliothèque", "Library", "Библиотека"), icon: <Library size={17} />, exact: true },
+            { href: "/projects/new", label: tr("Nouveau roman", "New novel", "Новый роман"), icon: <Plus size={17} /> },
+            { href: "/import", label: tr("Importer", "Import", "Импорт"), icon: <FileUp size={17} /> },
+          ],
+        },
+      ];
+
+  const isActive = (item: NavItem) => (item.exact ? pathname === item.href : pathname === item.href || pathname.startsWith(`${item.href}/`));
+  const saveState = projectContext?.saveState;
 
   return (
-    <div className="app-frame">
-      <aside className="sidebar">
-        <Link href="/" className="brand">
-          <span className="brand-mark"><BookOpen size={19} strokeWidth={1.8} /></span>
-          <span><strong>{t("appName")}</strong><small>{t("writingStudio").toUpperCase()}</small></span>
-        </Link>
-
-        <div className="sidebar-label">{t("workspace")}</div>
-        <nav className="main-nav">
-          {nav.map(({ href, key, icon: Icon }) => {
-            const active = href === "/" ? pathname === "/" : pathname.startsWith(href);
-            return (
-              <Link key={href} href={href} className={`nav-link ${active ? "active" : ""}`} title={t(key)} aria-label={t(key)} aria-current={active ? "page" : undefined}>
-                <Icon size={17} strokeWidth={1.8} />
-                <span>{t(key)}</span>
-              </Link>
-            );
-          })}
-        </nav>
-
-        <div className="sidebar-bottom">
-          <div className="local-status"><span className="status-dot" />{t("localWorkspace")}</div>
-          <p>{t("localNotice")}</p>
-          <QuickUpdateButton />
-          <div className="sidebar-version">ATELIER ROMAN · {packageJson.version}</div>
-        </div>
-      </aside>
-
-      <div className="main-column">
-        <header className="topbar">
-          <div className="topbar-left"><span className="topbar-context">{t("tagline")}</span></div>
-          <div className="topbar-actions">
-            <div className="topbar-utility-group">
-            <div className="api-health-wrap">
-              <button
-                type="button"
-                className={`api-health-trigger ${apiPanelOpen ? "open" : ""}`}
-                onClick={() => setApiPanelOpen((open) => !open)}
-                aria-expanded={apiPanelOpen}
-                aria-label={tr("État des connexions IA", "AI connection status", "Состояние подключений ИИ")}
-              >
-                <span className={`api-health-dot dot-${apiOverall}`} />
-                <span>{tr("API IA", "AI APIs", "API ИИ")}</span>
-                {apiProviders && <small>{validProviders}/{configuredProviders || 0}</small>}
-              </button>
-              {apiPanelOpen && (
-                <div className="api-health-panel" role="dialog" aria-label={tr("État des API", "API status", "Статус API")}>
-                  <div className="api-health-panel-heading">
-                    <div><strong>{tr("Connexions IA", "AI connections", "Подключения ИИ")}</strong><p>{tr("Vérification réelle des clés et des services.", "Live check of keys and services.", "Проверка ключей и доступности сервисов.")}</p></div>
-                    <button type="button" className="api-health-close" onClick={() => setApiPanelOpen(false)} aria-label={tr("Fermer", "Close", "Закрыть")}>×</button>
-                  </div>
-                  {(["Gemini", "Groq"] as const).map((providerName) => {
-                    const result = apiProviders?.find((provider) => provider.provider === providerName);
-                    const status = apiTesting && !result ? "testing" : result?.status || "untested";
-                    const dot = status === "testing" ? "testing" : status === "valid" ? "valid" : status === "missing" || status === "untested" ? "untested" : status === "limited" || status === "unavailable" || status === "configuration" ? "partial" : "error";
-                    return (
-                      <div className="api-provider-row" key={providerName}>
-                        <span className={`api-health-dot dot-${dot}`} />
-                        <div className="api-provider-copy">
-                          <strong>{providerName}</strong>
-                          <span>{apiTesting && !result ? tr("Test en cours…", "Testing…", "Проверка…") : result ? providerStatusLabel(result.status) : tr("Pas encore testé", "Not tested yet", "Ещё не проверено")}</span>
-                          {result?.model && <small>{result.model}{typeof result.latencyMs === "number" ? ` · ${result.latencyMs} ms` : ""}</small>}
-                          {result?.detail && <small className="api-provider-detail">{result.detail}</small>}
-                        </div>
-                        {result?.status === "valid" && <CheckCircle2 size={16} className="api-status-icon success" />}
-                        {result && !["valid", "missing"].includes(result.status) && <CircleAlert size={16} className="api-status-icon warning" />}
-                      </div>
-                    );
-                  })}
-                  <div className="api-health-footnote">{tr("Le test envoie une requête réelle. Les clés restent sur le serveur. Après une modification de .env.local, arrête puis relance Atelier Roman.", "The test sends a real request. Keys stay on the server. After editing .env.local, stop and restart Atelier Roman.", "Проверка отправляет реальный запрос. Ключи остаются на сервере. После изменения .env.local перезапустите Atelier Roman.")}</div>
-                  {apiTestError && <p className="api-health-error">{apiTestError}</p>}
-                  <button type="button" className="api-health-test-button" onClick={testApiConnections} disabled={apiTesting}>
-                    {apiTesting ? <LoaderCircle size={14} className="spin" /> : <RefreshCw size={14} />}
-                    {apiTesting ? tr("Test en cours…", "Testing…", "Проверка…") : tr("Tester les API", "Test APIs", "Проверить API")}
-                  </button>
-                </div>
-              )}
-            </div>
-            <label className="topbar-language">
-              <Languages size={16} className="muted-icon" />
-              <select
-                className="language-select"
-                aria-label={t("language")}
-                value={locale}
-                onChange={(event) => setLocale(event.target.value as Locale)}
-              >
-                <option value="fr">FR</option>
-                <option value="en">EN</option>
-                <option value="ru">RU</option>
-              </select>
-            </label>
-            <Link
-              href="/settings"
-              className={pathname.startsWith("/settings") ? "topbar-settings-button active" : "topbar-settings-button"}
-              aria-label={tr("Paramètres", "Settings", "Настройки")}
-              title={tr("Paramètres", "Settings", "Настройки")}
-            >
-              <Settings size={17} />
-            </Link>
-            </div>
-            <div className="avatar">A</div>
-          </div>
+    <ShellContext.Provider value={shell}>
+      <div className={`shell${collapsed ? " shell-collapsed" : ""}${immersive ? " shell-immersive" : ""}${drawerOpen ? " shell-drawer-open" : ""}`}>
+        <header className="shell-mobilebar">
+          <button type="button" className="btn btn-icon btn-ghost" onClick={() => setDrawerOpen(true)} aria-label={tr("Ouvrir le menu", "Open menu", "Открыть меню")}><MenuIcon size={20} /></button>
+          <span className="shell-mobilebar-title">{inProject ? project?.title || "Atelier Roman" : "Atelier Roman"}</span>
+          <span className="shell-mobilebar-spacer" />
         </header>
-        <main className="main-content">{children}</main>
+        <div className="shell-scrim" onClick={() => setDrawerOpen(false)} aria-hidden="true" />
+
+        <aside className="sidebar" aria-label={tr("Navigation", "Navigation", "Навигация")}>
+          <div className="sidebar-top">
+            <Link href="/" className="sidebar-brand" title="Atelier Roman">
+              <span className="sidebar-brand-mark"><BookOpen size={17} strokeWidth={2} /></span>
+              <span className="sidebar-brand-name">Atelier Roman</span>
+            </Link>
+            <button type="button" className="btn btn-icon btn-ghost sidebar-collapse" onClick={toggleCollapsed} aria-label={collapsed ? tr("Agrandir la barre latérale", "Expand sidebar", "Развернуть панель") : tr("Réduire la barre latérale", "Collapse sidebar", "Свернуть панель")} title={collapsed ? tr("Agrandir", "Expand", "Развернуть") : tr("Réduire", "Collapse", "Свернуть")}>
+              <PanelLeft size={17} />
+            </button>
+          </div>
+
+          {inProject && (
+            <div className="sidebar-book">
+              <Link href="/" className="sidebar-back"><ChevronLeft size={14} /><span>{tr("Bibliothèque", "Library", "Библиотека")}</span></Link>
+              <div className="sidebar-book-title" title={project?.title}>{project?.title || tr("Sans titre", "Untitled", "Без названия")}</div>
+              <div className={`sidebar-save sidebar-save-${saveState || "saved"}`} aria-live="polite">
+                {saveState === "saving" ? <LoaderCircle size={12} className="spin" /> : saveState === "error" ? <CircleAlert size={12} /> : <Check size={12} />}
+                <span>
+                  {saveState === "saving" ? tr("Enregistrement…", "Saving…", "Сохранение…")
+                    : saveState === "error" ? tr("Échec de l'enregistrement", "Save failed", "Ошибка сохранения")
+                    : tr("Enregistré", "Saved", "Сохранено")}
+                </span>
+              </div>
+            </div>
+          )}
+
+          <nav className="sidebar-nav">
+            {groups.map((group, index) => (
+              <div className="sidebar-group" key={index}>
+                {group.label && <div className="sidebar-group-label">{group.label}</div>}
+                {group.items.map((item) => {
+                  const active = isActive(item);
+                  return (
+                    <Link key={item.href} href={item.href} className={`sidebar-link${active ? " active" : ""}`} aria-current={active ? "page" : undefined} title={item.label}>
+                      <span className="sidebar-link-icon">{item.icon}</span>
+                      <span className="sidebar-link-label">{item.label}</span>
+                      {item.badge ? <span className="sidebar-link-badge">{item.badge}</span> : null}
+                    </Link>
+                  );
+                })}
+              </div>
+            ))}
+          </nav>
+
+          <div className="sidebar-bottom">
+            {inProject && stats && (
+              <div className="sidebar-progress" title={tr("Progression du manuscrit", "Manuscript progress", "Прогресс рукописи")}>
+                <div className="sidebar-progress-row">
+                  <strong>{formatNumber(stats.words, locale)}</strong>
+                  <span>{stats.targetWords ? `/ ${formatNumber(stats.targetWords, locale)} ${tr("mots", "words", "слов")}` : tr("mots", "words", "слов")}</span>
+                </div>
+                {stats.targetWords > 0 && <ProgressBar value={stats.progress} size="sm" label={tr("Progression", "Progress", "Прогресс")} />}
+              </div>
+            )}
+            <Link href="/settings" className={`sidebar-link${pathname.startsWith("/settings") ? " active" : ""}`} title={tr("Réglages", "Settings", "Настройки")}>
+              <span className="sidebar-link-icon"><Settings size={17} /></span>
+              <span className="sidebar-link-label">{tr("Réglages", "Settings", "Настройки")}</span>
+            </Link>
+            <div className="sidebar-version">v{packageJson.version}</div>
+          </div>
+        </aside>
+
+        <main className="shell-main" id="main">{children}</main>
       </div>
-    </div>
+    </ShellContext.Provider>
   );
 }

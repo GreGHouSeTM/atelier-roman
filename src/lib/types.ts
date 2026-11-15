@@ -49,10 +49,26 @@ export type SceneRevision = {
   preserveNotes: string;
   intensity: "light" | "deep" | "bold";
   length: "shorter" | "similar" | "longer";
-  action: "rewrite" | "restore" | "annotation";
+  /**
+   * What produced this version: a chapter revision ("rewrite"), an annotation-driven rewrite, a restore,
+   * an accepted assistant proposal, automatic drafting ("generation") or a manual snapshot.
+   */
+  action: "rewrite" | "restore" | "annotation" | "assistant" | "generation" | "manual";
   appliedAnnotationIds?: string[];
   /** Annotation anchor/status snapshot for the originalText version. */
   annotationState?: Array<{ id: string; start: number; end: number; status: "open" | "applied" | "orphaned" }>;
+};
+
+/**
+ * Novel memory for one written scene. `sourceHash` is `hashText(scene.text)` at the time the digest
+ * was produced: when it no longer matches, the memory is stale and gets refreshed in the background.
+ */
+export type SceneMemory = {
+  summary: string;
+  /** Short factual statements the text establishes (who knows what, injuries, dates, objects, promises…). */
+  facts: string[];
+  sourceHash: string;
+  updatedAt: string;
 };
 
 export type Scene = {
@@ -67,6 +83,8 @@ export type Scene = {
   revisionHistory?: SceneRevision[];
   /** Author comments anchored to exact text passages in this scene. */
   annotations?: SceneAnnotation[];
+  /** Novel memory: a factual digest of what the written text establishes, kept in sync automatically. */
+  memory?: SceneMemory;
 };
 
 export type Chapter = {
@@ -160,6 +178,73 @@ export type EditorialHistoryEntry = {
   operations: EditorialUndoOperation[];
 };
 
+export type CoverSettings = {
+  /** "generated" draws a typographic cover from the title; "image" uses the author's own picture. */
+  mode: "generated" | "image";
+  /** Data URL (JPEG/PNG) of the uploaded cover, already resized for e-readers. */
+  imageDataUrl?: string;
+  /** Identifier of the generated-cover template. */
+  template?: string;
+  /** Identifier of the generated-cover colour palette. */
+  palette?: string;
+};
+
+/** Everything needed to turn the manuscript into a finished book. Edited on the Publish page. */
+export type PublicationSettings = {
+  author?: string;
+  publisher?: string;
+  isbn?: string;
+  /** Back-cover copy, also written to the EPUB metadata description. */
+  description?: string;
+  keywords?: string;
+  /** Rights line, e.g. "© 2026 Jeanne Martin. Tous droits réservés." */
+  rights?: string;
+  publicationYear?: string;
+  dedication?: string;
+  epigraph?: string;
+  epigraphSource?: string;
+  acknowledgements?: string;
+  aboutAuthor?: string;
+  cover?: CoverSettings;
+  /** Whether the free draft (project.manuscript) is exported in addition to the chapters. */
+  includeFreeDraft?: boolean;
+  /** How chapter headings are rendered: "Chapitre 1" + title, title only, or number only. */
+  chapterHeading?: "number-title" | "title" | "number";
+  /** Typographic theme identifier of the e-book. */
+  theme?: string;
+  /** Apply typographic polish (non-breaking spaces, quotes, dashes) at export time. */
+  smartTypography?: boolean;
+  print?: { paper?: string; font?: string; fontSize?: string; lineHeight?: string };
+};
+
+export type WritingGoals = {
+  /** Words the author wants to write per day. 0 or undefined disables the daily goal. */
+  dailyWords?: number;
+  /** ISO date (YYYY-MM-DD) by which the first draft should be finished. */
+  deadline?: string;
+};
+
+export type CoherenceIssue = {
+  id: string;
+  severity: "high" | "medium" | "low";
+  category: "character" | "timeline" | "plot" | "world" | "continuity" | "style";
+  title: string;
+  /** What contradicts what, in plain language. */
+  explanation: string;
+  /** Scenes involved in the contradiction. */
+  sceneIds: string[];
+  /** Short verbatim quotes that evidence the problem (best effort). */
+  evidence?: string[];
+  /** A concrete way to resolve it. */
+  suggestion: string;
+  status: "open" | "resolved" | "ignored";
+};
+
+export type CoherenceReport = {
+  checkedAt: string;
+  issues: CoherenceIssue[];
+};
+
 export type BookProject = BookDraft & {
   /** The author's original free-form idea, kept separate from AI-polished pitch/synopsis. */
   originalIdea?: string;
@@ -181,6 +266,13 @@ export type BookProject = BookDraft & {
   timelineEvents: TimelineEvent[];
   /** Reversible applications made by the editorial correction workspace. */
   editorialHistory?: EditorialHistoryEntry[];
+  /** Book production settings (metadata, cover, front/back matter, layout). */
+  publication?: PublicationSettings;
+  goals?: WritingGoals;
+  /** Total manuscript word count at the end of each day the author worked (key: YYYY-MM-DD, local time). */
+  writingLog?: Record<string, number>;
+  /** Last narrative-consistency report. */
+  coherence?: CoherenceReport;
 };
 
 export const EMPTY_DRAFT: BookDraft = {
