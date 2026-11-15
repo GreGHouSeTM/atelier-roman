@@ -7,6 +7,7 @@ import { ArrowLeft, BookOpen, LoaderCircle, Save } from "lucide-react";
 import { useLocale } from "@/components/Providers";
 import { getProject, saveProject } from "@/lib/storage";
 import { EMPTY_DRAFT, type BookDraft, type BookProject } from "@/lib/types";
+import { getCharacterFullName, synchronizeCharacterRename } from "@/lib/characters";
 
 type BriefForm = BookDraft & { originalIdea: string; creationInstruction: string };
 
@@ -91,34 +92,59 @@ export default function ProjectBriefPage() {
     setError("");
 
     try {
-      const oldProtagonistName = (project.protagonistName || "").trim();
-      const newProtagonistName = draft.protagonistName.trim();
-      let characters = project.characters;
+      const oldProtagonistName = (project.protagonistName || "").trim().replace(/\s+/g, " ");
+      const newProtagonistName = draft.protagonistName.trim().replace(/\s+/g, " ");
+      const updatedAt = new Date().toISOString();
+      const baseProject: BookProject = {
+        ...project,
+        ...draft,
+        originalIdea: draft.originalIdea,
+        creationInstruction: draft.creationInstruction,
+        updatedAt,
+      };
 
-      // Keep the character created from the initial protagonist field in sync,
-      // without renaming unrelated characters that the author added later.
-      if (oldProtagonistName) {
-        const protagonistIndex = characters.findIndex((character) => character.name.trim() === oldProtagonistName);
-        if (protagonistIndex >= 0) {
+      let nextProject = baseProject;
+
+      // Use the same rename synchronizer as the character editor. This keeps the
+      // protagonist sheet, pitch, synopsis, chapter text and manuscript references coherent.
+      if (newProtagonistName) {
+        const protagonist = (project.characters || []).find((character) => {
+          const knownNames = [
+            getCharacterFullName(character),
+            character.name,
+            ...(character.nameHistory || []).map((entry) => entry.fullName),
+          ].map((name) => String(name || "").trim().replace(/\s+/g, " "));
+          const role = String(character.role || "").normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+          const isMarkedAsProtagonist = /protagonist|personnage principal|heroine|heros|main character/.test(role);
+          return (oldProtagonistName && knownNames.includes(oldProtagonistName)) || isMarkedAsProtagonist;
+        });
+
+        if (protagonist) {
           const parts = newProtagonistName.split(/\s+/).filter(Boolean);
-          characters = characters.map((character, index) => index === protagonistIndex ? {
-            ...character,
+          const renamedCharacter = {
+            ...protagonist,
             name: newProtagonistName,
             firstName: parts[0] || "",
             lastName: parts.slice(1).join(" "),
             age: draft.protagonistAge,
             profession: draft.protagonistProfession,
-          } : character);
+          };
+          const projectForRename = {
+            ...baseProject,
+            protagonistName: oldProtagonistName || baseProject.protagonistName,
+          };
+          const synchronized = synchronizeCharacterRename(projectForRename, protagonist, renamedCharacter);
+          nextProject = {
+            ...synchronized.project,
+            protagonistName: newProtagonistName,
+            protagonistAge: draft.protagonistAge,
+            protagonistProfession: draft.protagonistProfession,
+            originalIdea: draft.originalIdea,
+            creationInstruction: draft.creationInstruction,
+            updatedAt,
+          };
         }
       }
-
-      const nextProject: BookProject = {
-        ...project,
-        ...draft,
-        originalIdea: draft.originalIdea,
-        characters,
-        updatedAt: new Date().toISOString(),
-      };
 
       await saveProject(nextProject);
       setProject(nextProject);
