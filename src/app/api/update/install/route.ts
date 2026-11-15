@@ -28,8 +28,9 @@ function safeArchivePath(value: string): boolean {
 }
 
 function makeInstallScript(root: string, stage: string, tempDirectory: string, latestSha: string): string {
-  const logPath = path.join(tempDirectory, "atelier-update.log");
   const configPath = path.join(process.env.APPDATA || path.join(os.homedir(), "AppData", "Roaming"), "AtelierRoman", "update-config.json");
+  const logDirectory = path.join(path.dirname(configPath), "Logs");
+  const logPath = path.join(logDirectory, "update-latest.log");
   const backup = path.join(tempDirectory, "backup");
   return [
     "$ErrorActionPreference = 'Stop'",
@@ -39,9 +40,13 @@ function makeInstallScript(root: string, stage: string, tempDirectory: string, l
     "$backup = " + psQuote(backup),
     "$log = " + psQuote(logPath),
     "$configPath = " + psQuote(configPath),
+    "$logDirectory = " + psQuote(logDirectory),
     "$latestSha = " + psQuote(latestSha),
     "$preserve = @('.env.local', 'node_modules', '.git')",
-    "'Atelier Roman update started: ' + (Get-Date) | Set-Content -LiteralPath $log",
+    "New-Item -ItemType Directory -Path $logDirectory -Force | Out-Null",
+    "'Atelier Roman update started: ' + (Get-Date) | Set-Content -LiteralPath $log -Encoding UTF8",
+    "('Root: ' + $root) | Out-File -Append -FilePath $log",
+    "('Target commit: ' + $latestSha) | Out-File -Append -FilePath $log",
     "Start-Sleep -Seconds 3",
     "$owners = Get-NetTCPConnection -LocalPort 3000 -State Listen -ErrorAction SilentlyContinue | Select-Object -ExpandProperty OwningProcess -Unique",
     "foreach ($owner in $owners) { if ($owner -and $owner -ne $PID) { & taskkill.exe /PID $owner /T /F 2>&1 | Out-File -Append -FilePath $log } }",
@@ -50,6 +55,8 @@ function makeInstallScript(root: string, stage: string, tempDirectory: string, l
     "  if (-not $stillListening) { break }",
     "  Start-Sleep -Milliseconds 500",
     "}",
+    "if (Get-NetTCPConnection -LocalPort 3000 -State Listen -ErrorAction SilentlyContinue) { throw 'APPLICATION_SERVER_COULD_NOT_STOP' }",
+    "'Old server stopped. Creating a backup...' | Out-File -Append -FilePath $log",
     "New-Item -ItemType Directory -Path $backup -Force | Out-Null",
     "Get-ChildItem -LiteralPath $root -Force | Where-Object { $preserve -notcontains $_.Name -and $_.Name -ne '.next' } | ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $backup -Recurse -Force }",
     "try {",
@@ -75,7 +82,7 @@ function makeInstallScript(root: string, stage: string, tempDirectory: string, l
     "    Pop-Location",
     "    if ($npmExit -ne 0) { throw 'DEPENDENCY_INSTALL_FAILED' }",
     "  }",
-    "  'Update files installed. Restarting Atelier Roman...' | Out-File -Append -FilePath $log",
+    "  'Update files installed. Starting the launcher...' | Out-File -Append -FilePath $log",
     "  $launcher = Join-Path $root 'START-ATELIER.vbs'",
     "  if (Test-Path -LiteralPath $launcher) { Start-Process -FilePath 'wscript.exe' -ArgumentList ('\"' + $launcher + '\"') } else { Start-Process -FilePath 'cmd.exe' -ArgumentList @('/c', 'START-WINDOWS.bat') -WorkingDirectory $root }",
     "  $ready = $false",
@@ -83,15 +90,18 @@ function makeInstallScript(root: string, stage: string, tempDirectory: string, l
     "    if (Get-NetTCPConnection -LocalPort 3000 -State Listen -ErrorAction SilentlyContinue) { $ready = $true; break }",
     "    Start-Sleep -Milliseconds 500",
     "  }",
-    "  if (-not $ready) { throw 'APPLICATION_RESTART_FAILED' }",
+    "  if (-not $ready) { throw 'APPLICATION_RESTART_FAILED: port 3000 did not reopen within 60 seconds' }",
+    "  'New server is responding on port 3000.' | Out-File -Append -FilePath $log",
     "  if (Test-Path -LiteralPath $configPath) {",
     "    $configText = Get-Content -LiteralPath $configPath -Raw",
     "    $config = $configText | ConvertFrom-Json",
     "    $config | Add-Member -NotePropertyName installedSha -NotePropertyValue $latestSha -Force",
     "    $config | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $configPath -Encoding UTF8",
     "  }",
+    "  ('Update completed successfully: ' + (Get-Date)) | Out-File -Append -FilePath $log",
     "} catch {",
     "  ('Update failed: ' + $_.Exception.Message + '. Restoring the previous application...') | Out-File -Append -FilePath $log",
+    "  ('PowerShell details: ' + ($_ | Out-String)) | Out-File -Append -FilePath $log",
     "  $owners = Get-NetTCPConnection -LocalPort 3000 -State Listen -ErrorAction SilentlyContinue | Select-Object -ExpandProperty OwningProcess -Unique",
     "  foreach ($owner in $owners) { if ($owner -and $owner -ne $PID) { & taskkill.exe /PID $owner /T /F 2>&1 | Out-File -Append -FilePath $log } }",
     "  Start-Sleep -Seconds 2",
