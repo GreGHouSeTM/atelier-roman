@@ -304,10 +304,12 @@ export default function PlanningPage() {
       <div className="page-topline"><Link href="/" className="back-link"><ArrowLeft size={15} /> {tr("Bibliothèque", "Library", "Библиотека")}</Link><span className="eyebrow">{project.title}</span></div>
       <ProjectTabs projectId={project.id} />
       <div className="project-page-heading">
-        <div><div className="eyebrow">{tr("ARCHITECTURE NARRATIVE", "STORY ARCHITECTURE", "АРХИТЕКТУРА ИСТОРИИ")}</div><h1>{tr("Plan du roman", "Story plan", "План романа")}</h1><p>{tr("Organisez les chapitres et les scènes avant la rédaction. Le plan reste indépendant du manuscrit.", "Organize chapters and scenes before drafting. The outline stays independent from the manuscript.", "Организуйте главы и сцены до написания. План не изменяет рукопись.")}</p></div>
+        <div><div className="eyebrow">{tr("ARCHITECTURE NARRATIVE", "STORY ARCHITECTURE", "АРХИТЕКТУРА ИСТОРИИ")}</div><h1>{tr("Plan du roman", "Story plan", "План романа")}</h1><p>{tr("Organisez les chapitres et les scènes avant la rédaction. Le plan reste indépendant du manuscrit.", "Organize chapters and scenes before drafting. The outline stays independent from the manuscript.", "Организуйте главы и сцены до написания. План не изменяет рукопись.")}</p>
+          <div className="plan-lock-guidance"><Lock size={13} /><span>{tr("Verrouille les chapitres que tu veux conserver. Les chapitres contenant déjà du texte ou des annotations sont protégés automatiquement.", "Lock the chapters you want to keep. Chapters that already contain text or annotations are protected automatically.", "Заблокируйте главы, которые хотите сохранить. Главы с текстом или заметками защищаются автоматически.")}</span></div>
+        </div>
         <div className="plan-actions">
           <button className="button button-secondary" onClick={addChapter}><Plus size={15} /> {tr("Ajouter un chapitre", "Add chapter", "Добавить главу")}</button>
-          <button className="button button-ai" onClick={generateOutline} disabled={generating}>{generating ? <LoaderCircle size={15} className="spin" /> : <Sparkles size={15} />}{generating ? tr("Génération du plan…", "Generating outline…", "Создание плана…") : tr("Générer le plan avec l'IA", "Generate outline with AI", "Создать план с ИИ")}</button>
+          <button className="button button-ai" onClick={generateOutline} disabled={generating}>{generating ? <LoaderCircle size={15} className="spin" /> : <Sparkles size={15} />}{generating ? tr("Génération du plan…", "Generating outline…", "Создание плана…") : tr("Générer / compléter le plan avec l'IA", "Generate / complete outline with AI", "Создать / дополнить план с ИИ")}</button>
         </div>
       </div>
       <div className="plan-summary-grid">
@@ -325,8 +327,38 @@ export default function PlanningPage() {
             <div className="chapter-card-head">
               <button className="chapter-expand" onClick={() => setExpanded(expanded === chapter.id ? null : chapter.id)}>{expanded === chapter.id ? <ChevronDown size={17} /> : <ChevronRight size={17} />}</button>
               <div className="chapter-number">{String(chapter.number).padStart(2, "0")}</div>
-              <div className="chapter-card-title"><strong>{chapter.title || tr("Chapitre sans titre", "Untitled chapter", "Глава без названия")}</strong><span>{chapter.scenes?.length || 0} {tr("scènes", "scenes", "сцен")} · {chapter.wordTarget.toLocaleString()} {tr("mots", "words", "слов")}</span></div>
-              <div className="chapter-card-actions"><button title={tr("Monter", "Move up", "Вверх")} onClick={() => moveChapter(chapter.id, -1)}>↑</button><button title={tr("Descendre", "Move down", "Вниз")} onClick={() => moveChapter(chapter.id, 1)}>↓</button><button title={tr("Supprimer", "Delete", "Удалить")} onClick={() => deleteChapter(chapter.id)}><Trash2 size={14} /></button></div>
+              <div className="chapter-card-title">
+                <div className="chapter-card-title-row">
+                  <strong>{chapter.title || tr("Chapitre sans titre", "Untitled chapter", "Глава без названия")}</strong>
+                  {chapter.locked
+                    ? <small className="chapter-protection-badge"><Lock size={10} />{tr("Verrouillé", "Locked", "Заблокировано")}</small>
+                    : chapterHasProtectedWork(chapter)
+                      ? <small className="chapter-protection-badge automatic"><Lock size={10} />{tr("Texte protégé", "Text protected", "Текст защищён")}</small>
+                      : null}
+                </div>
+                <span>{chapter.scenes?.length || 0} {tr("scènes", "scenes", "сцен")} · {chapter.wordTarget.toLocaleString()} {tr("mots", "words", "слов")}</span>
+              </div>
+              <div className="chapter-card-actions">
+                <button
+                  type="button"
+                  className={chapter.locked ? "chapter-lock-button is-locked" : "chapter-lock-button"}
+                  title={chapter.locked
+                    ? tr("Déverrouiller ce chapitre", "Unlock this chapter", "Разблокировать главу")
+                    : chapterHasProtectedWork(chapter)
+                      ? tr("Verrouiller durablement ce chapitre (déjà protégé par son contenu)", "Keep this chapter locked (it is already protected by its content)", "Закрепить блокировку главы (её содержимое уже защищено)")
+                      : tr("Verrouiller ce chapitre", "Lock this chapter", "Заблокировать главу")}
+                  aria-label={chapter.locked
+                    ? tr(`Déverrouiller le chapitre ${chapter.number}`, `Unlock chapter ${chapter.number}`, `Разблокировать главу ${chapter.number}`)
+                    : tr(`Verrouiller le chapitre ${chapter.number}`, `Lock chapter ${chapter.number}`, `Заблокировать главу ${chapter.number}`)}
+                  onClick={() => void toggleChapterLock(chapter.id)}
+                  disabled={generating}
+                >
+                  {chapter.locked ? <Lock size={14} /> : <Unlock size={14} />}
+                </button>
+                <button title={tr("Monter", "Move up", "Вверх")} onClick={() => moveChapter(chapter.id, -1)} disabled={generating}>↑</button>
+                <button title={tr("Descendre", "Move down", "Вниз")} onClick={() => moveChapter(chapter.id, 1)} disabled={generating}>↓</button>
+                <button title={tr("Supprimer", "Delete", "Удалить")} onClick={() => deleteChapter(chapter.id)} disabled={generating}><Trash2 size={14} /></button>
+              </div>
             </div>
             {expanded === chapter.id && (
               <div className="chapter-editor">
