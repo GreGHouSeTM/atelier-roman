@@ -12,8 +12,28 @@ type BriefForm = BookDraft & { originalIdea: string };
 
 function projectToBrief(project: BookProject): BriefForm {
   return {
-    ...EMPTY_DRAFT,
-    ...project,
+    title: project.title || EMPTY_DRAFT.title,
+    subtitle: project.subtitle || EMPTY_DRAFT.subtitle,
+    pitch: project.pitch || EMPTY_DRAFT.pitch,
+    synopsis: project.synopsis || EMPTY_DRAFT.synopsis,
+    genre: project.genre || EMPTY_DRAFT.genre,
+    subgenre: project.subgenre || EMPTY_DRAFT.subgenre,
+    themes: project.themes || EMPTY_DRAFT.themes,
+    tone: project.tone || EMPTY_DRAFT.tone,
+    pointOfView: project.pointOfView || EMPTY_DRAFT.pointOfView,
+    tense: project.tense || EMPTY_DRAFT.tense,
+    setting: project.setting || EMPTY_DRAFT.setting,
+    era: project.era || EMPTY_DRAFT.era,
+    targetAudience: project.targetAudience || EMPTY_DRAFT.targetAudience,
+    protagonistName: project.protagonistName || EMPTY_DRAFT.protagonistName,
+    protagonistAge: project.protagonistAge || EMPTY_DRAFT.protagonistAge,
+    protagonistProfession: project.protagonistProfession || EMPTY_DRAFT.protagonistProfession,
+    centralConflict: project.centralConflict || EMPTY_DRAFT.centralConflict,
+    ending: project.ending || EMPTY_DRAFT.ending,
+    styleNotes: project.styleNotes || EMPTY_DRAFT.styleNotes,
+    targetWords: project.targetWords || EMPTY_DRAFT.targetWords,
+    targetChapters: project.targetChapters || EMPTY_DRAFT.targetChapters,
+    storyLanguage: project.storyLanguage || EMPTY_DRAFT.storyLanguage,
     originalIdea: project.originalIdea || "",
   };
 }
