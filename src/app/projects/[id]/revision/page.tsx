@@ -96,6 +96,21 @@ function isStoredProposal(value: unknown): value is ProposedScene {
     && (item.annotationSnapshot === undefined || Array.isArray(item.annotationSnapshot));
 }
 
+function isProposalStale(project: BookProject, proposal: ProposedScene): boolean {
+  const scene = project.chapters
+    .find((chapter) => chapter.id === proposal.chapterId)
+    ?.scenes.find((item) => item.id === proposal.sceneId);
+  if (!scene || scene.text !== proposal.originalText) return true;
+  if (proposal.source === "annotations") {
+    return (proposal.annotationSnapshot || []).some((snapshot) => {
+      const annotation = (scene.annotations || []).find((item) => item.id === snapshot.id);
+      return !annotation || annotation.status !== "open"
+        || annotation.quote !== snapshot.quote || annotation.note !== snapshot.note;
+    });
+  }
+  return false;
+}
+
 function loadSessionProposals(projectId: string): ProposedScene[] {
   try {
     const raw = sessionStorage.getItem("atelier-revision-proposals:" + projectId);
@@ -152,7 +167,7 @@ export default function ChapterRevisionPage() {
         return;
       }
       setProject(value);
-      setProposals(loadSessionProposals(value.id));
+      setProposals(loadSessionProposals(value.id).map((proposal) => ({ ...proposal, stale: proposal.stale || isProposalStale(value, proposal) })));
       setProposalsHydrated(true);
       const requestedChapter = value.chapters.find((chapter) => chapter.id === requestedChapterId);
       const firstWrittenChapter = value.chapters.find((chapter) => chapter.scenes.some((scene) => scene.text?.trim()));
@@ -1019,6 +1034,9 @@ export default function ChapterRevisionPage() {
                         </button>
                         <button className="button button-primary" onClick={() => applyProposals([proposal.sceneId])} disabled={applying || rewriteBusy || proposal.stale}>
                           <Check size={14}/> {tr("Accepter cette scène", "Accept this scene", "Принять эту сцену")}
+                        </button>
+                        <button className="button button-ghost" onClick={() => rejectProposal(proposal.sceneId)} disabled={applying || rewriteBusy}>
+                          <X size={13}/> {tr("Refuser", "Dismiss", "Отклонить")}
                         </button>
                       </div>
                     </article>
