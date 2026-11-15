@@ -275,7 +275,7 @@ test("the Studio renames the book and replaces only the selected passage", async
     input.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
   }, ORIGINAL_PASSAGE);
 
-  await page.getByRole("button", { name: "Réécrire la sélection" }).click();
+  await page.getByRole("button", { name: "Réécrire ce passage" }).click();
   await expect(page.getByText("Comparer avant de remplacer")).toBeVisible();
   expect(rewriteRequest?.selectedText).toBe(ORIGINAL_PASSAGE);
   await page.getByRole("button", { name: "Remplacer uniquement la sélection" }).click();
