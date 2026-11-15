@@ -10,8 +10,9 @@ import { getProject, saveProject } from "@/lib/storage";
 import type { BookProject, Chapter, Scene } from "@/lib/types";
 
 function chapterHasProtectedWork(chapter: Chapter): boolean {
-  return (chapter.scenes || []).some((scene) => Boolean(
+  return chapter.status === "approved" || (chapter.scenes || []).some((scene) => Boolean(
     scene.text?.trim()
+    || scene.status === "approved"
     || scene.annotations?.length
     || scene.revisionHistory?.length,
   ));
