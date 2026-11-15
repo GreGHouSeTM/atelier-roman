@@ -31,10 +31,42 @@
 
 ### Analyse et publication
 - Tableau de bord structurel et analyse IA du plan.
+- Espace de corrections éditoriales : préparation des propositions sur plusieurs observations, sélection des changements, détection des conflits de cible et application groupée.
+- Historique réversible des corrections éditoriales, avec protection des champs retouchés manuellement après application.
+- Import d'un roman rédigé dans un outil d'IA externe depuis un fichier JSON structuré Atelier Roman, ou import d'un manuscrit libre TXT/Markdown.
+- Gestionnaire de mises à jour Windows intégré à la bibliothèque : vérification GitHub et installation en un clic après configuration initiale.
 - Export EPUB 3 généré localement.
 - Préparation d'un PDF paginé via la fenêtre d'impression du navigateur (choisir « Enregistrer au format PDF »).
 - Export TXT et Markdown.
 - Conversion MOBI déclenchable depuis l'application si Calibre est installé sur le PC.
+
+## Importer un roman rédigé avec une IA externe
+
+Atelier Roman ne nécessite pas d'API Gemini ou Groq pour importer un contenu déjà rédigé par ChatGPT ou un autre outil.
+
+- Dans la bibliothèque, choisir **Importer un contenu IA**.
+- Télécharger le modèle JSON fourni par l'application.
+- Demander à l'IA de le remplir en conservant strictement le format `atelier-roman-import`, version `1`.
+- Importer le fichier JSON, vérifier l'aperçu, puis créer le projet.
+
+Le format structuré peut renseigner les champs du projet, les personnages, les lieux, les fils narratifs, la chronologie, les chapitres, les scènes et le texte intégral des scènes. Les identifiants sont recréés à l'import et les références de chronologie sont remappées.
+
+Un fichier TXT ou Markdown classique est aussi accepté : son contenu est placé dans le manuscrit libre. Un texte brut ne peut pas remplir de façon fiable les fiches et les chapitres sans structure explicite. L'import crée toujours un nouveau projet et n'écrase pas les romans existants. Taille maximale actuelle : 25 Mo.
+
+## Mises à jour intégrées (Windows)
+
+Le gestionnaire est accessible depuis la bibliothèque. Comme le dépôt GitHub est privé, il faut configurer une seule fois un jeton d'accès personnel GitHub à granularité fine :
+
+1. Ouvrir le lien de création proposé dans l'application.
+2. Limiter l'accès au dépôt `GreGHouSeTM/atelier-roman`.
+3. Accorder uniquement **Contents: Read-only** (la lecture des métadonnées du dépôt est gérée par GitHub).
+4. Coller le jeton dans l'application et enregistrer.
+
+Le jeton est chiffré avec Windows DPAPI, lié au compte Windows courant, et conservé dans `%APPDATA%\\AtelierRoman\\update-config.json`, en dehors du dossier du programme et de `.env.local`. Il n'est pas renvoyé à l'interface.
+
+Ensuite, **Vérifier les mises à jour** puis **Installer** suffisent. Le programme ferme son serveur local, prépare et vérifie l'archive, conserve `.env.local`, `node_modules` et les données IndexedDB du navigateur, remplace les fichiers, réinstalle les dépendances si elles ont changé et redémarre l'application. Une copie temporaire des anciens fichiers est conservée le temps de l'installation afin de pouvoir revenir à la version précédente en cas d'échec.
+
+**Première installation de cette fonction :** une version antérieure d'Atelier Roman ne peut pas se mettre à jour elle-même. Il faut installer manuellement une dernière fois la version qui contient ce gestionnaire. Les mises à jour suivantes pourront être faites depuis la bibliothèque. Cette fonction est actuellement réservée à Windows.
 
 ## Ce qui reste à développer
 
@@ -92,6 +124,8 @@ Tu peux aussi lancer `START-WINDOWS.bat`, qui installe les dépendances si néce
 - Tu peux créer un raccourci vers `START-ATELIER.vbs` sur le Bureau Windows.
 
 Ce lanceur évite la fenêtre noire, mais Atelier Roman reste une application locale ouverte dans ton navigateur. Ce n'est pas encore un exécutable Windows autonome (.exe) ; un paquet Desktop Electron/Tauri serait une étape distincte.
+
+Le gestionnaire de mises à jour intégré est disponible dans la bibliothèque à partir de la version 0.2.0. Il ne remplace pas `.env.local` et ne touche pas à IndexedDB.
 
 ## Configuration MOBI facultative
 
