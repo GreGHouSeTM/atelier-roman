@@ -1,6 +1,6 @@
 {
   "name": "atelier-roman",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Studio local-first de création, rédaction et publication de romans assisté par IA.",
   "engines": {
