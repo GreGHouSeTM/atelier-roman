@@ -874,7 +874,7 @@ test("plain text import puts the manuscript in the free-writing field", async ({
     mimeType: "text/plain",
     buffer: Buffer.from(manuscript, "utf8"),
   });
-  await expect(page.getByRole("heading", { name: "mon-manuscrit" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "mon manuscrit" })).toBeVisible();
   await page.getByRole("button", { name: "Créer le roman dans Atelier Roman" }).click();
   await expect(page).toHaveURL(/\/projects\/[^/]+\/atelier$/);
   const projectId = new URL(page.url()).pathname.split("/")[2];
