@@ -16,6 +16,8 @@ import { getCharacterFullName, normalizeCharacterForEditing, synchronizeCharacte
 
 type ModalKind = "characters" | "places" | "plot" | null;
 
+type CharacterFieldKey = Exclude<keyof Character, "id" | "name" | "nameHistory">;
+
 const makeCharacter = (): Character => ({
   id: crypto.randomUUID(), name: "", firstName: "", lastName: "", role: "", age: "", gender: "", profession: "",
   appearance: "", personality: "", motivation: "", fear: "", flaw: "", secret: "",
@@ -27,7 +29,7 @@ const makeLocation = (): Location => ({
   history: "", rules: "", notes: "",
 });
 
-const characterFields: Array<{ key: keyof Character; label: [string, string, string]; multiline?: boolean }> = [
+const characterFields: Array<{ key: CharacterFieldKey; label: [string, string, string]; multiline?: boolean }> = [
   { key: "firstName", label: ["Prénom", "First name", "Имя"] },
   { key: "lastName", label: ["Nom de famille", "Last name", "Фамилия"] },
   { key: "role", label: ["Rôle dans le récit", "Story role", "Роль в истории"] },
@@ -131,7 +133,7 @@ export default function AtelierPage() {
     setModal("plot"); setError(""); setInstruction("");
   }
 
-  function updateCharacter(key: keyof Character, value: string) {
+  function updateCharacter(key: CharacterFieldKey, value: string) {
     setCharacterDraft((current) => {
       if (!current) return current;
       // Keep the author's descriptive fields untouched until Save; this avoids
@@ -176,7 +178,7 @@ export default function AtelierPage() {
     } finally { setBusy(false); }
   }
 
-  async function suggestCharacterField(key: keyof Character, label: string) {
+  async function suggestCharacterField(key: CharacterFieldKey, label: string) {
     if (!project || !characterDraft) return;
     setBusyField(String(key)); setError("");
     try {
@@ -307,7 +309,7 @@ export default function AtelierPage() {
   if (!loaded) return <div className="empty-state"><div className="loading-pulse" /></div>;
   if (!project) return <div className="empty-state"><h3>{tr("Projet introuvable", "Project not found", "Проект не найден")}</h3><Link href="/" className="button button-primary">{tr("Retour", "Back", "Назад")}</Link></div>;
 
-  const characterEditorField = (key: keyof Character, label: string, multiline = false) => (
+  const characterEditorField = (key: CharacterFieldKey, label: string, multiline = false) => (
     <div className="form-field atelier-modal-field" key={key}>
       <div className="field-heading">
         <label htmlFor={`atelier-character-${key}`}>{label}</label>
