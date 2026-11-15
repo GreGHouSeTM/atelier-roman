@@ -117,8 +117,7 @@ export async function getUpdateStatus(): Promise<UpdateStatus> {
   if (!config) return { configured: false, localVersion, updateAvailable: false };
 
   const repoUrl = "https://api.github.com/repos/" + UPDATE_REPOSITORY;
-  const [repository, packageFile, commit] = await Promise.all([
-    githubJson<{ default_branch?: string }>(repoUrl, config.token),
+  const [packageFile, commit] = await Promise.all([
     githubJson<{ content?: string; encoding?: string }>(repoUrl + "/contents/package.json?ref=main", config.token),
     githubJson<{ sha?: string; commit?: { committer?: { date?: string } } }>(repoUrl + "/commits/main", config.token),
   ]);
