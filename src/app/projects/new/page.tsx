@@ -90,6 +90,7 @@ export default function NewProjectPage() {
       const project: BookProject = {
         ...draft,
         originalIdea: idea.trim(),
+        creationInstruction: instruction.trim(),
         title: draft.title.trim() || (locale === "ru" ? "Новый роман" : locale === "en" ? "New novel" : "Nouveau roman"),
         id: crypto.randomUUID(),
         createdAt: now,
