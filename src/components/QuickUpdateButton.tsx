@@ -121,7 +121,7 @@ export function QuickUpdateButton() {
     } catch (error) {
       const code = error instanceof Error ? error.message : "UPDATE_FAILED";
       const message = code === "UPDATE_RESTART_TIMEOUT"
-        ? tr("Le serveur n'a pas confirmé le redémarrage après 12 minutes. Ne relance pas la mise à jour avant d'avoir consulté le journal dans %APPDATA%\\AtelierRoman\\Logs\\update-latest.log.", "The server did not confirm its restart after 12 minutes. Check %APPDATA%\\AtelierRoman\\Logs\\update-latest.log before trying again.", "Сервер не подтвердил перезапуск через 12 минут. Проверьте журнал %APPDATA%\\AtelierRoman\\Logs\\update-latest.log перед повторной попыткой.")
+        ? tr("Le serveur n'a pas confirmé le redémarrage après 12 minutes. Ne relance pas la mise à jour avant d'avoir consulté le journal dans %APPDATA%\\AtelierRoman\\Logs\\update-latest.log, bootstrap-latest.log, powershell-error-latest.log.", "The server did not confirm its restart after 12 minutes. Check %APPDATA%\\AtelierRoman\\Logs\\update-latest.log, bootstrap-latest.log, powershell-error-latest.log before trying again.", "Сервер не подтвердил перезапуск через 12 минут. Проверьте журнал %APPDATA%\\AtelierRoman\\Logs\\update-latest.log, bootstrap-latest.log, powershell-error-latest.log перед повторной попыткой.")
         : code === "GITHUB_TOKEN_REQUIRED"
         ? tr("Configure d'abord l'accès GitHub dans Paramètres.", "Set up GitHub access in Settings first.", "Сначала настройте доступ GitHub в параметрах.")
         : code === "GITHUB_REPOSITORY_ACCESS_DENIED"
