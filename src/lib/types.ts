@@ -88,6 +88,8 @@ export type Character = {
   /** New split name fields; optional so older browser-saved projects remain readable. */
   firstName?: string;
   lastName?: string;
+  /** Previous names retained to repair and keep older text references synchronized after repeated renames. */
+  nameHistory?: Array<{ firstName: string; lastName: string; fullName: string }>;
   role: string;
   age: string;
   gender: string;
