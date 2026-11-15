@@ -864,3 +864,23 @@ test("a structured external AI file creates a complete local novel with remapped
   expect(imported.chapters[0].id).not.toBe("source-chapter");
   console.log("[AUDIT] External JSON import created a complete project and remapped timeline references.");
 });
+
+
+test("plain text import puts the manuscript in the free-writing field", async ({ page }) => {
+  const manuscript = "Chapitre unique\n\nLe train ralentit dans la nuit. Une lumière s'alluma derrière la vitre.";
+  await page.goto("/import");
+  await page.locator('input[type="file"]').setInputFiles({
+    name: "mon-manuscrit.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from(manuscript, "utf8"),
+  });
+  await expect(page.getByRole("heading", { name: "mon-manuscrit" })).toBeVisible();
+  await page.getByRole("button", { name: "Créer le roman dans Atelier Roman" }).click();
+  await expect(page).toHaveURL(/\/projects\/[^/]+\/atelier$/);
+  const projectId = new URL(page.url()).pathname.split("/")[2];
+  const imported = await readStoredProject(page, projectId);
+  expect(imported.manuscript).toBe(manuscript);
+  expect(imported.chapters).toHaveLength(0);
+  expect(imported.characters).toHaveLength(0);
+  console.log("[AUDIT] Plain text file imported as a free manuscript without fabricated chapter metadata.");
+});
