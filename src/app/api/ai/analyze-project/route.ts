@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { askGemini, extractJson, getAIHttpStatus } from "@/lib/gemini";
+import { askGeminiJson, getAIHttpStatus } from "@/lib/gemini";
 import type { BookProject } from "@/lib/types";
 
 export const runtime = "nodejs";
@@ -76,8 +76,7 @@ Rules:
 - Reference a chapter number only when the supplied plan makes it clear.
 - If no concrete issue exists, return an empty list.
 - JSON only, no Markdown fences.`;
-    const raw = await askGemini(prompt);
-    const result = extractJson<{ issues: EditorialIssue[] }>(raw);
+    const result = await askGeminiJson<{ issues: EditorialIssue[] }>(prompt);
     return NextResponse.json({ issues: Array.isArray(result.issues) ? result.issues.slice(0, 12) : [] });
   } catch (error) {
     const message = error instanceof Error ? error.message : "UNKNOWN_AI_ERROR";
