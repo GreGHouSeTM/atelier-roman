@@ -109,6 +109,23 @@ function replaceWholeName(text: string, oldValue: string, newValue: string): str
   return text.replace(pattern, newValue);
 }
 
+function replaceNamesInCharacterDetails(character: Character, aliases: Array<[string, string]>): Character {
+  const next = { ...character };
+  for (const [key, value] of Object.entries(next)) {
+    if (
+      key === "id" || key === "name" || key === "firstName"
+      || key === "lastName" || key === "nameHistory"
+      || typeof value !== "string"
+    ) continue;
+    let updated = value;
+    for (const [oldValue, newValue] of aliases) {
+      updated = replaceWholeName(updated, oldValue, newValue);
+    }
+    (next as unknown as Record<string, unknown>)[key] = updated;
+  }
+  return next;
+}
+
 function replaceNamesInContent<T>(value: T, aliases: Array<[string, string]>, key = ""): { value: T; changed: number } {
   if (typeof value === "string") {
     if (key === "id" || key === "firstName" || key === "lastName") return { value, changed: 0 };
@@ -251,7 +268,8 @@ export function synchronizeCharacterRename(
   const next = rewritten.value as BookProject;
   const characters = [...(next.characters || [])];
   const index = characters.findIndex((item) => item.id === normalized.id);
-  const savedCharacter: Character = { ...normalized, nameHistory: uniqueHistory };
+  const synchronizedCharacter = replaceNamesInCharacterDetails(normalized, aliases);
+  const savedCharacter: Character = { ...synchronizedCharacter, nameHistory: uniqueHistory };
   if (index >= 0) characters[index] = savedCharacter;
   else characters.push(savedCharacter);
 
