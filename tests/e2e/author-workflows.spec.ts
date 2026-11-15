@@ -537,6 +537,58 @@ test("AI outline generation automatically protects chapters that already contain
   console.log("[AUDIT] Any chapter containing manuscript text is automatically protected from outline replacement.");
 });
 
+test("an unrecoverable AI JSON response shows a clear error and keeps existing chapters", async ({ page }) => {
+  await page.evaluate(async (id) => {
+    await new Promise<void>((resolve, reject) => {
+      const request = indexedDB.open("atelier-roman", 1);
+      request.onerror = () => reject(request.error || new Error("IndexedDB open failed"));
+      request.onsuccess = () => {
+        const db = request.result;
+        const transaction = db.transaction("projects", "readwrite");
+        const store = transaction.objectStore("projects");
+        const getRequest = store.get(id);
+        getRequest.onsuccess = () => {
+          const project = getRequest.result;
+          project.targetChapters = "2";
+          project.chapters[0] = {
+            ...project.chapters[0],
+            title: "Chapitre à préserver",
+            scenes: [{
+              ...project.chapters[0].scenes[0],
+              text: "Ce texte ne doit jamais être perdu.",
+            }],
+          };
+          store.put(project);
+        };
+        transaction.oncomplete = () => { db.close(); resolve(); };
+        transaction.onerror = () => reject(transaction.error || new Error("IndexedDB update failed"));
+      };
+    });
+  }, PROJECT_ID);
+
+  let requestCount = 0;
+  await page.route("**/api/ai/generate-outline", async (route) => {
+    requestCount += 1;
+    await route.fulfill({
+      status: 502,
+      contentType: "application/json",
+      body: JSON.stringify({ error: "AI_INVALID_JSON_AFTER_REPAIR" }),
+    });
+  });
+  page.on("dialog", (dialog) => dialog.accept());
+
+  await page.goto("/projects/" + PROJECT_ID + "/planning");
+  await page.getByRole("button", { name: "Générer / compléter le plan avec l'IA" }).click();
+  await expect(page.locator(".message-error")).toContainText("L'IA a renvoyé un plan dans un format illisible");
+  expect(requestCount).toBe(1);
+
+  const saved = await readStoredProject(page);
+  expect(saved.chapters).toHaveLength(1);
+  expect(saved.chapters[0].title).toBe("Chapitre à préserver");
+  expect(saved.chapters[0].scenes[0].text).toBe("Ce texte ne doit jamais être perdu.");
+  console.log("[AUDIT] Failed AI JSON repair surfaced a readable error; existing chapter and manuscript text remained intact.");
+});
+
 test("chapter and scene title edits persist after leaving and reopening the plan", async ({ page }) => {
   await page.goto("/projects/" + PROJECT_ID + "/planning");
   await page.locator(".chapter-expand").first().click();
