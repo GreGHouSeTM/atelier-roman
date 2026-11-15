@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { ArrowUpRight, BookOpen, Clock3, Download, Plus, Search, Trash2, Upload } from "lucide-react";
 import { useLocale } from "@/components/Providers";
-import { UpdateManager } from "@/components/UpdateManager";
 import { deleteProject, getProjects, saveProject } from "@/lib/storage";
 import type { BookProject } from "@/lib/types";
 
@@ -118,7 +117,6 @@ export default function LibraryPage() {
         </div>
       </div>
       {backupMessage && <div className="backup-message">{backupMessage}</div>}
-      <UpdateManager />
 
       {!loaded ? (
         <div className="empty-state"><div className="loading-pulse" /><span>{t("saving")}</span></div>
