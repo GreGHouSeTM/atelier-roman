@@ -4,6 +4,7 @@ export type LiveUpdateStatus = {
   localVersion: string;
   latestVersion?: string;
   latestSha?: string;
+  installedSha?: string;
   updateAvailable: boolean;
 };
 
@@ -18,13 +19,14 @@ const wait = (milliseconds: number) =>
  */
 export async function waitForUpdateToFinish(
   expectedVersion: string,
+  expectedSha: string,
   onWaiting?: () => void,
 ): Promise<LiveUpdateStatus> {
-  const deadline = Date.now() + 4 * 60 * 1000;
+  const deadline = Date.now() + 12 * 60 * 1000;
   let attempts = 0;
 
   while (Date.now() < deadline) {
-    await wait(8_000);
+    await wait(5_000);
     attempts += 1;
     if (attempts === 2) onWaiting?.();
 
@@ -36,7 +38,12 @@ export async function waitForUpdateToFinish(
       if (!response.ok) continue;
 
       const status = await response.json() as LiveUpdateStatus;
-      if (status.localVersion === expectedVersion && status.updateAvailable === false) {
+      if (
+        status.localVersion === expectedVersion &&
+        status.latestSha === expectedSha &&
+        status.installedSha === expectedSha &&
+        status.updateAvailable === false
+      ) {
         return status;
       }
     } catch {
