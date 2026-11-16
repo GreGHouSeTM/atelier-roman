@@ -343,6 +343,41 @@ test.describe("Book screen", () => {
     expect((await readProject(page, SAMPLE_ID))?.publication?.cover?.template).toBe("polar");
   });
 
+  test("an imported image becomes a 1600 × 2560 JPEG cover", async ({ page }) => {
+    await openPublish(page);
+    // A large PNG drawn in the browser stands in for the author's picture.
+    const png = await page.evaluate(() => {
+      const canvas = document.createElement("canvas");
+      canvas.width = 2000;
+      canvas.height = 3000;
+      const ctx = canvas.getContext("2d")!;
+      const gradient = ctx.createLinearGradient(0, 0, 2000, 3000);
+      gradient.addColorStop(0, "#203040");
+      gradient.addColorStop(1, "#c08040");
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, 0, 2000, 3000);
+      return canvas.toDataURL("image/png").split(",")[1];
+    });
+    await page.getByRole("tab", { name: "Mon image" }).click();
+    await page.locator("input[type=file]").setInputFiles({ name: "couverture.png", mimeType: "image/png", buffer: Buffer.from(png, "base64") });
+    await expect(page.getByRole("img", { name: "Votre couverture" })).toBeVisible();
+    await waitForSave(page);
+    const dataUrl = (await readProject(page, SAMPLE_ID))?.publication?.cover?.imageDataUrl || "";
+    expect(dataUrl.startsWith("data:image/jpeg;base64,")).toBe(true);
+    expect(Buffer.from(dataUrl.split(",")[1], "base64").length).toBeLessThan(600 * 1024);
+    const size = await page.evaluate(async (src) => {
+      const image = new Image();
+      image.src = src;
+      await image.decode();
+      return [image.naturalWidth, image.naturalHeight];
+    }, dataUrl);
+    expect(size).toEqual([1600, 2560]);
+    const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Exporter en EPUB" }).click()]);
+    const zip = await JSZip.loadAsync(await downloadBytes(download));
+    const cover = await zip.file("OEBPS/images/cover.jpg")!.async("base64");
+    expect(cover).toBe(dataUrl.split(",")[1]);
+  });
+
   test("the preview pages through the real book", async ({ page }) => {
     await openPublish(page);
     await page.getByLabel("Page affichée").selectOption("chapter-1");

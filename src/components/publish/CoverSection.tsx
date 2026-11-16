@@ -119,6 +119,7 @@ export function CoverSection({ spec }: { spec: CoverSpec }) {
           )}
           <div className="stack stack-sm grow">
             <p className="caption">{tr("JPEG ou PNG, idéalement 1600 × 2560 pixels ou plus. L’image est recadrée au centre et allégée pour les liseuses.", "JPEG or PNG, ideally 1600 × 2560 pixels or more. The image is centre-cropped and compressed for e-readers.", "JPEG или PNG, лучше от 1600 × 2560 пикселей. Изображение обрезается по центру и сжимается для читалок.")}</p>
+            {!cover?.imageDataUrl && <p className="caption">{tr("Tant qu’aucune image n’est importée, le livre garde la couverture typographique.", "Until you import an image, the book keeps the typographic cover.", "Пока изображение не загружено, у книги остаётся типографская обложка.")}</p>}
             {cover?.imageDataUrl && (
               <div className="row row-wrap">
                 <button type="button" className="btn btn-secondary btn-sm" onClick={() => input.current?.click()} disabled={busy}>
