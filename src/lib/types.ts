@@ -214,6 +214,8 @@ export type PublicationSettings = {
   theme?: string;
   /** Apply typographic polish (non-breaking spaces, quotes, dashes) at export time. */
   smartTypography?: boolean;
+  /** Show a human-readable table of contents page after the front matter (default true). */
+  tableOfContents?: boolean;
   print?: { paper?: string; font?: string; fontSize?: string; lineHeight?: string };
 };
 
