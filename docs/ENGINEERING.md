@@ -106,7 +106,29 @@ export async function POST(request: Request) {
 }
 ```
 
-- Le provider gère déjà : streaming interne (plus de 504), relance, bascule Gemini ↔ Groq, mode JSON natif, réparation JSON, délais d'inactivité.
+**Sobriété (obligatoire).** L'auteur utilise les offres gratuites de Gemini et de Groq : peu de requêtes par jour (Gemini),
+peu de jetons par requête (Groq refuse au-delà d'environ 8 000 jetons par minute, entrée + sortie). Règles :
+
+- Aucun appel d'IA automatique dans un écran : chaque appel suit un clic de l'auteur. Seule la mémoire du roman tourne en arrière-plan, et elle est bridée.
+- Un clic = le moins de requêtes possible. On ne découpe en plusieurs requêtes que si la matière ne tient pas dans le budget.
+- Le prompt et `system` s'écrivent comme **fonctions du budget** du fournisseur qui va répondre :
+
+```ts
+const result = await askAIJson<Shape>(
+  (budget) => `…instructions…\n${buildNovelContext(project, { focusSceneId, maxChars: budget.contextChars })}`,
+  { mock, validate, signal: request.signal },
+);
+```
+
+  `budget.contextChars` = taille maximale (caractères) de la matière du roman dans UNE requête (contexte + texte du manuscrit) ;
+  `budget.historyChars` = historique de conversation ; `budget.outputTokens` = taille de réponse à viser (≈ 0,6 mot par jeton).
+  `buildNovelContext` respecte strictement `maxChars` (et ne donne qu'un extrait de la scène ouverte si elle est trop longue, centré sur `focusRange`).
+  Une route qui découpe elle-même sa matière lit `aiBudget()` (budget du fournisseur qui répondra en premier).
+- N'envoyer que ce que la tâche exige, demander des réponses courtes, et faire nettoyer par `validate` ce qui peut l'être plutôt que lever une erreur (une erreur relance une requête).
+- Niveau réglable par l'auteur (`AI_BUDGET` = `eco` par défaut, `standard`, `large`) ; consommation du jour : `getAIUsage()`.
+
+- Le provider gère déjà : streaming interne (plus de 504), relance, bascule Gemini ↔ Groq, attente ou mise en pause d'un fournisseur dont le quota est atteint,
+  réduction automatique d'une requête jugée trop grosse, mode JSON natif, réparation JSON locale puis par l'IA, délais d'inactivité.
   Ne pas ajouter de `setTimeout`/retry maison dans les routes.
 - **Toujours décrire le roman avec `buildNovelContext`** (brief, personnages, univers, plan, mémoire des scènes écrites) plutôt que de sérialiser le projet à la main.
   Le client envoie `project` entier dans le corps de la requête ; le serveur en extrait le contexte.

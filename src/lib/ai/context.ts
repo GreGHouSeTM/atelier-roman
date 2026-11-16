@@ -15,8 +15,16 @@ export type NovelContextOptions = {
   focusSceneId?: string | null;
   /** Include the full text of the focus scene. Default true. */
   includeFocusText?: boolean;
-  /** Approximate size limit of the whole context, in characters. Default 60 000 (~15 000 tokens). */
+  /**
+   * Size limit of the whole context, in characters (the result never exceeds it by more than a few percent).
+   * Pass `budget.contextChars` from the provider budget. Default 24 000 (~6 500 tokens).
+   */
   maxChars?: number;
+  /**
+   * Part of the focus document the request is about (selection or caret). When the document does not
+   * fit, the excerpt given to the model is centred on it; otherwise the beginning and the end are kept.
+   */
+  focusRange?: { start: number; end: number } | null;
   /** Leave out the bible (characters, world…) when the caller already provides it. */
   skipBible?: boolean;
 };
@@ -43,7 +51,7 @@ export function bookRules(project: Partial<BookProject>): string {
   return rules.filter(Boolean).join(" ");
 }
 
-export function briefSection(project: Partial<BookProject>): string {
+export function briefSection(project: Partial<BookProject>, synopsisChars = 6000): string {
   let out = "## BOOK\n";
   out += line("Title", project.title, 200);
   out += line("Subtitle", project.subtitle, 200);
@@ -59,7 +67,7 @@ export function briefSection(project: Partial<BookProject>): string {
   out += line("Central conflict", project.centralConflict, 800);
   out += line("Intended ending", project.ending, 800);
   out += line("Style notes from the author", project.styleNotes, 1200);
-  const synopsis = clip(project.synopsis, 6000) || clip(project.pitch, 1500) || clip(project.originalIdea, 2500);
+  const synopsis = clip(project.synopsis, synopsisChars) || clip(project.pitch, Math.min(1500, synopsisChars)) || clip(project.originalIdea, Math.min(2500, synopsisChars));
   if (synopsis) out += `\n## SYNOPSIS\n${synopsis}\n`;
   return out;
 }
@@ -159,42 +167,95 @@ export function storySection(project: Partial<BookProject>, focusChapterId: stri
 }
 
 /** End of the previous written scene and start of the next one, for seamless transitions. */
-export function neighbourText(project: Partial<BookProject>, sceneId: string): { before: string; after: string } {
+export function neighbourText(project: Partial<BookProject>, sceneId: string, beforeChars = 1800, afterChars = 700): { before: string; after: string } {
   const scenes = (project.chapters || []).flatMap((chapter) => chapter.scenes || []);
   const index = scenes.findIndex((scene) => scene.id === sceneId);
   if (index < 0) return { before: "", after: "" };
   const previous = scenes.slice(0, index).reverse().find((scene) => scene.text?.trim());
   const next = scenes.slice(index + 1).find((scene) => scene.text?.trim());
-  return { before: previous ? previous.text.trim().slice(-1800) : "", after: next ? next.text.trim().slice(0, 700) : "" };
+  return {
+    before: previous && beforeChars > 0 ? previous.text.trim().slice(-beforeChars) : "",
+    after: next && afterChars > 0 ? next.text.trim().slice(0, afterChars) : "",
+  };
+}
+
+const OMITTED = "\n[…]\n";
+
+/**
+ * The part of a long text that fits in `limit` characters: centred on `range` when given,
+ * otherwise the opening and (mostly) the end. Cuts fall on paragraph or sentence boundaries when possible,
+ * and every omission is marked with […] so the model knows the text is partial.
+ */
+export function excerpt(text: string, limit: number, range?: { start: number; end: number } | null): { text: string; partial: boolean } {
+  if (text.length <= limit) return { text, partial: false };
+  const snapStart = (index: number) => {
+    if (index <= 0) return 0;
+    const paragraph = text.indexOf("\n", index);
+    if (paragraph >= 0 && paragraph - index < 400) return paragraph + 1;
+    const sentence = text.slice(index, index + 300).search(/[.!?…]\s/);
+    return sentence >= 0 ? index + sentence + 2 : index;
+  };
+  const snapEnd = (index: number) => {
+    if (index >= text.length) return text.length;
+    const paragraph = text.lastIndexOf("\n", index);
+    if (paragraph >= 0 && index - paragraph < 400) return paragraph;
+    const before = text.slice(Math.max(0, index - 300), index);
+    const sentence = Math.max(before.lastIndexOf(". "), before.lastIndexOf("! "), before.lastIndexOf("? "), before.lastIndexOf("… "));
+    return sentence >= 0 ? index - before.length + sentence + 1 : index;
+  };
+
+  if (range && range.end >= range.start) {
+    const selection = Math.min(range.end - range.start, limit);
+    const around = Math.max(0, Math.floor((limit - selection) / 2));
+    let start = Math.max(0, range.start - around);
+    let end = Math.min(text.length, start + limit);
+    start = Math.max(0, end - limit);
+    if (start > 0) start = Math.min(snapStart(start), range.start);
+    if (end < text.length) end = Math.max(snapEnd(end), Math.min(range.end, text.length));
+    return { text: `${start > 0 ? OMITTED : ""}${text.slice(start, end)}${end < text.length ? OMITTED : ""}`.trim(), partial: true };
+  }
+
+  const head = snapEnd(Math.floor(limit * 0.3));
+  const tail = snapStart(text.length - Math.floor(limit * 0.7));
+  return { text: `${text.slice(0, head)}${OMITTED}${text.slice(tail)}`, partial: true };
 }
 
 export function buildNovelContext(project: Partial<BookProject>, options: NovelContextOptions = {}): string {
-  const maxChars = options.maxChars ?? 60_000;
+  const maxChars = Math.max(1500, options.maxChars ?? 24_000);
   const focusId = options.focusSceneId || null;
   const focus = focusId && focusId !== FREE_DRAFT_ID ? findScene({ chapters: project.chapters || [] }, focusId) : null;
 
+  // The document being worked on comes first in the budget: up to half of it.
   let focusBlock = "";
-  if (options.includeFocusText !== false) {
+  if (options.includeFocusText !== false && (focus || focusId === FREE_DRAFT_ID)) {
+    const raw = focus ? focus.scene.text || "" : project.manuscript || "";
+    const part = excerpt(raw, Math.max(800, Math.floor(maxChars * 0.5)), options.focusRange);
+    const note = part.partial ? " (excerpt: the scene is longer, […] marks what is left out — only propose changes to text you can see)" : "";
     if (focus) {
-      const { before, after } = neighbourText(project, focus.scene.id);
+      const { before, after } = neighbourText(project, focus.scene.id, Math.min(1800, Math.floor(maxChars * 0.06)), Math.min(700, Math.floor(maxChars * 0.03)));
       focusBlock += `\n## CURRENT SCENE (the author is working here)\nChapter ${focus.chapter.number} — ${focus.chapter.title} › ${focus.scene.title}\n`;
-      focusBlock += line("Planned summary", focus.scene.summary, 700);
-      focusBlock += line("Scene objective", focus.scene.objective, 400);
+      focusBlock += line("Planned summary", focus.scene.summary, 500);
+      focusBlock += line("Scene objective", focus.scene.objective, 300);
       if (before) focusBlock += `\n### End of the previous written scene\n…${before}\n`;
-      focusBlock += `\n### Full text of the current scene\n<<<SCENE\n${(focus.scene.text || "").slice(0, 48_000) || "(empty — nothing written yet)"}\nSCENE>>>\n`;
+      focusBlock += `\n### Text of the current scene${note}\n<<<SCENE\n${part.text || "(empty — nothing written yet)"}\nSCENE>>>\n`;
       if (after) focusBlock += `\n### Beginning of the next written scene\n${after}…\n`;
-    } else if (focusId === FREE_DRAFT_ID) {
-      focusBlock += `\n## CURRENT DOCUMENT: free draft (not attached to a chapter)\n<<<SCENE\n${(project.manuscript || "").slice(-48_000) || "(empty)"}\nSCENE>>>\n`;
+    } else {
+      focusBlock += `\n## CURRENT DOCUMENT: free draft (not attached to a chapter)${note}\n<<<SCENE\n${part.text || "(empty)"}\nSCENE>>>\n`;
     }
   }
 
-  const brief = briefSection(project);
-  let bible = options.skipBible ? "" : bibleSection(project, "full");
-  let remaining = maxChars - brief.length - focusBlock.length;
-  if (bible.length > remaining * 0.5) bible = bibleSection(project, "short");
-  if (bible.length > remaining * 0.6) bible = bible.slice(0, Math.max(0, Math.floor(remaining * 0.6)));
-  remaining -= bible.length;
-  const story = storySection(project, focus?.chapter.id, Math.max(1500, remaining));
+  let remaining = maxChars - focusBlock.length;
+  const brief = briefSection(project, Math.min(6000, Math.max(400, Math.floor(remaining * 0.25))));
+  remaining -= brief.length;
+
+  let bible = "";
+  if (!options.skipBible && remaining > 600) {
+    bible = bibleSection(project, "full");
+    if (bible.length > remaining * 0.45) bible = bibleSection(project, "short");
+    if (bible.length > remaining * 0.55) bible = `${bible.slice(0, Math.max(0, Math.floor(remaining * 0.55)))}…\n`;
+    remaining -= bible.length;
+  }
+  const story = remaining > 400 ? storySection(project, focus?.chapter.id, remaining) : "";
 
   return `${brief}${bible}${story}${focusBlock}`.trim();
 }

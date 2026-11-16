@@ -11,6 +11,8 @@ export class AIRequestError extends Error {
     public readonly code: string,
     public readonly detail = "",
     public readonly status = 0,
+    /** Seconds before the AI accepts requests again, when the provider said so. */
+    public readonly retryAfter?: number,
   ) {
     super(code);
     this.name = "AIRequestError";
@@ -28,15 +30,16 @@ function toRequestError(error: unknown): AIRequestError {
 }
 
 async function readError(response: Response): Promise<AIRequestError> {
-  const data = (await response.json().catch(() => ({}))) as { error?: string; detail?: string };
+  const data = (await response.json().catch(() => ({}))) as { error?: string; detail?: string; retryAfter?: number };
   const raw = typeof data.error === "string" ? data.error : "";
   const code = /^AI_[A-Z_]+$/.test(raw) ? raw
     : /KEY.*MISSING/i.test(raw) ? "AI_KEYS_MISSING"
+    : response.status === 413 ? "AI_REQUEST_TOO_LARGE"
     : response.status === 429 ? "AI_RATE_LIMITED"
     : response.status === 504 ? "AI_TIMEOUT"
     : response.status === 401 || response.status === 403 ? "AI_KEY_INVALID"
     : raw || "AI_ERROR";
-  return new AIRequestError(code, data.detail || raw, response.status);
+  return new AIRequestError(code, data.detail || raw, response.status, typeof data.retryAfter === "number" ? data.retryAfter : undefined);
 }
 
 /** POST a JSON body to an AI route and return its JSON answer. Throws AIRequestError. */
@@ -119,6 +122,11 @@ const MESSAGES: Record<string, [string, string, string]> = {
     "The AI quota is reached for now. Try again in a minute.",
     "Квота ИИ пока исчерпана. Повторите попытку через минуту.",
   ],
+  AI_REQUEST_TOO_LARGE: [
+    "Cette demande dépasse ce que l'offre gratuite de l'IA accepte en une fois. Sélectionnez un passage plus court ou réessayez dans une minute.",
+    "This request is larger than the free AI plan accepts at once. Select a shorter passage or try again in a minute.",
+    "Запрос превышает то, что бесплатный тариф ИИ принимает за один раз. Выделите более короткий фрагмент или повторите через минуту.",
+  ],
   AI_TIMEOUT: [
     "L'IA a mis trop de temps à répondre. Réessayez ; votre texte n'a pas été modifié.",
     "The AI took too long to answer. Try again; your text was not changed.",
@@ -160,8 +168,21 @@ const MESSAGES: Record<string, [string, string, string]> = {
 /** A sentence the author can act on, for any error thrown by postAI/streamAI (or an AIErrorCode). */
 export function aiErrorMessage(error: unknown, locale: Locale): string {
   const code = typeof error === "string" ? error : error instanceof AIRequestError ? error.code : "AI_ERROR";
+  const index = locale === "fr" ? 0 : locale === "ru" ? 2 : 1;
+  const retryAfter = error instanceof AIRequestError ? error.retryAfter : undefined;
+  if (code === "AI_RATE_LIMITED" && retryAfter && retryAfter > 0) {
+    const minutes = Math.ceil(retryAfter / 60);
+    const delay = retryAfter < 90
+      ? [`${Math.ceil(retryAfter)} secondes`, `${Math.ceil(retryAfter)} seconds`, `${Math.ceil(retryAfter)} с`][index]
+      : [`${minutes} minutes`, `${minutes} minutes`, `${minutes} мин`][index];
+    return [
+      `Le quota gratuit de l'IA est atteint pour le moment. Réessayez dans environ ${delay} ; rien n'a été modifié.`,
+      `The free AI quota is reached for now. Try again in about ${delay}; nothing was changed.`,
+      `Бесплатная квота ИИ пока исчерпана. Повторите примерно через ${delay}; ничего не изменено.`,
+    ][index];
+  }
   const entry = MESSAGES[code] || MESSAGES.AI_ERROR;
-  return entry[locale === "fr" ? 0 : locale === "ru" ? 2 : 1];
+  return entry[index];
 }
 
 /** True when the error means "the author must configure a key": show a link to Settings. */
