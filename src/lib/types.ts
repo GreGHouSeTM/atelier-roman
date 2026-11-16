@@ -68,6 +68,8 @@ export type SceneMemory = {
   /** Short factual statements the text establishes (who knows what, injuries, dates, objects, promises…). */
   facts: string[];
   sourceHash: string;
+  /** Length of the text the digest describes: tells a light retouch from a real rewrite. */
+  sourceLength?: number;
   updatedAt: string;
 };
 

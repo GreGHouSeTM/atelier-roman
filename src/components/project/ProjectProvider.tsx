@@ -22,13 +22,16 @@ import type { BookProject, Scene } from "@/lib/types";
 export type SaveState = "saved" | "saving" | "error";
 
 export type MemoryState = {
-  /** Background refresh of scene digests is allowed. */
+  /**
+   * Background refresh of scene digests is allowed. It is frugal: it waits for a two-minute pause, skips light
+   * retouches, groups scenes in one request and stops after a daily number of requests.
+   */
   enabled: boolean;
   setEnabled: (enabled: boolean) => void;
   /** Written scenes whose digest is missing or out of date. */
   pending: number;
   running: boolean;
-  /** Refresh every stale digest now, without waiting for the idle delay. */
+  /** Refresh every stale digest now (light retouches included), in as few requests as possible. */
   refreshNow: () => void;
 };
 
@@ -54,16 +57,46 @@ export type ProjectContextValue = {
 const ProjectContext = createContext<ProjectContextValue | null>(null);
 
 const SAVE_DELAY_MS = 700;
-const MEMORY_IDLE_MS = 45_000;
-const MEMORY_GAP_MS = 5_000;
+// The novel memory is kept frugal on purpose (free AI tiers allow few requests per day):
+// it waits for a real pause, ignores light retouches, groups scenes in one request and caps its daily requests.
+const MEMORY_IDLE_MS = 120_000;
+const MEMORY_GAP_MS = 8_000;
 const MEMORY_MIN_WORDS = 60;
+const MEMORY_BATCH_CHARS = 160_000;
+const MEMORY_DAILY_AUTO_REQUESTS = 24;
 const MEMORY_KEY = "atelier-roman-auto-memory";
+const MEMORY_COUNT_KEY = "atelier-roman-memory-requests";
 
+/** Written scenes whose digest does not describe the current text. */
 function staleScenes(project: BookProject): Scene[] {
   return project.chapters.flatMap((chapter) => chapter.scenes).filter((scene) => {
     if (countWords(scene.text) < MEMORY_MIN_WORDS) return false;
     return scene.memory?.sourceHash !== hashText(scene.text);
   });
+}
+
+/** Stale AND changed enough to be worth a request on its own: no digest yet, or a real rewrite rather than a retouch. */
+function needsRefresh(scene: Scene): boolean {
+  const memory = scene.memory;
+  if (!memory || !memory.sourceLength) return true;
+  return Math.abs(scene.text.length - memory.sourceLength) >= Math.max(300, memory.sourceLength * 0.12);
+}
+
+function autoRequestsToday(): number {
+  try {
+    const stored = JSON.parse(window.localStorage.getItem(MEMORY_COUNT_KEY) || "null") as { date?: string; count?: number } | null;
+    return stored && stored.date === localDateKey() ? Number(stored.count) || 0 : 0;
+  } catch {
+    return 0;
+  }
+}
+
+function countAutoRequest() {
+  try {
+    window.localStorage.setItem(MEMORY_COUNT_KEY, JSON.stringify({ date: localDateKey(), count: autoRequestsToday() + 1 }));
+  } catch {
+    // Without storage the cap simply does not apply.
+  }
 }
 
 /** Maintains everything that derives from the content, so pages only describe the change itself. */
@@ -193,41 +226,62 @@ export function ProjectProvider({ projectId, children }: { projectId: string; ch
     return () => window.removeEventListener("beforeunload", warn);
   }, [saveState]);
 
-  const runMemory = useCallback(async () => {
+  const runMemory = useCallback(async (manual: boolean) => {
     if (memoryBusy.current || Date.now() < memoryBlockedUntil.current) return;
     memoryBusy.current = true;
     setMemoryRunning(true);
+    const given = new Set<string>();
     try {
       for (;;) {
         const current = projectRef.current;
         if (!current) break;
-        const scene = staleScenes(current)[0];
-        if (!scene) break;
-        const chapter = current.chapters.find((item) => item.scenes.some((entry) => entry.id === scene.id));
-        const sourceHash = hashText(scene.text);
+        if (!manual && autoRequestsToday() >= MEMORY_DAILY_AUTO_REQUESTS) break;
+        const candidates = staleScenes(current).filter((scene) => !given.has(scene.id) && (manual || needsRefresh(scene)));
+        if (!candidates.length) break;
+
+        // One request carries as many scenes as the provider accepts; the server answers for those that fitted.
+        const batch: Scene[] = [];
+        let size = 0;
+        for (const scene of candidates) {
+          if (batch.length && (size + scene.text.length > MEMORY_BATCH_CHARS || batch.length >= 40)) break;
+          batch.push(scene);
+          size += scene.text.length;
+        }
+        const sent = new Map(batch.map((scene) => [scene.id, { hash: hashText(scene.text), length: scene.text.length }]));
+        given.add(batch[0].id);
         try {
-          const result = await postAI<{ summary: string; facts: string[] }>("/api/ai/summarize-scene", {
+          if (!manual) countAutoRequest();
+          const result = await postAI<{ items: Array<{ id: string; summary: string; facts: string[] }> }>("/api/ai/summarize-scene", {
             storyLanguage: current.storyLanguage,
-            chapterTitle: chapter?.title,
-            sceneTitle: scene.title,
             characterNames: current.characters.map((character) => character.name).filter(Boolean),
-            text: scene.text,
+            scenes: batch.map((scene) => ({
+              id: scene.id,
+              chapterTitle: current.chapters.find((chapter) => chapter.scenes.some((entry) => entry.id === scene.id))?.title,
+              sceneTitle: scene.title,
+              text: scene.text,
+            })),
           });
+          const digests = new Map(result.items.map((item) => [item.id, item]));
+          for (const id of digests.keys()) given.add(id);
           update((latest) => ({
             ...latest,
-            chapters: latest.chapters.map((item) => ({
-              ...item,
-              scenes: item.scenes.map((entry) => entry.id === scene.id
+            chapters: latest.chapters.map((chapter) => ({
+              ...chapter,
+              scenes: chapter.scenes.map((scene) => {
+                const digest = digests.get(scene.id);
+                const source = sent.get(scene.id);
+                if (!digest || !source) return scene;
                 // The digest is stored with the hash of the text it describes; if the author kept
                 // typing meanwhile, the scene simply stays stale and is refreshed again later.
-                ? { ...entry, memory: { summary: result.summary, facts: result.facts, sourceHash, updatedAt: new Date().toISOString() } }
-                : entry),
+                return { ...scene, memory: { summary: digest.summary, facts: digest.facts, sourceHash: source.hash, sourceLength: source.length, updatedAt: new Date().toISOString() } };
+              }),
             })),
           }));
         } catch (error) {
           const code = error instanceof AIRequestError ? error.code : "AI_ERROR";
-          // Missing key: stop until the next visit. Anything else: pause, the next edit or visit retries.
-          memoryBlockedUntil.current = Date.now() + (code === "AI_KEYS_MISSING" || code === "AI_KEY_INVALID" ? 3_600_000 : 300_000);
+          // Missing key: stop until the next visit. Quota reached: leave the quota to the author's own requests.
+          const pause = code === "AI_KEYS_MISSING" || code === "AI_KEY_INVALID" ? 3_600_000 : code === "AI_RATE_LIMITED" ? 1_800_000 : 300_000;
+          memoryBlockedUntil.current = Date.now() + pause;
           break;
         }
         await new Promise((resolve) => window.setTimeout(resolve, MEMORY_GAP_MS));
@@ -239,13 +293,14 @@ export function ProjectProvider({ projectId, children }: { projectId: string; ch
   }, [update]);
 
   const pendingMemory = useMemo(() => (project ? staleScenes(project).length : 0), [project]);
+  const worthRefreshing = useMemo(() => (project ? staleScenes(project).some(needsRefresh) : false), [project]);
 
   useEffect(() => {
-    if (!memoryEnabled || !pendingMemory) return;
+    if (!memoryEnabled || !worthRefreshing) return;
     if (memoryTimer.current) window.clearTimeout(memoryTimer.current);
-    memoryTimer.current = window.setTimeout(() => { void runMemory(); }, MEMORY_IDLE_MS);
+    memoryTimer.current = window.setTimeout(() => { void runMemory(false); }, MEMORY_IDLE_MS);
     return () => { if (memoryTimer.current) window.clearTimeout(memoryTimer.current); };
-  }, [project, memoryEnabled, pendingMemory, runMemory]);
+  }, [project, memoryEnabled, worthRefreshing, runMemory]);
 
   const setMemoryEnabled = useCallback((enabled: boolean) => {
     setMemoryEnabledState(enabled);
@@ -254,7 +309,7 @@ export function ProjectProvider({ projectId, children }: { projectId: string; ch
 
   const refreshMemoryNow = useCallback(() => {
     memoryBlockedUntil.current = 0;
-    void runMemory();
+    void runMemory(true);
   }, [runMemory]);
 
   const stats = useMemo(() => (project ? projectStats(project) : null), [project]);
