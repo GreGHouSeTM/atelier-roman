@@ -66,6 +66,8 @@ Le dépôt du code étant privé, il faut une seule fois un **jeton GitHub** (*f
 2. *Repository access* : uniquement `GreGHouSeTM/atelier-roman`. *Permissions* : **Contents : Read-only**.
 3. Collez le jeton dans *Accès GitHub*. Il est chiffré par Windows pour votre compte (`%APPDATA%\AtelierRoman\update-config.json`), hors du dossier de l'application, et n'est jamais réaffiché.
 
+**Première mise à jour depuis la version 0.2.13 ou antérieure.** C'est l'ancienne version qui installe la nouvelle : elle n'attend que 6 minutes le redémarrage, alors que la nouvelle version doit être préparée une première fois (installation des composants puis préparation, plusieurs minutes sur un PC lent). Si cette installation annonce un échec (l'ancienne version est alors remise en place) ou si rien ne répond après 15 minutes, ne la relancez pas : faites cette mise à jour à la main, comme décrit ci-dessous ; la nouvelle version se prépare alors sans limite de temps à son premier lancement. Les mises à jour suivantes n'ont plus cette limite.
+
 Sans jeton, mettez à jour à la main : arrêtez Atelier Roman, remplacez les fichiers du dossier de l'application par ceux de la nouvelle archive (en gardant `.env.local`), puis relancez `START-ATELIER.vbs` ; la nouvelle version est préparée automatiquement.
 
 ## En cas de problème

@@ -6,6 +6,8 @@ import { expect, test, type APIRequestContext, type Page } from "@playwright/tes
 import { SAMPLE_ID, sampleProject } from "./fixture";
 import { hasHorizontalOverflow, readProject, seedProjects } from "./helpers";
 import type { BookProject } from "../../src/lib/types";
+import { parseManuscript } from "../../src/lib/import-project";
+import { countWords } from "../../src/lib/text";
 
 /**
  * Library, import, settings and the system around them. Runs with the mock AI.
@@ -36,6 +38,18 @@ async function allProjects(page: Page): Promise<BookProject[]> {
     db.close();
     return value as BookProject[];
   });
+}
+
+type Listing = { directory: string; projects: Array<{ id: string; snapshots: Array<{ file: string }> }> };
+
+async function keptCopies(request: APIRequestContext, id: string): Promise<BookProject[]> {
+  const listing = (await (await request.get("/api/backup")).json()) as Listing;
+  const files = listing.projects.find((entry) => entry.id === id)?.snapshots.map((snapshot) => snapshot.file).filter((file) => file.includes("T")) || [];
+  return Promise.all(files.map(async (file) => (await (await request.get(`/api/backup?id=${id}&file=${file}`)).json()) as BookProject));
+}
+
+function withSceneText(project: BookProject, text: string): BookProject {
+  return { ...project, chapters: project.chapters.map((chapter, index) => index ? chapter : { ...chapter, scenes: chapter.scenes.map((scene, sceneIndex) => sceneIndex ? scene : { ...scene, text }) }) };
 }
 
 function projectIdFromUrl(page: Page): string {
@@ -282,7 +296,103 @@ test.describe("import", () => {
   });
 });
 
+test.describe("restoring and replacing", () => {
+  test("restoring a day in place first keeps the replaced version, which can be restored as a copy", async ({ page, request }) => {
+    test.skip(!(await clearTestBackups(request)), "The backup folder is not a test folder");
+    const onDisk = withSceneText(sampleProject({ id: "restore-me", title: "Version disque" }), "TEXTE DU DISQUE");
+    const local = withSceneText(sampleProject({ id: "restore-me", title: "Version locale" }), "TEXTE LOCAL");
+    expect((await request.post("/api/backup", { data: { project: onDisk } })).ok()).toBeTruthy();
+    await seedProjects(page, [local]);
+    await page.goto("/settings#backup");
+    await page.getByRole("group", { name: "Romans sauvegardés" }).getByRole("button", { name: "Versions" }).click();
+    await page.getByRole("dialog", { name: "Version disque" }).getByRole("button", { name: "Remplacer…" }).click();
+    const confirm = page.getByRole("dialog", { name: "Remplacer la version actuelle ?" });
+    await expect(confirm.getByText(/gardée dans les sauvegardes/)).toBeVisible();
+    await confirm.getByRole("button", { name: "Remplacer", exact: true }).click();
+    await expect(page.getByText("Version restaurée")).toBeVisible();
+    expect((await readProject(page, "restore-me"))?.chapters[0].scenes[0].text).toBe("TEXTE DU DISQUE");
+    const kept = await keptCopies(request, "restore-me");
+    expect(kept.map((project) => project.chapters[0].scenes[0].text)).toEqual(["TEXTE LOCAL"]);
+
+    await page.reload();
+    await page.getByRole("group", { name: "Romans sauvegardés" }).getByRole("button", { name: "Versions" }).click();
+    const versions = page.getByRole("dialog");
+    const keptRow = versions.locator("div").filter({ hasText: "avant une restauration" }).filter({ has: page.getByRole("button", { name: "Restaurer une copie" }) }).last();
+    await keptRow.getByRole("button", { name: "Restaurer une copie" }).click();
+    await expect(page.getByText("Copie restaurée dans la bibliothèque")).toBeVisible();
+    const projects = await allProjects(page);
+    expect(projects).toHaveLength(2);
+    expect(projects.find((project) => project.id === "restore-me")?.chapters[0].scenes[0].text).toBe("TEXTE DU DISQUE");
+    expect(projects.find((project) => project.id !== "restore-me")?.chapters[0].scenes[0].text).toBe("TEXTE LOCAL");
+  });
+
+  test("importing over an existing novel: Ignorer writes nothing, Remplacer keeps the previous version", async ({ page, request }) => {
+    test.skip(!(await clearTestBackups(request)), "The backup folder is not a test folder");
+    await seedProjects(page, [sampleProject()]);
+    const original = sampleProject().chapters[0].scenes[0].text;
+    const incoming = withSceneText(sampleProject(), "TEXTE IMPORTÉ");
+    const other = sampleProject({ id: "other-novel", title: "Un autre roman" });
+
+    await page.goto("/import");
+    await page.locator('input[type="file"]').setInputFiles({ name: "export.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify({ app: "atelier-roman", schemaVersion: 1, projects: [incoming, other] })) });
+    await page.getByLabel("Que faire de « Le dernier signal » ?").selectOption("skip");
+    await page.getByRole("button", { name: "Importer 1 roman" }).click();
+    await expect(page).toHaveURL(/\/projects\/other-novel$/);
+    expect((await readProject(page, SAMPLE_ID))?.chapters[0].scenes[0].text).toBe(original);
+
+    await page.goto("/import");
+    await page.locator('input[type="file"]').setInputFiles({ name: "export.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify({ app: "atelier-roman", schemaVersion: 1, projects: [incoming] })) });
+    await page.getByLabel("Que faire de « Le dernier signal » ?").selectOption("replace");
+    await page.getByRole("button", { name: "Importer le roman" }).click();
+    await page.getByRole("dialog", { name: "Remplacer « Le dernier signal » ?" }).getByRole("button", { name: "Remplacer", exact: true }).click();
+    await expect(page).toHaveURL(new RegExp(`/projects/${SAMPLE_ID}$`));
+    expect((await readProject(page, SAMPLE_ID))?.chapters[0].scenes[0].text).toBe("TEXTE IMPORTÉ");
+    expect((await keptCopies(request, SAMPLE_ID)).map((project) => project.chapters[0].scenes[0].text)).toEqual([original]);
+  });
+});
+
+test("chapter detection never loses words and ignores prose that starts like a heading", () => {
+  const source = [
+    "Le titre de la page de garde",
+    "",
+    "Chapitre premier",
+    "",
+    "Chapitre clos. Elle referma le livre.",
+    "",
+    "Partie remise, pensa-t-elle.",
+    "",
+    "* * *",
+    "",
+    "CHAPITRE II — Le port",
+    "",
+    "Les mouettes.",
+    "",
+    "Chapter 3: The end",
+    "",
+    "Глава 4",
+    "",
+    "Конец.",
+  ].join("\n");
+  const parsed = parseManuscript(source);
+  expect(parsed.chapters.map((chapter) => chapter.title)).toEqual(["", "Le port", "The end", ""]);
+  expect(parsed.chapters[0].scenes.map((scene) => scene.text)).toEqual(["Chapitre clos. Elle referma le livre.\n\nPartie remise, pensa-t-elle."]);
+  const headingWords = countWords("Chapitre premier CHAPITRE II — Le port Chapter 3: The end Глава 4");
+  const breakWords = countWords("* * *");
+  const imported = parsed.chapters.reduce((sum, chapter) => sum + chapter.scenes.reduce((total, scene) => total + countWords(scene.text), 0), 0) + countWords(parsed.preface);
+  expect(imported).toBe(countWords(source) - headingWords - breakWords);
+});
+
 test.describe("settings", () => {
+  test("the backup line of the library leads to the backup section", async ({ page }) => {
+    await seedProjects(page, [sampleProject()]);
+    await page.goto("/");
+    await page.getByRole("link", { name: /Sauvegarde automatique/ }).click();
+    await expect(page).toHaveURL(/\/settings#backup$/);
+    await page.waitForLoadState("networkidle");
+    await page.waitForTimeout(2000);
+    await expect(page.getByRole("heading", { name: "Sauvegardes", exact: true })).toBeInViewport();
+  });
+
   test("the theme choice persists after a reload", async ({ page }) => {
     await page.goto("/settings");
     await page.getByRole("tab", { name: "Sombre" }).click();

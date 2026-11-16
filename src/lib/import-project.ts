@@ -219,7 +219,9 @@ export type ParsedManuscript = {
 
 const CHAPTER_WORDS = "chapitre|chapter|глава|capítulo|capitulo|capitolo|kapitel|prologue|prolog|prólogo|prologo|пролог|épilogue|epilogue|epilog|epílogo|epilogo|эпилог|interlude|интерлюдия";
 const PART_WORDS = "partie|part|часть|parte|teil|livre|book";
-const KEYWORD_HEADING = new RegExp(`^\\s*(${CHAPTER_WORDS}|${PART_WORDS})(?:\\s+([0-9]{1,4}|[IVXLCDM]{1,8}|[\\p{L}-]{1,20}))?\\s*(?:(?:[.:)]|[—–-])\\s*(.*))?$`, "iu");
+/** Spelled-out numbers accepted after "Chapitre", "Chapter", "Глава"… ("Chapitre premier", "Chapter One", "Глава первая"). */
+const ORDINALS = "premier|première|premiere|un|une|deux|trois|quatre|cinq|six|sept|huit|neuf|dix|onze|douze|treize|quatorze|quinze|seize|dernier|dernière|unique|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|first|second|third|last|final|первая|вторая|третья|четвёртая|четвертая|пятая|шестая|седьмая|восьмая|девятая|десятая|последняя|один|два|три|uno|dos|tres|eins|zwei|drei";
+const KEYWORD_HEADING = new RegExp(`^\\s*(${CHAPTER_WORDS}|${PART_WORDS})(?:\\s+([0-9]{1,4}|[IVXLCDM]{1,8}|${ORDINALS}))?\\s*(?:(?:[.:)]|[—–-])\\s*(.*))?$`, "iu");
 const STANDALONE_ROMAN = /^\s*([0-9]{1,3}|[IVXLCDM]{1,7})\s*[.)]?\s*$/;
 const MARKDOWN_HEADING = /^\s{0,3}(#{1,6})\s+(.+?)\s*#*\s*$/;
 const PROLOGUE_LIKE = /^(prologue|prolog|prólogo|prologo|пролог|épilogue|epilogue|epilog|epílogo|epilogo|эпилог|interlude|интерлюдия)$/iu;

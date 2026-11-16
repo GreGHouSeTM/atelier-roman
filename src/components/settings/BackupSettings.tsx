@@ -106,8 +106,9 @@ export function BackupSettings() {
 
   async function restoreAsCopy(entry: BackupProjectEntry, file: string) {
     setBusyFile(`${file}:copy`);
-    const project = await loadSnapshot(entry, file);
-    if (project) {
+    try {
+      const project = await loadSnapshot(entry, file);
+      if (!project) return;
       const { date } = snapshotDate(file);
       const suffix = date ? formatDate(date, locale, { day: "numeric", month: "short" }) : tr("sauvegarde", "backup", "копия");
       const copy = copyOfProject(project, tr(`${project.title} (copie du ${suffix})`, `${project.title} (copy from ${suffix})`, `${project.title} (копия от ${suffix})`));
@@ -118,8 +119,11 @@ export function BackupSettings() {
       });
       setOpen(null);
       await refresh();
+    } catch {
+      toast(tr("La copie n'a pas pu être enregistrée dans ce navigateur.", "The copy could not be saved in this browser.", "Не удалось сохранить копию в браузере."), { tone: "error" });
+    } finally {
+      setBusyFile("");
     }
-    setBusyFile("");
   }
 
   async function restoreInPlace(entry: BackupProjectEntry, file: string) {

@@ -14,12 +14,19 @@ import packageJson from "../../../../package.json";
 export default function SettingsPage() {
   const { tr } = useLocale();
 
-  // Links such as /settings#ai land on the right section once the page has rendered.
+  // Links such as /settings#backup land on the right section. Sections above it grow as their data
+  // arrives, so the position is corrected a few times — until the author scrolls by themselves.
   useEffect(() => {
     const id = window.location.hash.slice(1);
     if (!id) return;
-    const timer = window.setTimeout(() => document.getElementById(id)?.scrollIntoView({ block: "start" }), 60);
-    return () => window.clearTimeout(timer);
+    const timers = [60, 350, 900, 1800].map((delay) => window.setTimeout(() => document.getElementById(id)?.scrollIntoView({ block: "start" }), delay));
+    const stop = () => timers.forEach((timer) => window.clearTimeout(timer));
+    const events = ["wheel", "touchstart", "keydown", "pointerdown"] as const;
+    events.forEach((name) => window.addEventListener(name, stop, { once: true, passive: true }));
+    return () => {
+      stop();
+      events.forEach((name) => window.removeEventListener(name, stop));
+    };
   }, []);
 
   const sections = [

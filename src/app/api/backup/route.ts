@@ -48,6 +48,27 @@ async function writeAtomic(target: string, content: string) {
   await fs.rename(/*turbopackIgnore: true*/ temporary, target);
 }
 
+type BackupPayload = { savedAt?: string; project?: BookProject };
+
+async function readPayload(directory: string, file: string | undefined): Promise<BackupPayload | null> {
+  if (!file) return null;
+  try {
+    return JSON.parse(await fs.readFile(/*turbopackIgnore: true*/ path.join(directory, file), "utf8")) as BackupPayload;
+  } catch {
+    return null;
+  }
+}
+
+/** The most recent copy of a novel: latest.json, or else its newest dated copy. */
+async function newestPayload(directory: string): Promise<BackupPayload | null> {
+  const latest = await readPayload(directory, "latest.json");
+  if (latest?.project) return latest;
+  const files = (await fs.readdir(/*turbopackIgnore: true*/ directory).catch(() => [] as string[])).filter((file) => safeFile(file) && file !== "latest.json");
+  const dated = await Promise.all(files.map(async (file) => ({ file, time: (await fs.stat(/*turbopackIgnore: true*/ path.join(directory, file))).mtimeMs })));
+  dated.sort((x, y) => y.time - x.time);
+  return readPayload(directory, dated[0]?.file);
+}
+
 function localOnly(request: Request): NextResponse | null {
   try {
     assertLocalRequest(request);
@@ -102,15 +123,12 @@ export async function GET(request: Request) {
 
   if (requestedId) {
     const id = safeId(requestedId);
-    const file = safeFile(url.searchParams.get("file") || "latest.json");
+    const requestedFile = url.searchParams.get("file");
+    const file = requestedFile ? safeFile(requestedFile) : "latest.json";
     if (!id || !file) return NextResponse.json({ error: "INVALID_REQUEST" }, { status: 400 });
-    try {
-      const payload = JSON.parse(await fs.readFile(/*turbopackIgnore: true*/ path.join(root, id, file), "utf8")) as { project?: BookProject };
-      if (!payload.project) throw new Error("EMPTY");
-      return NextResponse.json(payload.project);
-    } catch {
-      return NextResponse.json({ error: "BACKUP_NOT_FOUND" }, { status: 404 });
-    }
+    const payload = requestedFile ? await readPayload(path.join(root, id), file) : await newestPayload(path.join(root, id));
+    if (!payload?.project) return NextResponse.json({ error: "BACKUP_NOT_FOUND" }, { status: 404 });
+    return NextResponse.json(payload.project);
   }
 
   const projects = [];
@@ -119,19 +137,20 @@ export async function GET(request: Request) {
     if (!folder.isDirectory() || !safeId(folder.name)) continue;
     const directory = path.join(root, folder.name);
     try {
-      const latest = JSON.parse(await fs.readFile(/*turbopackIgnore: true*/ path.join(directory, "latest.json"), "utf8")) as { savedAt?: string; project?: BookProject };
-      if (!latest.project) continue;
       const files = (await fs.readdir(/*turbopackIgnore: true*/ directory)).filter((file) => safeFile(file) && file !== "latest.json").sort().reverse();
       const snapshots = [];
       for (const file of files) {
         const stat = await fs.stat(/*turbopackIgnore: true*/ path.join(directory, file));
         snapshots.push({ file, savedAt: stat.mtime.toISOString(), size: stat.size });
       }
+      // The description comes from latest.json, or from the newest copy when only kept copies exist.
+      const source = await readPayload(directory, "latest.json") || await readPayload(directory, [...snapshots].sort((x, y) => y.savedAt.localeCompare(x.savedAt))[0]?.file);
+      if (!source?.project) continue;
       projects.push({
-        id: latest.project.id,
-        title: latest.project.title || "",
-        updatedAt: latest.project.updatedAt || latest.savedAt || "",
-        wordCount: latest.project.wordCount || 0,
+        id: folder.name,
+        title: source.project.title || "",
+        updatedAt: source.project.updatedAt || source.savedAt || "",
+        wordCount: source.project.wordCount || 0,
         snapshots,
       });
     } catch {
