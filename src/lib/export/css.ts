@@ -106,7 +106,6 @@ div.cover svg { margin: 0; padding: 0; }
 const THEMES: Record<BookThemeId, string> = {
   classique: `
 /* Classique: centred openers, small capitals, the feel of a literary paperback. */
-h1, h2 { font-family: serif; }
 h2 .chapter-number { font-variant: small-caps; letter-spacing: 0.16em; font-size: 0.55em; }
 h2 .chapter-title { font-style: normal; }
 .scene-break { font-size: 0.9em; }
@@ -128,7 +127,6 @@ section.backmatter h2 { font-family: sans-serif; }
   epure: `
 /* Épuré: quiet and airy, italic titles, no lead-in, discreet ornaments. */
 .chapter-head { padding-top: 5em; margin-bottom: 3.5em; }
-h1, h2 { font-family: serif; }
 h2 { font-size: 1.35em; font-style: italic; }
 h2 .chapter-number { font-style: normal; letter-spacing: 0.3em; font-size: 0.6em; }
 .lead-in { font-variant: normal; letter-spacing: 0; }
