@@ -1,9 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Square } from "lucide-react";
 import { useLocale } from "@/components/Providers";
-import { AIButton, AutoTextarea, Field } from "@/components/ui";
+import { AIButton, AutoTextarea } from "@/components/ui";
 import { AIErrorLine } from "@/components/bible/AIErrorLine";
 import { ProposalPreview } from "@/components/bible/ProposalPreview";
 import { useAIRequest } from "@/components/bible/useAIRequest";
@@ -44,6 +44,8 @@ export function SuggestField({ label, value, onChange, hint, placeholder, kind =
   const { tr } = useLocale();
   const { busy, error, run, stop, clearError } = useAIRequest();
   const [proposal, setProposal] = useState("");
+  const generatedId = useId();
+  const fieldId = id || generatedId;
 
   async function ask(action: SuggestAction) {
     setProposal("");
@@ -55,7 +57,7 @@ export function SuggestField({ label, value, onChange, hint, placeholder, kind =
     <span className={styles.fieldTools}>
       {extra}
       {busy ? (
-        <button type="button" className="btn btn-sm btn-ghost" onClick={(event) => { event.preventDefault(); stop(); }}>
+        <button type="button" className="btn btn-sm btn-ghost" onClick={stop}>
           <Square size={12} aria-hidden="true" />{tr("Arrêter", "Stop", "Остановить")}
         </button>
       ) : null}
@@ -65,7 +67,7 @@ export function SuggestField({ label, value, onChange, hint, placeholder, kind =
           size="sm"
           busy={busy === action.key}
           disabled={Boolean(busy) || action.disabled}
-          onClick={(event) => { event.preventDefault(); void ask(action); }}
+          onClick={() => { void ask(action); }}
           aria-label={`${action.label} — ${label}`}
         >
           {action.label}
@@ -76,7 +78,7 @@ export function SuggestField({ label, value, onChange, hint, placeholder, kind =
 
   const control = kind === "long" ? (
     <AutoTextarea
-      id={id}
+      id={fieldId}
       className={`textarea ${styles.autoField}${serif ? ` ${styles.serifField}` : ""}`}
       minRows={minRows}
       value={value}
@@ -85,7 +87,7 @@ export function SuggestField({ label, value, onChange, hint, placeholder, kind =
     />
   ) : (
     <input
-      id={id}
+      id={fieldId}
       className="input"
       value={value}
       placeholder={placeholder}
@@ -95,10 +97,13 @@ export function SuggestField({ label, value, onChange, hint, placeholder, kind =
   );
 
   return (
-    <div className={styles.fieldBlock}>
-      <Field label={label} accessory={accessory}>
-        {control}
-      </Field>
+    <div className={`field ${styles.fieldBlock}`}>
+      {/* Not the shared <Field>: it wraps everything in a <label>, so a click on the label text would press the first AI button. */}
+      <div className="field-label">
+        <label htmlFor={fieldId}>{label}</label>
+        {accessory}
+      </div>
+      {control}
       {hint && !proposal && <div className="field-hint">{hint}</div>}
       {proposal && (
         <ProposalPreview

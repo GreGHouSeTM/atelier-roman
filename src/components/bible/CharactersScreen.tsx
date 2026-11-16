@@ -76,10 +76,10 @@ export function CharactersScreen() {
     const accepted = await confirm({
       title: tr("Mettre à jour le roman ?", "Update the novel?", "Обновить роман?"),
       description: count === 1
-        ? tr(`« ${oldName} » apparaît dans 1 texte du roman (scène, synopsis ou plan). Le remplacer par « ${newName} » ?`, `“${oldName}” appears in 1 text of the novel (scene, synopsis or outline). Replace it with “${newName}”?`, `«${oldName}» встречается в 1 тексте романа (сцена, синопсис или план). Заменить на «${newName}»?`)
-        : tr(`« ${oldName} » apparaît dans ${count} textes du roman (scènes, synopsis, plan…). Les mettre à jour avec « ${newName} » ?`, `“${oldName}” appears in ${count} texts of the novel (scenes, synopsis, outline…). Update them to “${newName}”?`, `«${oldName}» встречается в текстах романа (${count}): сцены, синопсис, план… Заменить на «${newName}»?`),
+        ? tr(`« ${oldName} » apparaît dans 1 texte du roman (scène, synopsis ou plan). Le remplacer par « ${newName} » ? Sinon, seule la fiche est renommée.`, `“${oldName}” appears in 1 text of the novel (scene, synopsis or outline). Replace it with “${newName}”? Otherwise only the sheet is renamed.`, `«${oldName}» встречается в 1 тексте романа (сцена, синопсис или план). Заменить на «${newName}»? Иначе будет переименована только карточка.`)
+        : tr(`« ${oldName} » apparaît dans ${count} textes du roman (scènes, synopsis, plan…). Les mettre à jour avec « ${newName} » ? Sinon, seule la fiche est renommée.`, `“${oldName}” appears in ${count} texts of the novel (scenes, synopsis, outline…). Update them to “${newName}”? Otherwise only the sheet is renamed.`, `«${oldName}» встречается в текстах романа (${count}): сцены, синопсис, план… Заменить на «${newName}»? Иначе будет переименована только карточка.`),
       confirmLabel: count === 1 ? tr("Mettre à jour 1 texte", "Update 1 text", "Обновить 1 текст") : tr(`Mettre à jour ${count} textes`, `Update ${count} texts`, `Обновить тексты (${count})`),
-      cancelLabel: tr("Renommer la fiche seulement", "Rename the sheet only", "Переименовать только карточку"),
+      cancelLabel: tr("La fiche seulement", "The sheet only", "Только карточку"),
     });
     if (accepted) {
       update((current) => synchronizeCharacterRename(current, previous, current.characters.find((item) => item.id === id) || updated).project);

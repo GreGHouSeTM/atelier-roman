@@ -65,9 +65,13 @@
 .sheet { display: flex; flex-direction: column; gap: var(--s-5); background: var(--surface); border-radius: var(--radius-l); box-shadow: var(--shadow-1); padding: var(--s-6); min-width: 0; }
 .sheetHead { display: flex; align-items: flex-start; gap: var(--s-4); }
 .nameBlock { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.nameRow { display: flex; flex-wrap: wrap; column-gap: 2px; min-width: 0; }
-.nameField { display: flex; min-width: 0; max-width: 100%; }
-.nameInput { field-sizing: content; width: auto; min-width: 5ch; max-width: 100%; font-size: 24px; font-weight: 680; letter-spacing: -0.02em; min-height: 40px; padding-block: 2px; }
+.nameRow { display: flex; flex-wrap: wrap; column-gap: 2px; min-width: 0; margin-inline: -6px; }
+/* The name fields are as wide as the name: an invisible copy of the text sizes the cell (works in every browser). */
+.nameField { display: inline-grid; align-items: center; min-width: 3ch; max-width: 100%; }
+.nameField::after { content: attr(data-value) " "; grid-area: 1 / 1; visibility: hidden; white-space: pre; overflow: hidden; padding: 2px 7px; }
+.nameField::after, .nameInput { font-size: 24px; font-weight: 680; letter-spacing: -0.02em; line-height: 1.45; }
+.nameInput { min-height: 40px; padding-block: 2px; }
+.nameField .nameInput { grid-area: 1 / 1; width: 0; min-width: 100%; margin-inline: 0; }
 .roleInput { font-size: 14.5px; color: var(--text-2); min-height: 30px; padding-block: 2px; }
 .appearances { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; color: var(--text-2); margin-top: calc(-1 * var(--s-2)); }
 .sceneChip { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; height: 26px; padding: 0 10px 0 4px; border-radius: var(--radius-full); background: var(--hover); color: var(--text); font-size: 12.5px; font-weight: 520; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: background var(--fast) var(--ease); }
@@ -87,7 +91,8 @@
 }
 @media (max-width: 600px) {
   .avatar-lg { width: 48px; height: 48px; font-size: 17px; }
-  .nameInput { font-size: 21px; min-height: 34px; }
+  .nameField::after, .nameInput { font-size: 21px; }
+  .nameInput { min-height: 34px; }
   .shortFields { grid-template-columns: minmax(0, 1fr); }
 }
 
@@ -96,10 +101,11 @@
 .tabPanel { min-width: 0; }
 .listButtons { display: flex; gap: var(--s-2); flex-wrap: wrap; width: 100%; }
 .listButtons > * { flex: 1 1 auto; }
-.nameWide { field-sizing: fixed; width: 100%; }
+.nameWide { margin-inline: -6px; width: calc(100% + 12px); }
 
 /* ---------- Create with AI preview ---------- */
 .createPreview { display: flex; flex-direction: column; gap: var(--s-3); }
+.createBack { align-self: flex-start; margin: -4px 0 0 -8px; }
 .previewTitle { font-size: 20px; }
 .previewList { display: flex; flex-direction: column; gap: var(--s-3); margin: 0; }
 .previewList div { display: flex; flex-direction: column; gap: 2px; }

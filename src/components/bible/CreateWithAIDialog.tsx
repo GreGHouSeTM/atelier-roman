@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { RotateCcw } from "lucide-react";
+import { ChevronLeft, RotateCcw } from "lucide-react";
 import { useLocale } from "@/components/Providers";
 import { AIButton, AutoTextarea, Dialog, Field } from "@/components/ui";
 import { AIErrorLine } from "@/components/bible/AIErrorLine";
@@ -47,7 +47,6 @@ export function CreateWithAIDialog<T>({ open, onClose, title, description, field
 
   const footer = proposal ? (
     <>
-      <button type="button" className="btn btn-ghost" onClick={() => setProposal(null)}>{tr("Modifier la description", "Edit the description", "Изменить описание")}</button>
       <AIButton busy={busy === "create"} onClick={generate}>{tr("Proposer autre chose", "Try something else", "Другой вариант")}</AIButton>
       <button type="button" className="btn btn-primary" disabled={Boolean(busy)} onClick={() => { onAdd(proposal); close(); }}>{addLabel}</button>
     </>
@@ -62,6 +61,9 @@ export function CreateWithAIDialog<T>({ open, onClose, title, description, field
     <Dialog open={open} onClose={close} title={title} description={proposal ? undefined : description} size="md" footer={footer}>
       {proposal ? (
         <div className={`${styles.createPreview} fade-in`} aria-live="polite">
+          <button type="button" className={`btn btn-ghost btn-sm ${styles.createBack}`} onClick={() => setProposal(null)}>
+            <ChevronLeft size={15} aria-hidden="true" />{tr("Modifier la description", "Edit the description", "Изменить описание")}
+          </button>
           {renderPreview(proposal)}
           {busy && <p className="caption row"><RotateCcw size={13} aria-hidden="true" />{tr("Nouvelle proposition en cours…", "New proposal on its way…", "Готовим новый вариант…")}</p>}
         </div>

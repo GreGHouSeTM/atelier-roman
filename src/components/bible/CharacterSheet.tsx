@@ -93,7 +93,7 @@ export function CharacterSheet({ character, isNew, projectId, appearances, onCha
             className={styles.nameRow}
             onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) commit(); }}
           >
-            <label className={styles.nameField}>
+            <label className={styles.nameField} data-value={first || tr("Prénom", "First name", "Имя")}>
               <span className="sr-only">{tr("Prénom", "First name", "Имя")}</span>
               <input
                 autoFocus={isNew}
@@ -106,7 +106,7 @@ export function CharacterSheet({ character, isNew, projectId, appearances, onCha
                 onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); commit(); } }}
               />
             </label>
-            <label className={styles.nameField}>
+            <label className={styles.nameField} data-value={last || tr("Nom", "Last name", "Фамилия")}>
               <span className="sr-only">{tr("Nom de famille", "Last name", "Фамилия")}</span>
               <input
                 id="character-lastName"

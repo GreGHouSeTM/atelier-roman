@@ -144,7 +144,7 @@ test.describe("Personnages", () => {
     await openCharacter(page);
     await page.locator("#character-firstName").fill("Élise");
     await page.locator("#character-firstName").press("Enter");
-    await page.getByRole("button", { name: "Renommer la fiche seulement" }).click();
+    await page.getByRole("button", { name: "La fiche seulement" }).click();
 
     await waitForSaved(page, (project) => project.characters[0].firstName === "Élise");
     let saved = await stored(page);
