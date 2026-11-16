@@ -3,7 +3,7 @@
 import { Target } from "lucide-react";
 import { useLocale } from "@/components/Providers";
 import { ProgressRing } from "@/components/ui";
-import { formatDate, formatNumber, localDateKey, readingMinutes, type ProjectStats } from "@/lib/text";
+import { formatDate, formatNumber, intlLocale, localDateKey, readingMinutes, type ProjectStats } from "@/lib/text";
 import type { BookProject } from "@/lib/types";
 import styles from "@/components/overview/Overview.module.css";
 
@@ -29,7 +29,9 @@ export function ProgressCard({ project, stats, onEditGoals }: { project: BookPro
   const deadline = project.goals?.deadline;
   const days = deadline ? daysUntil(deadline) : Number.NaN;
   const remaining = Math.max(0, stats.targetWords - stats.words);
-  const percent = Math.round(stats.progress * 100);
+  const rawPercent = stats.progress * 100;
+  // Below 10 %, one decimal keeps the first weeks of work visible (0,4 % rather than 0 %).
+  const percent = new Intl.NumberFormat(intlLocale(locale), { maximumFractionDigits: rawPercent > 0 && rawPercent < 10 ? 1 : 0 }).format(rawPercent);
 
   let deadlineLine = "";
   if (deadline && Number.isFinite(days)) {
