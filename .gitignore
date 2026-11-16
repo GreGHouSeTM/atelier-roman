@@ -20,3 +20,4 @@ exports/
 *.tsbuildinfo
 next-env.d.ts
 AGENTS.md
+.claude/
