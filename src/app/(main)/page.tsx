@@ -125,15 +125,15 @@ export default function LibraryPage() {
     const backedUp = status?.state !== "error" && status !== null;
     const title = project.title || tr("Sans titre", "Untitled", "Без названия");
     const ok = await confirm({
-      title: tr(`Supprimer « ${title} » ?`, `Delete “${title}”?`, `Удалить «${title}»?`),
+      title: tr(`Supprimer « ${title} » ?`, `Delete “${title}”?`, `Удалить «${title}»?`),
       description: backedUp
         ? tr(
-          "Le roman sera retiré de cette bibliothèque. Une copie reste dans les sauvegardes sur disque : vous pourrez le restaurer depuis Réglages › Sauvegardes.",
-          "The novel will be removed from this library. A copy remains in the disk backups: you can restore it from Settings › Backups.",
-          "Роман будет удалён из библиотеки. Копия останется в резервных копиях на диске: её можно восстановить в Настройки › Резервные копии.",
+          "Le roman sera retiré de cette bibliothèque. Une copie reste dans les sauvegardes sur disque : vous pourrez le restaurer depuis Réglages › Sauvegardes.",
+          "The novel will be removed from this library. A copy remains in the disk backups: you can restore it from Settings › Backups.",
+          "Роман будет удалён из библиотеки. Копия останется в резервных копиях на диске: её можно восстановить в Настройки › Резервные копии.",
         )
         : tr(
-          "Attention : la copie de sécurité sur disque n'a pas pu être mise à jour. Exportez d'abord une copie si vous souhaitez la garder.",
+          "Attention : la copie de sécurité sur disque n'a pas pu être mise à jour. Exportez d'abord une copie si vous souhaitez la garder.",
           "Warning: the safety copy on disk could not be updated. Export a copy first if you want to keep it.",
           "Внимание: копия на диске не обновлена. Сначала экспортируйте копию, если хотите её сохранить.",
         ),
@@ -296,7 +296,7 @@ export default function LibraryPage() {
               compact
               icon={<Search size={22} />}
               title={tr("Aucun roman ne correspond", "No matching novel", "Ничего не найдено")}
-              description={tr(`Aucun titre, genre ou auteur ne contient « ${query} ».`, `No title, genre or author contains “${query}”.`, `Ни одно название, жанр или автор не содержит «${query}».`)}
+              description={tr(`Aucun titre, genre ou auteur ne contient « ${query} ».`, `No title, genre or author contains “${query}”.`, `Ни одно название, жанр или автор не содержит «${query}».`)}
               actions={<button type="button" className="btn btn-secondary" onClick={() => setQuery("")}>{tr("Effacer la recherche", "Clear search", "Сбросить поиск")}</button>}
             />
           )}

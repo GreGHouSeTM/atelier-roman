@@ -82,7 +82,7 @@ export function AISettings() {
     const name = provider === "gemini" ? "Gemini" : "Groq";
     const other = provider === "gemini" ? settings?.groq : settings?.gemini;
     const ok = await confirm({
-      title: tr(`Supprimer la clé ${name} ?`, `Remove the ${name} key?`, `Удалить ключ ${name}?`),
+      title: tr(`Supprimer la clé ${name} ?`, `Remove the ${name} key?`, `Удалить ключ ${name}?`),
       description: other?.configured
         ? tr(`L'assistant utilisera alors uniquement ${provider === "gemini" ? "Groq" : "Gemini"}.`, `The assistant will then only use ${provider === "gemini" ? "Groq" : "Gemini"}.`, `Ассистент будет использовать только ${provider === "gemini" ? "Groq" : "Gemini"}.`)
         : tr("Sans clé, l'assistant et les outils d'IA ne fonctionneront plus jusqu'à ce que vous en ajoutiez une.", "Without a key, the assistant and AI tools stop working until you add one.", "Без ключа ассистент и инструменты ИИ не будут работать, пока вы не добавите ключ."),
@@ -122,9 +122,9 @@ export function AISettings() {
     switch (item.status) {
       case "valid": return { tone: "dot-success", text: tr(`Fonctionne${latency}.`, `Working${latency}.`, `Работает${latency}.`) };
       case "missing": return { tone: "", text: tr("Aucune clé enregistrée.", "No key saved.", "Ключ не сохранён.") };
-      case "invalid": return { tone: "dot-danger", text: tr("Clé refusée : vérifiez-la ou créez-en une nouvelle.", "Key rejected: check it or create a new one.", "Ключ отклонён: проверьте его или создайте новый.") };
-      case "limited": return { tone: "dot-warning", text: tr("Limite d'utilisation atteinte : réessayez dans quelques minutes.", "Usage limit reached: try again in a few minutes.", "Достигнут лимит: повторите через несколько минут.") };
-      case "configuration": return { tone: "dot-warning", text: tr("Modèle introuvable : vérifiez son nom dans « Avancé ».", "Model not found: check its name under “Advanced”.", "Модель не найдена: проверьте имя в разделе «Дополнительно».") };
+      case "invalid": return { tone: "dot-danger", text: tr("Clé refusée : vérifiez-la ou créez-en une nouvelle.", "Key rejected: check it or create a new one.", "Ключ отклонён: проверьте его или создайте новый.") };
+      case "limited": return { tone: "dot-warning", text: tr("Limite d'utilisation atteinte : réessayez dans quelques minutes.", "Usage limit reached: try again in a few minutes.", "Достигнут лимит: повторите через несколько минут.") };
+      case "configuration": return { tone: "dot-warning", text: tr("Modèle introuvable : vérifiez son nom dans « Avancé ».", "Model not found: check its name under “Advanced”.", "Модель не найдена: проверьте имя в разделе «Дополнительно».") };
       case "unavailable": return { tone: "dot-warning", text: tr("Service momentanément indisponible.", "Service temporarily unavailable.", "Сервис временно недоступен.") };
       default: return { tone: "dot-danger", text: tr("La connexion a échoué. Vérifiez votre connexion Internet.", "The connection failed. Check your Internet connection.", "Соединение не удалось. Проверьте подключение к Интернету.") };
     }

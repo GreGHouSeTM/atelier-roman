@@ -49,12 +49,12 @@ export function ManuscriptPreview({ fileName, parsed, language: detected, sugges
       ];
 
   const structureHint = structure === "draft"
-    ? tr("Tout le texte va dans le brouillon libre du Manuscrit ; vous le découperez en chapitres quand vous voudrez.", "All the text goes into the Manuscript's free draft; split it into chapters whenever you like.", "Весь текст попадёт в свободный черновик; разделите его на главы когда захотите.")
+    ? tr("Tout le texte va dans le brouillon libre du Manuscrit ; vous le découperez en chapitres quand vous voudrez.", "All the text goes into the Manuscript's free draft; split it into chapters whenever you like.", "Весь текст попадёт в свободный черновик; разделите его на главы когда захотите.")
     : structure === "single"
       ? parsed.sceneBreaks
-        ? tr("Aucun titre de chapitre trouvé : le texte forme un chapitre, découpé en scènes aux séparateurs (***).", "No chapter heading found: the text becomes one chapter, split into scenes at the separators (***).", "Заголовков глав нет: текст станет одной главой, разбитой на сцены по разделителям (***).")
-        : tr("Aucun titre de chapitre trouvé : le texte forme un seul chapitre.", "No chapter heading found: the text becomes a single chapter.", "Заголовков глав нет: текст станет одной главой.")
-      : tr("Chaque titre de chapitre ouvre un chapitre ; les séparateurs (***) découpent les scènes.", "Each chapter heading starts a chapter; separators (***) split scenes.", "Каждый заголовок начинает главу; разделители (***) делят сцены.");
+        ? tr("Aucun titre de chapitre trouvé : le texte forme un chapitre, découpé en scènes aux séparateurs (***).", "No chapter heading found: the text becomes one chapter, split into scenes at the separators (***).", "Заголовков глав нет: текст станет одной главой, разбитой на сцены по разделителям (***).")
+        : tr("Aucun titre de chapitre trouvé : le texte forme un seul chapitre.", "No chapter heading found: the text becomes a single chapter.", "Заголовков глав нет: текст станет одной главой.")
+      : tr("Chaque titre de chapitre ouvre un chapitre ; les séparateurs (***) découpent les scènes.", "Each chapter heading starts a chapter; separators (***) split scenes.", "Каждый заголовок начинает главу; разделители (***) делят сцены.");
 
   const sceneWord = (count: number) => tr(count > 1 ? "scènes" : "scène", count === 1 ? "scene" : "scenes", "сцен");
 

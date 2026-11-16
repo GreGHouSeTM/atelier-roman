@@ -28,14 +28,14 @@ export function BookCard({ project, onDuplicate, onExport, onDelete }: BookCardP
 
   return (
     <article className={styles.book} aria-label={title}>
-      <Link href={href} className={styles.coverLink} aria-label={tr(`Ouvrir « ${title} »`, `Open “${title}”`, `Открыть «${title}»`)}>
+      <Link href={href} className={styles.coverLink} aria-label={tr(`Ouvrir « ${title} »`, `Open “${title}”`, `Открыть «${title}»`)}>
         <BookCover project={project} untitled={untitled} />
       </Link>
       <div className={styles.meta}>
         <div className={styles.titleRow}>
           <Link href={href} className={`${styles.title} clamp-2`} title={title}>{title}</Link>
           <Menu
-            label={tr(`Actions pour « ${title} »`, `Actions for “${title}”`, `Действия для «${title}»`)}
+            label={tr(`Actions pour « ${title} »`, `Actions for “${title}”`, `Действия для «${title}»`)}
             trigger={<MoreHorizontal size={17} />}
             triggerClassName="btn btn-icon btn-sm btn-ghost"
             items={[

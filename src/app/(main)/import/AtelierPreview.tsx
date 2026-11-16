@@ -55,7 +55,7 @@ export function AtelierPreview({ fileName, projects, existing, busy, onCancel, o
                 {current && (
                   <select
                     className="select"
-                    aria-label={tr(`Que faire de « ${project.title} » ?`, `What to do with “${project.title}”?`, `Что сделать с «${project.title}»?`)}
+                    aria-label={tr(`Que faire de « ${project.title} » ?`, `What to do with “${project.title}”?`, `Что сделать с «${project.title}»?`)}
                     value={choice}
                     disabled={busy}
                     onChange={(event) => setChoices((map) => new Map(map).set(project.id, event.target.value as ConflictChoice))}
@@ -72,7 +72,7 @@ export function AtelierPreview({ fileName, projects, existing, busy, onCancel, o
       </div>
       {conflicts > 0 && (
         <p className="caption">{tr(
-          "« Importer comme copie » ajoute un roman à côté de l'existant. « Remplacer » garde d'abord la version actuelle dans les sauvegardes.",
+          "« Importer comme copie » ajoute un roman à côté de l'existant. « Remplacer » garde d'abord la version actuelle dans les sauvegardes.",
           "“Import as a copy” adds a novel next to the existing one. “Replace” first keeps the current version in the backups.",
           "«Как копию» добавляет роман рядом с существующим. «Заменить» сначала сохраняет текущую версию в резервных копиях.",
         )}</p>

@@ -34,7 +34,7 @@ export default function SettingsPage() {
     <div className="page page-narrow">
       <PageHeader
         title={tr("Réglages", "Settings", "Настройки")}
-        subtitle={tr("Les réglages de cet ordinateur : apparence, intelligence artificielle, sauvegardes et mises à jour.", "Settings for this computer: appearance, artificial intelligence, backups and updates.", "Настройки этого компьютера: оформление, ИИ, резервные копии и обновления.")}
+        subtitle={tr("Les réglages de cet ordinateur : apparence, intelligence artificielle, sauvegardes et mises à jour.", "Settings for this computer: appearance, artificial intelligence, backups and updates.", "Настройки этого компьютера: оформление, ИИ, резервные копии и обновления.")}
       />
       <nav className={styles.index} aria-label={tr("Sections des réglages", "Settings sections", "Разделы настроек")}>
         {sections.map((section) => <a key={section.id} href={`#${section.id}`} className={styles.indexLink}>{section.label}</a>)}

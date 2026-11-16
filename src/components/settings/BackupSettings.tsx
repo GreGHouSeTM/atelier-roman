@@ -127,11 +127,11 @@ export function BackupSettings() {
     const label = snapshotLabel(file);
     const ok = await confirm({
       title: current
-        ? tr("Remplacer la version actuelle ?", "Replace the current version?", "Заменить текущую версию?")
-        : tr("Restaurer ce roman ?", "Restore this novel?", "Восстановить роман?"),
+        ? tr("Remplacer la version actuelle ?", "Replace the current version?", "Заменить текущую версию?")
+        : tr("Restaurer ce roman ?", "Restore this novel?", "Восстановить роман?"),
       description: current
         ? tr(
-          `« ${current.title || "Sans titre"} » (${formatNumber(current.wordCount, locale)} mots, modifié ${formatRelativeTime(current.updatedAt, locale)}) sera remplacé par la version du ${label}. La version actuelle est d'abord gardée dans les sauvegardes : vous pourrez y revenir.`,
+          `« ${current.title || "Sans titre"} » (${formatNumber(current.wordCount, locale)} mots, modifié ${formatRelativeTime(current.updatedAt, locale)}) sera remplacé par la version du ${label}. La version actuelle est d'abord gardée dans les sauvegardes : vous pourrez y revenir.`,
           `“${current.title || "Untitled"}” (${formatNumber(current.wordCount, locale)} words, modified ${formatRelativeTime(current.updatedAt, locale)}) will be replaced by the version from ${label}. The current version is kept in the backups first, so you can go back to it.`,
           `«${current.title || "Без названия"}» (${formatNumber(current.wordCount, locale)} слов, изменён ${formatRelativeTime(current.updatedAt, locale)}) будет заменён версией от ${label}. Текущая версия сначала сохраняется в резервных копиях.`,
         )
@@ -151,7 +151,7 @@ export function BackupSettings() {
       setOpen(null);
       await refresh();
     } catch {
-      toast(tr("La version actuelle n'a pas pu être mise à l'abri : rien n'a été remplacé.", "The current version could not be kept safe: nothing was replaced.", "Не удалось сохранить текущую версию: ничего не заменено."), { tone: "error" });
+      toast(tr("La version actuelle n'a pas pu être mise à l'abri : rien n'a été remplacé.", "The current version could not be kept safe: nothing was replaced.", "Не удалось сохранить текущую версию: ничего не заменено."), { tone: "error" });
     } finally {
       setBusyFile("");
     }
@@ -194,9 +194,9 @@ export function BackupSettings() {
         <SettingsRow
           label={tr("Conservation par le navigateur", "Browser storage", "Хранение в браузере")}
           description={persistence === "persisted"
-            ? tr("Protégée : le navigateur ne supprimera pas vos romans pour libérer de la place.", "Protected: the browser will not delete your novels to free space.", "Защищено: браузер не удалит романы ради места.")
+            ? tr("Protégée : le navigateur ne supprimera pas vos romans pour libérer de la place.", "Protected: the browser will not delete your novels to free space.", "Защищено: браузер не удалит романы ради места.")
             : persistence === "not-persisted"
-              ? tr("Non protégée : en manque de place, le navigateur pourrait effacer vos romans. Les sauvegardes sur disque permettent alors de les restaurer.", "Not protected: when short on space, the browser could erase your novels. Disk backups can then restore them.", "Не защищено: при нехватке места браузер может стереть романы. Их можно восстановить с диска.")
+              ? tr("Non protégée : en manque de place, le navigateur pourrait effacer vos romans. Les sauvegardes sur disque permettent alors de les restaurer.", "Not protected: when short on space, the browser could erase your novels. Disk backups can then restore them.", "Не защищено: при нехватке места браузер может стереть романы. Их можно восстановить с диска.")
               : persistence === "unsupported" ? tr("Ce navigateur ne permet pas de la vérifier.", "This browser cannot report it.", "Браузер не сообщает об этом.") : undefined}
         >
           {persistence === "not-persisted" && <button type="button" className="btn btn-sm btn-secondary" onClick={() => void requestPersistence()}>{tr("Protéger", "Protect", "Защитить")}</button>}
@@ -204,6 +204,7 @@ export function BackupSettings() {
         </SettingsRow>
       </SettingsGroup>
 
+      <h3 className={`eyebrow ${styles.groupTitle}`}>{tr("Romans sauvegardés", "Backed-up novels", "Сохранённые романы")}</h3>
       <SettingsGroup label={tr("Romans sauvegardés", "Backed-up novels", "Сохранённые романы")}>
         {listing && !listing.projects.length && (
           <SettingsBlock><p className="caption">{tr("Aucun roman sauvegardé pour l'instant. La première copie est faite quelques secondes après chaque modification.", "No novel backed up yet. The first copy is made a few seconds after each change.", "Пока нет копий. Первая копия создаётся через несколько секунд после изменения.")}</p></SettingsBlock>
@@ -248,7 +249,7 @@ export function BackupSettings() {
         onClose={() => setOpen(null)}
         size="md"
         title={open?.title || tr("Sans titre", "Untitled", "Без названия")}
-        description={tr("Choisissez une version. « Restaurer une copie » ajoute un nouveau roman sans rien toucher ; « Remplacer » met cette version à la place de l'actuelle.", "Choose a version. “Restore a copy” adds a new novel and changes nothing else; “Replace” puts this version in place of the current one.", "Выберите версию. «Восстановить копию» добавляет новый роман; «Заменить» ставит эту версию вместо текущей.")}
+        description={tr("Choisissez une version. « Restaurer une copie » ajoute un nouveau roman sans rien toucher ; « Remplacer » met cette version à la place de l'actuelle.", "Choose a version. “Restore a copy” adds a new novel and changes nothing else; “Replace” puts this version in place of the current one.", "Выберите версию. «Восстановить копию» добавляет новый роман; «Заменить» ставит эту версию вместо текущей.")}
         locked={Boolean(busyFile)}
       >
         {open && (

@@ -46,7 +46,7 @@ export function ProjectPreview({ fileName, project, busy, onCancel, onCreate }: 
       <aside className={styles.side}>
         <div className="card stack">
           <p className="caption">{tr(
-            `Un nouveau roman complet sera créé : brief, ${project.characters.length} personnage(s), ${project.locations.length} lieu(x), plan et ${formatNumber(words, locale)} mots de texte.`,
+            `Un nouveau roman complet sera créé : brief, ${project.characters.length} personnage(s), ${project.locations.length} lieu(x), plan et ${formatNumber(words, locale)} mots de texte.`,
             `A complete new novel will be created: brief, ${project.characters.length} character(s), ${project.locations.length} place(s), outline and ${formatNumber(words, locale)} words of text.`,
             `Будет создан новый роман: замысел, персонажей: ${project.characters.length}, мест: ${project.locations.length}, план и ${formatNumber(words, locale)} слов текста.`,
           )}</p>

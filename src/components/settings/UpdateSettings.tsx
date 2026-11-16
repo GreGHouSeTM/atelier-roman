@@ -28,7 +28,7 @@ function errorText(code: string, tr: Tr): string {
   if (code.startsWith("UPDATE_DOWNLOAD_FAILED")) return tr("Le téléchargement depuis GitHub a échoué. Vérifiez votre connexion et la permission Contents du jeton.", "The download from GitHub failed. Check your connection and the token's Contents permission.", "Загрузка с GitHub не удалась. Проверьте подключение и разрешение Contents.");
   if (code.startsWith("UPDATE_ARCHIVE")) return tr("L'archive reçue ne contient pas une version valide. Rien n'a été modifié.", "The downloaded archive is not a valid version. Nothing was changed.", "Загруженный архив повреждён. Ничего не изменено.");
   if (code === "UPDATE_RESTART_TIMEOUT") return tr(
-    "L'application n'a pas confirmé son redémarrage après 15 minutes. Ne relancez pas l'installation tout de suite : consultez le journal %APPDATA%\\AtelierRoman\\Logs\\update-latest.log (ainsi que bootstrap-latest.log et powershell-error-latest.log), puis relancez Atelier Roman avec START-WINDOWS.bat.",
+    "L'application n'a pas confirmé son redémarrage après 15 minutes. Ne relancez pas l'installation tout de suite : consultez le journal %APPDATA%\\AtelierRoman\\Logs\\update-latest.log (ainsi que bootstrap-latest.log et powershell-error-latest.log), puis relancez Atelier Roman avec START-WINDOWS.bat.",
     "The app did not confirm its restart after 15 minutes. Do not start another update yet: check %APPDATA%\\AtelierRoman\\Logs\\update-latest.log (and bootstrap-latest.log, powershell-error-latest.log), then restart Atelier Roman with START-WINDOWS.bat.",
     "Приложение не подтвердило перезапуск за 15 минут. Не запускайте обновление снова: проверьте журнал %APPDATA%\\AtelierRoman\\Logs\\update-latest.log (а также bootstrap-latest.log и powershell-error-latest.log), затем запустите START-WINDOWS.bat.",
   );
@@ -90,7 +90,7 @@ export function UpdateSettings({ version }: { version: string }) {
 
   async function forgetToken() {
     const ok = await confirm({
-      title: tr("Retirer l'accès GitHub ?", "Remove GitHub access?", "Удалить доступ GitHub?"),
+      title: tr("Retirer l'accès GitHub ?", "Remove GitHub access?", "Удалить доступ GitHub?"),
       description: tr("Atelier Roman ne pourra plus rechercher de mise à jour jusqu'à ce que vous ajoutiez un nouveau jeton.", "Atelier Roman will not be able to check for updates until you add a new token.", "Atelier Roman не сможет проверять обновления, пока вы не добавите новый токен."),
       confirmLabel: tr("Retirer l'accès", "Remove access", "Удалить доступ"),
       destructive: true,
@@ -108,7 +108,7 @@ export function UpdateSettings({ version }: { version: string }) {
   async function install() {
     if (!status?.latestVersion) return;
     const ok = await confirm({
-      title: tr(`Installer la version ${status.latestVersion} ?`, `Install version ${status.latestVersion}?`, `Установить версию ${status.latestVersion}?`),
+      title: tr(`Installer la version ${status.latestVersion} ?`, `Install version ${status.latestVersion}?`, `Установить версию ${status.latestVersion}?`),
       description: tr(
         "Atelier Roman va s'arrêter quelques minutes, installer la nouvelle version, la préparer puis redémarrer. Vos romans, vos sauvegardes et vos clés d'IA sont conservés.",
         "Atelier Roman will stop for a few minutes, install and prepare the new version, then restart. Your novels, backups and AI keys are kept.",
@@ -139,7 +139,7 @@ export function UpdateSettings({ version }: { version: string }) {
   const stepText = step === 1
     ? tr("Téléchargement et préparation de la mise à jour…", "Downloading and preparing the update…", "Загрузка и подготовка обновления…")
     : step === 2
-      ? tr("Les fichiers sont prêts. Atelier Roman redémarre ; la page se rechargera toute seule.", "Files are ready. Atelier Roman is restarting; the page will reload by itself.", "Файлы готовы. Atelier Roman перезапускается; страница обновится сама.")
+      ? tr("Les fichiers sont prêts. Atelier Roman redémarre ; la page se rechargera toute seule.", "Files are ready. Atelier Roman is restarting; the page will reload by itself.", "Файлы готовы. Atelier Roman перезапускается; страница обновится сама.")
       : tr("Mise à jour installée. Rechargement…", "Update installed. Reloading…", "Обновление установлено. Перезагрузка…");
 
   return (
@@ -198,7 +198,7 @@ export function UpdateSettings({ version }: { version: string }) {
           <div className={styles.disclosureBody}>
             <p className="caption">
               {tr(
-                "Le dépôt de l'application est privé. Créez une fois un jeton d'accès « fine-grained » limité au dépôt GreGHouSeTM/atelier-roman, avec la seule permission Contents en lecture. Il est chiffré par Windows pour votre compte, hors du dossier de l'application, et n'est jamais réaffiché.",
+                "Le dépôt de l'application est privé. Créez une fois un jeton d'accès « fine-grained » limité au dépôt GreGHouSeTM/atelier-roman, avec la seule permission Contents en lecture. Il est chiffré par Windows pour votre compte, hors du dossier de l'application, et n'est jamais réaffiché.",
                 "The application repository is private. Create once a fine-grained access token limited to the GreGHouSeTM/atelier-roman repository, with read-only Contents permission only. Windows encrypts it for your account, outside the application folder, and it is never shown again.",
                 "Репозиторий приложения приватный. Один раз создайте токен с детальными правами только для GreGHouSeTM/atelier-roman и разрешением Contents (только чтение). Windows шифрует его для вашей учётной записи вне папки приложения; он больше не показывается.",
               )}

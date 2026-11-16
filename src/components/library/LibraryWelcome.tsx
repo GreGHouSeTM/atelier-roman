@@ -17,7 +17,7 @@ export function LibraryWelcome({ restorable, onRestore }: { restorable: number; 
       </div>
       <h2 id="welcome-title">{tr("Bienvenue dans votre atelier", "Welcome to your workshop", "Добро пожаловать в мастерскую")}</h2>
       <p>{tr(
-        "Atelier Roman vous accompagne de l'idée au livre terminé : préparer l'histoire, construire le plan, écrire avec un assistant qui connaît tout votre roman, réviser, puis publier en EPUB.",
+        "Atelier Roman vous accompagne de l'idée au livre terminé : préparer l'histoire, construire le plan, écrire avec un assistant qui connaît tout votre roman, réviser, puis publier en EPUB.",
         "Atelier Roman takes you from idea to finished book: prepare the story, build the outline, write with an assistant that knows your whole novel, revise, then publish as EPUB.",
         "Atelier Roman ведёт от идеи до готовой книги: подготовьте историю, постройте план, пишите с ассистентом, который знает весь роман, редактируйте и публикуйте в EPUB.",
       )}</p>

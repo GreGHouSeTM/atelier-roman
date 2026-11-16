@@ -94,7 +94,7 @@ export function RestoreDialog({ open, entries, directory, onClose, onRestored }:
     >
       {failed.length > 0 && (
         <Banner tone="error">
-          {tr(`Impossible de lire : ${failed.join(", ")}.`, `Could not read: ${failed.join(", ")}.`, `Не удалось прочитать: ${failed.join(", ")}.`)}
+          {tr(`Impossible de lire : ${failed.join(", ")}.`, `Could not read: ${failed.join(", ")}.`, `Не удалось прочитать: ${failed.join(", ")}.`)}
         </Banner>
       )}
       <div className={styles.restoreList}>
@@ -110,7 +110,7 @@ export function RestoreDialog({ open, entries, directory, onClose, onRestored }:
           </label>
         ))}
       </div>
-      {directory && <p className="caption">{tr("Dossier des sauvegardes :", "Backup folder:", "Папка копий:")} <span className="tabular">{directory}</span></p>}
+      {directory && <p className="caption">{tr("Dossier des sauvegardes :", "Backup folder:", "Папка копий:")} <span className="tabular">{directory}</span></p>}
     </Dialog>
   );
 }
