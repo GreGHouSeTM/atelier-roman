@@ -26,27 +26,29 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
 
       - name: Install dependencies
-        run: npm install --no-audit --no-fund
-
-      - name: Install Chromium for browser tests
-        run: npx playwright install --with-deps chromium
+        run: npm ci --no-audit --no-fund
 
       - name: TypeScript check
         run: npm run typecheck
 
       - name: Production build
         run: npm run build
-        env:
-          GEMINI_API_KEY: ci-placeholder-not-a-real-key
 
-      - name: Browser end-to-end tests
+      - name: Install Chromium for browser tests
+        run: npx playwright install --with-deps chromium
+
+      # The tests start `next start` on the production build, with the built-in mock AI
+      # (AI_PROVIDER=mock, set by playwright.config.ts): no key and no network needed.
+      - name: Browser end-to-end tests (production build, mock AI)
         run: npm run test:e2e
         env:
           CI: true
-          AI_PROVIDER: auto
-          GEMINI_API_KEY: ci-placeholder-not-a-real-key
+          E2E_PROD: 1
+          ATELIER_BACKUP_DIR: ${{ runner.temp }}/atelier-backups
+          ATELIER_ENV_FILE: ${{ runner.temp }}/atelier-env.local
 
       - name: Upload browser report and screenshots
         if: always()

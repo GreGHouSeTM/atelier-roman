@@ -742,7 +742,8 @@ export type ImportCandidate =
 export const IMPORT_ACCEPT = ".txt,.md,.markdown,.docx,.json,text/plain,text/markdown,application/json,application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
 function titleFromFileName(name: string): string {
-  return name.replace(/\.(atelier\.)?(json|txt|md|markdown|docx)$/i, "").replace(/[-_]+/g, " ").replace(/\s+/g, " ").trim();
+  const title = name.replace(/\.(atelier\.)?(json|txt|md|markdown|docx)$/i, "").replace(/[-_]+/g, " ").replace(/\s+/g, " ").trim();
+  return title.charAt(0).toLocaleUpperCase() + title.slice(1);
 }
 
 function atelierProjects(root: JsonObject): BookProject[] | null {

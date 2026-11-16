@@ -152,7 +152,7 @@ test.describe("import", () => {
     await seedProjects(page, []);
     await page.goto("/import");
     await page.locator('input[type="file"]').setInputFiles({ name: "mon-manuscrit.txt", mimeType: "text/plain", buffer: Buffer.from(manuscript, "utf8") });
-    await expect(page.getByLabel("Titre du roman")).toHaveValue("mon manuscrit");
+    await expect(page.getByLabel("Titre du roman")).toHaveValue("Mon manuscrit");
     await expect(page.getByRole("tab", { name: "2 chapitres détectés" })).toHaveAttribute("aria-selected", "true");
     await expect(page.getByText("Le train ralentit dans la nuit.", { exact: false }).first()).toBeVisible();
     await expect(page.getByLabel("Langue du livre")).toHaveValue("Français");
