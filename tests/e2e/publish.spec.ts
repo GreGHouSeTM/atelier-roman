@@ -1,10 +1,11 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Download, type Page } from "@playwright/test";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import JSZip from "jszip";
-import { sampleProject } from "./fixture";
+import { SAMPLE_ID, sampleProject } from "./fixture";
+import { hasHorizontalOverflow, readProject, seedProjects } from "./helpers";
 import { smartTypography } from "../../src/lib/export/typography";
 import { parseText } from "../../src/lib/export/markup";
 import { collectBook } from "../../src/lib/export/book";
@@ -165,7 +166,7 @@ test.describe("book engine", () => {
       } catch {
         // Non-zero exit when there are errors: the report says which.
       }
-      const report = JSON.parse(await import("node:fs").then((fs) => fs.readFileSync(json, "utf8"))) as { messages: Array<{ severity: string; ID: string; message: string; locations: Array<{ path: string; line: number }> }> };
+      const report = JSON.parse(readFileSync(json, "utf8")) as { messages: Array<{ severity: string; ID: string; message: string; locations: Array<{ path: string; line: number }> }> };
       const problems = report.messages.filter((message) => message.severity !== "INFO" && message.severity !== "USAGE")
         .map((message) => `${message.severity} ${message.ID} ${message.message} @ ${message.locations.map((location) => `${location.path}:${location.line}`).join(", ")}`);
       expect(problems).toEqual([]);
@@ -196,5 +197,212 @@ test.describe("other formats", () => {
     const text = toPlainText(book);
     expect(text).toContain("La page arrachée");
     expect(text).not.toContain("Marée basse");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// The Book screen, in the browser.
+// ---------------------------------------------------------------------------
+
+const PUBLISH = `/projects/${SAMPLE_ID}/publish`;
+
+async function openPublish(page: Page, project: BookProject = sampleProject()) {
+  await seedProjects(page, [project]);
+  await page.goto(PUBLISH);
+  await expect(page.getByRole("heading", { name: "Livre", exact: true })).toBeVisible();
+}
+
+async function waitForSave(page: Page) {
+  await expect(page.locator(".sidebar-save")).toContainText("Enregistré", { timeout: 10_000 });
+}
+
+async function downloadBytes(download: Download): Promise<Buffer> {
+  const file = await download.path();
+  return readFileSync(file);
+}
+
+async function allProjects(page: Page): Promise<BookProject[]> {
+  return page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open("atelier-roman");
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const items = await new Promise<unknown[]>((resolve, reject) => {
+      const request = db.transaction("projects").objectStore("projects").getAll();
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    db.close();
+    return items as BookProject[];
+  });
+}
+
+test.describe("Book screen", () => {
+  test("settings are saved automatically and survive a reload", async ({ page }) => {
+    await openPublish(page);
+    await page.getByRole("textbox", { name: /^Auteur/ }).fill("Jeanne Martin");
+    await page.getByRole("textbox", { name: /^ISBN/ }).fill("978-2-07-036822-8");
+    await expect(page.getByText("ISBN valide.")).toBeVisible();
+    await page.getByLabel("Dédicace").fill("À mon père.");
+    await page.getByRole("radio", { name: /Moderne/ }).click();
+    await page.getByRole("tab", { name: "Titre", exact: true }).click();
+    await waitForSave(page);
+    await page.reload();
+    await expect(page.getByRole("textbox", { name: /^Auteur/ })).toHaveValue("Jeanne Martin");
+    await expect(page.getByLabel("Dédicace")).toHaveValue("À mon père.");
+    await expect(page.getByRole("radio", { name: /Moderne/ })).toHaveAttribute("aria-checked", "true");
+    const saved = await readProject(page, SAMPLE_ID);
+    expect(saved?.publication).toMatchObject({ author: "Jeanne Martin", isbn: "978-2-07-036822-8", dedication: "À mon père.", theme: "moderne", chapterHeading: "title" });
+  });
+
+  test("an invalid ISBN is flagged but never blocks", async ({ page }) => {
+    await openPublish(page);
+    await page.getByRole("textbox", { name: /^ISBN/ }).fill("978-2-07-036822-9");
+    await expect(page.getByText("Cet ISBN n’est pas valide")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Exporter en EPUB" })).toBeEnabled();
+  });
+
+  test("the EPUB download is a structurally valid book", async ({ page }) => {
+    await openPublish(page, sampleProject({ publication: { author: "Jeanne Martin", isbn: "978-2-07-036822-8", dedication: "À mon père." } }));
+    const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Exporter en EPUB" }).click()]);
+    expect(download.suggestedFilename()).toBe("le-dernier-signal.epub");
+    await expect(page.getByText("Livre exporté")).toBeVisible();
+    const bytes = await downloadBytes(download);
+
+    // mimetype: first entry, stored (compression method 0), no extra field.
+    expect(bytes.readUInt32LE(0)).toBe(0x04034b50);
+    expect(bytes.readUInt16LE(8)).toBe(0);
+    expect(bytes.readUInt16LE(28)).toBe(0);
+    expect(bytes.subarray(30, 38).toString("ascii")).toBe("mimetype");
+    expect(bytes.subarray(38, 58).toString("ascii")).toBe("application/epub+zip");
+
+    const zip = await JSZip.loadAsync(bytes);
+    const opf = await zip.file("OEBPS/content.opf")!.async("string");
+    expect(opf).toContain("<dc:creator id=\"creator\">Jeanne Martin</dc:creator>");
+    expect(opf).toContain("<dc:title id=\"title\">Le dernier signal</dc:title>");
+    expect(opf).toContain("urn:isbn:9782070368228");
+    expect(opf).toContain("properties=\"cover-image\"");
+
+    const nav = await zip.file("OEBPS/nav.xhtml")!.async("string");
+    expect(nav).toContain("La voix");
+    expect(nav).toContain("La page arrachée");
+    expect(nav).not.toContain("Marée basse");
+
+    const cover = await zip.file("OEBPS/images/cover.jpg")!.async("uint8array");
+    expect(cover.length).toBeGreaterThan(20_000);
+    expect([cover[0], cover[1]]).toEqual([0xff, 0xd8]);
+
+    // Every XHTML (and XML) file parses as XML in the browser's strict parser.
+    const documents: Array<[string, string]> = [];
+    for (const name of Object.keys(zip.files).filter((file) => /\.(xhtml|opf|ncx|xml)$/.test(file))) {
+      documents.push([name, await zip.file(name)!.async("string")]);
+    }
+    expect(documents.length).toBeGreaterThan(8);
+    const failures = await page.evaluate((items) => items.filter(([, source]) => {
+      const parsed = new DOMParser().parseFromString(source, "application/xml");
+      return parsed.getElementsByTagName("parsererror").length > 0;
+    }).map(([name]) => name), documents);
+    expect(failures).toEqual([]);
+  });
+
+  test("Word, Markdown and plain text downloads carry the chapters", async ({ page }) => {
+    await openPublish(page);
+    for (const [item, extension] of [["Word (.docx)", "docx"], ["Markdown", "md"], ["Texte brut", "txt"]] as const) {
+      await page.getByRole("button", { name: "Autres formats" }).click();
+      const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("menuitem", { name: item }).click()]);
+      expect(download.suggestedFilename()).toBe(`le-dernier-signal.${extension}`);
+      const bytes = await downloadBytes(download);
+      expect(bytes.length).toBeGreaterThan(500);
+      const text = extension === "docx" ? await (await JSZip.loadAsync(bytes)).file("word/document.xml")!.async("string") : bytes.toString("utf8");
+      expect(text).toContain("La voix");
+      expect(text).toContain("La page arrachée");
+    }
+  });
+
+  test("the print edition opens in a new window", async ({ page }) => {
+    await openPublish(page);
+    await page.getByRole("button", { name: "Autres formats" }).click();
+    const [popup] = await Promise.all([page.waitForEvent("popup"), page.getByRole("menuitem", { name: "PDF pour impression" }).click()]);
+    await popup.waitForLoadState();
+    await expect(popup.locator("h2").first()).toContainText("La voix");
+    const css = await popup.locator("style").first().textContent();
+    expect(css).toContain("@page");
+    expect(css).toContain("counter(page)");
+    await popup.close();
+  });
+
+  test("switching the cover template changes the preview", async ({ page }) => {
+    await openPublish(page);
+    const frame = page.locator("iframe[data-page='cover']");
+    await expect(frame).toHaveAttribute("srcdoc", /data:image\/jpeg/);
+    const before = await frame.getAttribute("srcdoc");
+    await page.getByRole("radio", { name: "Polar", exact: true }).click();
+    await expect.poll(async () => (await frame.getAttribute("srcdoc")) !== before, { timeout: 10_000 }).toBe(true);
+    await waitForSave(page);
+    expect((await readProject(page, SAMPLE_ID))?.publication?.cover?.template).toBe("polar");
+  });
+
+  test("the preview pages through the real book", async ({ page }) => {
+    await openPublish(page);
+    await page.getByLabel("Page affichée").selectOption("chapter-1");
+    const reader = page.frameLocator("iframe[data-page='chapter-1']");
+    await expect(reader.locator("h2")).toContainText("La voix");
+    await expect(reader.locator(".scene-break")).toHaveCount(1);
+    await page.getByRole("tab", { name: "Nuit" }).click();
+    await page.getByRole("button", { name: "Page suivante" }).click();
+    await expect(page.frameLocator("iframe[data-page='chapter-2']").locator("h2")).toContainText("La page arrachée");
+  });
+
+  test("the back-cover copy is proposed by the AI and only used once accepted", async ({ page }) => {
+    await openPublish(page);
+    await page.getByRole("button", { name: "Rédiger avec l’IA" }).click();
+    const proposal = page.getByRole("region", { name: "Proposition de l’IA" });
+    await expect(proposal).toContainText("Port-Brume");
+    expect((await readProject(page, SAMPLE_ID))?.publication?.description).toBeFalsy();
+    await proposal.getByRole("button", { name: "Utiliser ce texte" }).click();
+    await expect(page.getByRole("textbox", { name: "Texte", exact: true })).toHaveValue(/Port-Brume/);
+    await waitForSave(page);
+    const saved = await readProject(page, SAMPLE_ID);
+    expect(saved?.publication?.description).toContain("Port-Brume");
+    expect(saved?.publication?.keywords).toContain("thriller");
+  });
+
+  test("translating creates an independent copy and leaves the original untouched", async ({ page }) => {
+    await openPublish(page);
+    const original = await readProject(page, SAMPLE_ID);
+    await page.getByRole("button", { name: "Traduire le livre…" }).click();
+    const dialog = page.getByRole("dialog", { name: "Traduire le livre" });
+    await expect(dialog.getByText("L’original n’est pas modifié")).toBeVisible();
+    await dialog.getByRole("tab", { name: "Autre…" }).click();
+    await dialog.getByRole("textbox", { name: /^Langue/ }).fill("Español");
+    await dialog.getByRole("button", { name: "Créer la copie traduite" }).click();
+    await expect(dialog.getByRole("link", { name: "Ouvrir la copie" })).toBeVisible({ timeout: 30_000 });
+
+    const projects = await allProjects(page);
+    expect(projects).toHaveLength(2);
+    const copy = projects.find((item) => item.id !== SAMPLE_ID)!;
+    expect(copy.storyLanguage).toBe("Español");
+    expect(copy.chapters[0].scenes[0].text).toBeTruthy();
+    expect(copy.publication?.isbn || "").toBe("");
+    const after = projects.find((item) => item.id === SAMPLE_ID)!;
+    expect(after.storyLanguage).toBe(original?.storyLanguage);
+    expect(after.chapters).toEqual(original?.chapters);
+
+    await dialog.getByRole("link", { name: "Ouvrir la copie" }).click();
+    await expect(page).toHaveURL(new RegExp(`/projects/${copy.id}$`));
+  });
+
+  test("an empty novel shows the way to the manuscript", async ({ page }) => {
+    await openPublish(page, sampleProject({ chapters: [], manuscript: "" }));
+    await expect(page.getByText("Le livre prendra forme ici")).toBeVisible();
+    await expect(page.getByRole("link", { name: "Ouvrir le manuscrit" })).toHaveAttribute("href", `/projects/${SAMPLE_ID}/write`);
+  });
+
+  test("no horizontal overflow on a phone", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openPublish(page, sampleProject({ title: "Un titre de roman extraordinairement long pour vérifier que rien ne déborde jamais" }));
+    await page.waitForTimeout(500);
+    expect(await hasHorizontalOverflow(page)).toBe(false);
   });
 });

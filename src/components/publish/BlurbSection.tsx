@@ -56,14 +56,16 @@ export function BlurbSection() {
 
   return (
     <SettingsSection id="blurb" title={tr("Quatrième de couverture", "Back-cover copy", "Аннотация")} description={tr("Le texte qui donne envie de lire le livre. Il sert aussi de description dans les librairies en ligne.", "The text that makes people want to read the book. It is also the description in online bookshops.", "Текст, который вызывает желание прочесть книгу. Он же — описание в интернет-магазинах.")}>
-      <Field
-        label={tr("Texte", "Text", "Текст")}
-        accessory={busy
-          ? <button type="button" className="btn btn-ghost btn-sm" onClick={() => controller.current?.abort()}>{tr("Arrêter", "Stop", "Остановить")}</button>
-          : <AIButton size="sm" onClick={() => void generate()}>{tr("Rédiger avec l’IA", "Write with AI", "Написать с ИИ")}</AIButton>}
-      >
-        <AutoTextarea minRows={4} value={publication.description || ""} onChange={(event) => set({ description: event.target.value })} placeholder={tr("Port-Brume, Bretagne. Dix ans après…", "A small harbour town. Ten years after…", "Маленький порт. Десять лет спустя…")} aria-busy={busy} />
-      </Field>
+      {/* Not a <Field>: its accessory sits inside the <label>, which would rename the AI button "Texte". */}
+      <div className="field">
+        <div className="field-label">
+          <label htmlFor="publish-description">{tr("Texte", "Text", "Текст")}</label>
+          {busy
+            ? <button type="button" className="btn btn-ghost btn-sm" onClick={() => controller.current?.abort()}>{tr("Arrêter", "Stop", "Остановить")}</button>
+            : <AIButton size="sm" onClick={() => void generate()}>{tr("Rédiger avec l’IA", "Write with AI", "Написать с ИИ")}</AIButton>}
+        </div>
+        <AutoTextarea id="publish-description" minRows={4} value={publication.description || ""} onChange={(event) => set({ description: event.target.value })} placeholder={tr("Port-Brume, Bretagne. Dix ans après…", "A small harbour town. Ten years after…", "Маленький порт. Десять лет спустя…")} aria-busy={busy} />
+      </div>
       {busy && <p className="caption" aria-live="polite">{tr("L’IA relit le roman et rédige une proposition…", "The AI is reading the novel and drafting a proposal…", "ИИ перечитывает роман и пишет предложение…")}</p>}
       {error && (
         <Banner tone="error" actions={setupNeeded ? <Link href="/settings#ai" className="btn btn-secondary btn-sm">{tr("Ouvrir les réglages", "Open settings", "Открыть настройки")}</Link> : undefined}>{error}</Banner>
