@@ -176,6 +176,49 @@ test("a chapter can be dragged to a new position", async ({ page }) => {
   expect(project?.chapters.map((chapter) => chapter.id)).toEqual(["chapter-3", "chapter-1", "chapter-2"]);
 });
 
+async function dragTo(page: Page, handleName: string, target: string, offsetY = 0) {
+  const from = await page.getByRole("button", { name: handleName, exact: true }).boundingBox();
+  const to = await page.locator(target).first().boundingBox();
+  if (!from || !to) throw new Error(`cannot drag ${handleName} to ${target}`);
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(from.x + from.width / 2 + 5, from.y + 10, { steps: 3 });
+  await page.mouse.move(to.x + 200, to.y + to.height / 2 + offsetY, { steps: 15 });
+  await page.mouse.move(to.x + 202, to.y + to.height / 2 + offsetY + 1, { steps: 2 });
+  await page.mouse.up();
+}
+
+test("scenes can be dragged into another chapter, including an empty one", async ({ page }) => {
+  const project = sampleProject();
+  project.chapters.push({ id: "chapter-4", number: 4, title: "Vide", summary: "", objective: "", turningPoint: "", wordTarget: 3000, status: "planned", scenes: [] });
+  await seedProjects(page, [project]);
+  await page.goto(PLAN);
+
+  await dragTo(page, "Déplacer la scène 1.1", '[data-scene-id="scene-4"]');
+  await expect(page.locator('[data-chapter-id="chapter-2"] [data-scene-id="scene-1"]')).toBeVisible();
+  await dragTo(page, "Déplacer la scène 1.1", '[data-chapter-id="chapter-4"]');
+  await expect(page.locator('[data-chapter-id="chapter-4"] [data-scene-id="scene-2"]')).toBeVisible();
+
+  await saved(page);
+  await page.reload();
+  const stored = await readProject(page, SAMPLE_ID) as BookProject;
+  expect(stored.chapters[0].scenes).toHaveLength(0);
+  expect(stored.chapters[1].scenes.map((scene) => scene.id).sort()).toEqual(["scene-1", "scene-3", "scene-4"]);
+  expect(stored.chapters[3].scenes.map((scene) => scene.id)).toEqual(["scene-2"]);
+  expect(stored.chapters[1].scenes.find((scene) => scene.id === "scene-1")?.text).toContain("Camille poussa la porte du phare");
+});
+
+test("a link to one chapter of a long outline unfolds it", async ({ page }) => {
+  const project = sampleProject();
+  for (let index = 4; index <= 14; index += 1) {
+    project.chapters.push({ id: `chapter-${index}`, number: index, title: `Chapitre ${index}`, summary: "", objective: "", turningPoint: "", wordTarget: 3000, status: "planned", scenes: [{ id: `scene-x${index}`, title: `Scène du chapitre ${index}`, summary: "", objective: "", text: "", status: "planned", wordCount: 0, annotations: [] }] });
+  }
+  await seedProjects(page, [project]);
+  await page.goto(`${PLAN}?chapter=chapter-12`);
+  await expect(page.getByLabel("Titre de la scène 12.1", { exact: true })).toBeInViewport();
+  await expect(page.getByLabel("Titre de la scène 3.1", { exact: true })).toHaveCount(0);
+});
+
 // ---------- Plan: AI outline ----------
 
 function outlineMock(page: Page, requests: Array<Record<string, unknown>>) {

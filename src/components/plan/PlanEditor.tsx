@@ -35,7 +35,6 @@ const KEYBOARD_OPTIONS = { coordinateGetter: sortableKeyboardCoordinates };
 const DROP_ANIMATION = { duration: 180, easing: "cubic-bezier(0.25, 0.1, 0.25, 1)" };
 
 const chapterKey = (id: string) => `c:${id}`;
-const sceneKey = (id: string) => `s:${id}`;
 const idOf = (key: string | number) => String(key).slice(2);
 const isChapterKey = (key: string | number) => String(key).startsWith("c:");
 

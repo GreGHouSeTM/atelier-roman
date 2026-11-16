@@ -41,11 +41,6 @@ export function sceneHasText(scene: Scene): boolean {
   return Boolean(scene.text?.trim());
 }
 
-/** A chapter whose manuscript must never be replaced automatically. */
-export function chapterHasWrittenText(chapter: Chapter): boolean {
-  return chapter.scenes.some(sceneHasText);
-}
-
 /** Locked by the author, or already containing manuscript text / notes / history: AI outline generation keeps it. */
 export function chapterIsProtected(chapter: Chapter): boolean {
   return Boolean(

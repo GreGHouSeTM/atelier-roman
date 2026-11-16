@@ -45,7 +45,6 @@ type Run = {
 
 /** What a generation with these options would do, for the dialog and its confirmation. */
 export function planGeneration(chapters: Chapter[], options: Pick<OutlineOptions, "total" | "mode">) {
-  const kept = options.mode === "complete" ? chapters : chapters.filter(chapterIsProtected);
   const replaced = options.mode === "complete" ? [] : chapters.filter((chapter) => !chapterIsProtected(chapter));
   const slots: Run["slots"] = [];
   if (options.mode === "complete") {
@@ -59,7 +58,7 @@ export function planGeneration(chapters: Chapter[], options: Pick<OutlineOptions
     });
   }
   while (slots.length < options.total) slots.push(null);
-  return { slots, kept: kept.length, replaced: replaced.map((chapter) => chapter.id), toGenerate: slots.filter((slot) => slot === null).length };
+  return { slots, replaced: replaced.map((chapter) => chapter.id), toGenerate: slots.filter((slot) => slot === null).length };
 }
 
 function nextBatch(slots: Run["slots"]): { start: number; count: number } | null {
@@ -156,6 +155,12 @@ export function useOutlineGeneration() {
         });
         run.generated += count;
         update((current) => ({ ...current, chapters: applyRun(current, run) }));
+        // Once saved, a generated chapter belongs to the author like any other: if they delete it
+        // before resuming, it must not come back.
+        for (let offset = 0; offset < count; offset += 1) {
+          const slot = run.slots[start + offset];
+          if (slot && "chapter" in slot) run.slots[start + offset] = { keepId: slot.chapter.id };
+        }
       }
       runRef.current = null;
       setState({ status: "done", generated: run.generated });
