@@ -187,7 +187,7 @@ export function CharactersScreen() {
         path="/api/ai/generate-character"
         body={(description) => ({ project: latest.current, description })}
         pick={(data) => (data as { character?: CharacterProposal }).character || null}
-        renderPreview={(character) => <CharacterPreview character={character} />}
+        renderPreview={(character) => <CharacterPreview character={character} taken={characters.some((item) => (getCharacterFullName(item) || item.name).toLocaleLowerCase() === character.name.toLocaleLowerCase())} />}
         addLabel={tr("Ajouter le personnage", "Add the character", "Добавить персонажа")}
         onAdd={(character) => addCharacter(emptyCharacter(character), false)}
       />
@@ -206,7 +206,7 @@ function restoreCharacter(project: BookProject, character: Character, index: num
   };
 }
 
-function CharacterPreview({ character }: { character: CharacterProposal }) {
+function CharacterPreview({ character, taken }: { character: CharacterProposal; taken: boolean }) {
   const { tr } = useLocale();
   const rows: Array<[string, string]> = [
     [tr("Rôle", "Role", "Роль"), character.role],
@@ -220,6 +220,7 @@ function CharacterPreview({ character }: { character: CharacterProposal }) {
   return (
     <>
       <h3 className={styles.previewTitle}>{character.name}</h3>
+      {taken && <p className={styles.aiError}>{tr("Un personnage porte déjà ce nom : demandez une autre proposition ou renommez la fiche ensuite.", "A character already has this name: ask for another proposal or rename the sheet afterwards.", "Персонаж с таким именем уже есть: запросите другой вариант или переименуйте карточку позже.")}</p>}
       <dl className={styles.previewList}>
         {rows.filter(([, value]) => value).map(([label, value]) => (
           <div key={label}><dt>{label}</dt><dd>{value}</dd></div>
