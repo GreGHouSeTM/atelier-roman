@@ -87,6 +87,52 @@ export type Scene = {
   memory?: SceneMemory;
 };
 
+/**
+ * One observation of the Révision screen: an editor's remark on a chapter (Chapitre tab)
+ * or on the whole book (Roman tab). Every observation can be turned into a reviewable correction.
+ */
+export type ReviewObservation = {
+  id: string;
+  /** high = important, medium = à améliorer, low = détail. */
+  severity: "high" | "medium" | "low";
+  /**
+   * Chapter review: rhythm, dialogue, show, clarity, pov, repetition, continuity, style.
+   * Book review: structure, pacing, arc, thread, promise, synopsis.
+   */
+  category: string;
+  title: string;
+  /** What does not work and why, for the reader. */
+  explanation: string;
+  /** A concrete direction for the correction. */
+  suggestion?: string;
+  /** Scene the observation is anchored to (chapter review). */
+  sceneId?: string;
+  /** Chapter concerned (book review). */
+  chapterId?: string;
+  /** Exact passage of the scene text, verified when the analysis was received. */
+  quote?: string;
+  /** ouverte / corrigée / ignorée. */
+  status: "open" | "corrected" | "ignored";
+};
+
+/** Last editorial diagnosis of a chapter, kept until the next analysis. */
+export type ChapterReview = {
+  analyzedAt: string;
+  /** hashText of the chapter text when it was analysed: a different hash means the analysis is out of date. */
+  textHash: string;
+  /** Short editorial assessment, strengths first. */
+  assessment: string;
+  strengths: string[];
+  observations: ReviewObservation[];
+};
+
+/** Last whole-book analysis (structure, pacing, arcs, threads, promises, synopsis). */
+export type BookReview = {
+  analyzedAt: string;
+  assessment: string;
+  observations: ReviewObservation[];
+};
+
 export type Chapter = {
   id: string;
   /** When true, this chapter is never replaced by AI outline generation. */
@@ -99,6 +145,8 @@ export type Chapter = {
   wordTarget: number;
   status: SceneStatus;
   scenes: Scene[];
+  /** Last editorial diagnosis of this chapter (Révision › Chapitre). */
+  review?: ChapterReview;
 };
 
 export type Character = {
@@ -240,11 +288,17 @@ export type CoherenceIssue = {
   /** A concrete way to resolve it. */
   suggestion: string;
   status: "open" | "resolved" | "ignored";
+  /** Evidence side by side: verified quotes, each from a scene (or from the bible when sceneId is absent). */
+  quotes?: Array<{ sceneId?: string; quote: string }>;
+  /** Stable key (category, scenes, evidence) used to keep resolved / ignored states across checks. */
+  signature?: string;
 };
 
 export type CoherenceReport = {
   checkedAt: string;
   issues: CoherenceIssue[];
+  /** Number of written scenes that were compared. */
+  sceneCount?: number;
 };
 
 export type BookProject = BookDraft & {
@@ -275,6 +329,8 @@ export type BookProject = BookDraft & {
   writingLog?: Record<string, number>;
   /** Last narrative-consistency report. */
   coherence?: CoherenceReport;
+  /** Last whole-book analysis of the Révision screen (Roman tab). */
+  bookReview?: BookReview;
 };
 
 export const EMPTY_DRAFT: BookDraft = {
