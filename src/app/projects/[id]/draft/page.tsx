@@ -325,7 +325,7 @@ function Running({ run, drafting }: { run: DraftRun; drafting: ReturnType<typeof
       )}
 
       <div className={styles.workspace}>
-        <div ref={liveRef} className={`${styles.live} prose`} aria-label={tr("Texte en cours d’écriture", "Text being written", "Текст в процессе")}>
+        <div ref={liveRef} className={`${styles.live} ${paragraphs.length ? "" : styles.liveEmpty} prose`} aria-label={tr("Texte en cours d’écriture", "Text being written", "Текст в процессе")}>
           {paragraphs.length
             ? paragraphs.map((paragraph, index) => <p key={index}>{paragraph}</p>)
             : (

@@ -25,6 +25,7 @@
 .workspace { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: var(--s-4); align-items: start; }
 .live { background: var(--paper); border-radius: var(--radius-l); box-shadow: var(--shadow-1); padding: var(--s-6) var(--s-7); height: min(62dvh, 640px); overflow-y: auto; font-size: 17px; }
 .live p + p { margin-top: 0; }
+.live.liveEmpty { height: auto; min-height: 160px; }
 .liveWaiting { display: flex; align-items: center; gap: var(--s-2); font-family: var(--font-ui); font-size: 14px; color: var(--ai); }
 .queue { display: flex; flex-direction: column; gap: 2px; max-height: min(62dvh, 640px); overflow-y: auto; }
 .queueItem { display: flex; gap: var(--s-2); align-items: flex-start; padding: 8px 10px; border-radius: var(--radius-s); color: var(--text-2); }
