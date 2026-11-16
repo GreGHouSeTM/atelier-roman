@@ -79,8 +79,8 @@ export function BookPreview({ book, coverSpec, coverImage }: { book: Book; cover
   const body = page.kind === "toc"
     ? navPreviewBody(book, pages)
     : page.kind === "cover"
-      ? (coverUrl ? page.body.replace("images/cover.jpg", coverUrl) : "")
-      : page.body;
+      ? (coverUrl ? page.body().replace("images/cover.jpg", coverUrl) : "")
+      : page.body();
   const srcDoc = previewDocument(book, page, body, paper, fontFaces);
 
   return (

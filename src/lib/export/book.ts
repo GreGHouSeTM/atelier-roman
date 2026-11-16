@@ -151,6 +151,24 @@ function freeDraftParts(text: string): Array<{ title: string; body: string }> {
   return parts;
 }
 
+/**
+ * The Book screen rebuilds the book on every keystroke of its settings: scenes that did not change are
+ * not parsed again. Blocks are never mutated, so sharing them is safe.
+ */
+const PARSE_CACHE = new Map<string, Block[]>();
+const PARSE_CACHE_LIMIT = 4000;
+
+function cachedParse(text: string, lang: string, typography: boolean): Block[] {
+  if (!text.trim()) return [];
+  const key = `${lang}\u0000${typography ? 1 : 0}\u0000${text}`;
+  const hit = PARSE_CACHE.get(key);
+  if (hit) return hit;
+  const blocks = parseText(text, { lang, typography });
+  if (PARSE_CACHE.size >= PARSE_CACHE_LIMIT) PARSE_CACHE.delete(PARSE_CACHE.keys().next().value as string);
+  PARSE_CACHE.set(key, blocks);
+  return blocks;
+}
+
 export type CollectOptions = {
   /** Used for the default year. Defaults to now. */
   now?: Date;
@@ -161,7 +179,7 @@ export function collectBook(project: BookProject, options: CollectOptions = {}):
   const settings = publicationDefaults(publication);
   const lang = languageTag(project.storyLanguage);
   const words = bookWords(lang);
-  const parse = (text: string | undefined) => parseText(text, { lang, typography: settings.typography });
+  const parse = (text: string | undefined) => cachedParse(text || "", lang, settings.typography);
 
   const author = (publication.author || "").trim();
   const year = (publication.publicationYear || "").trim() || String((options.now || new Date()).getFullYear());
@@ -191,20 +209,16 @@ export function collectBook(project: BookProject, options: CollectOptions = {}):
     freeDraftParts(project.manuscript).forEach((part, index) => {
       const blocks = parse(part.body);
       if (!blocks.length && !part.title) return;
-      let head = { eyebrow: "", title: "", navLabel: part.title || meta.title };
-      let sectionNumber: number | null = null;
-      if (part.title && numbered) {
-        number += 1;
-        sectionNumber = number;
-        head = heading(settings.chapterHeading, number, part.title, words);
-      } else if (part.title) {
-        head = { eyebrow: "", title: smartTitle(part.title, lang, settings.typography), navLabel: part.title };
-      }
+      // Titled parts are numbered like chapters when the free draft is the whole book; otherwise they precede chapter 1 unnumbered.
+      const sectionNumber = part.title && numbered ? (number += 1) : null;
+      const head = sectionNumber
+        ? heading(settings.chapterHeading, sectionNumber, part.title, words)
+        : { eyebrow: "", title: part.title, navLabel: part.title || meta.title };
       sections.push({
         id: `draft-${index + 1}`,
         number: sectionNumber,
-        ...head,
-        title: head.title ? smartTitle(head.title, lang, settings.typography) : "",
+        eyebrow: head.eyebrow,
+        title: smartTitle(head.title, lang, settings.typography),
         navLabel: smartTitle(head.navLabel, lang, settings.typography),
         blocks,
         words: countWords(part.body),

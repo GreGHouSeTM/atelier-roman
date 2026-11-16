@@ -9,7 +9,7 @@ import { SettingsSection } from "./SettingsSections";
 import { usePublication } from "./usePublication";
 import styles from "./publish.module.css";
 
-/** A cover drawn live on a small canvas (template thumbnails). An empty label makes it decorative. */
+/** A cover drawn live on a small canvas (template thumbnails), at `width` CSS pixels; its class sets the displayed size. An empty label makes it decorative. */
 export function CoverCanvas({ spec, width, className, label }: { spec: CoverSpec; width: number; className?: string; label: string }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const key = JSON.stringify(spec);
@@ -28,7 +28,7 @@ export function CoverCanvas({ spec, width, className, label }: { spec: CoverSpec
     };
   }, [key, width]);
   const a11y = label ? { role: "img", "aria-label": label } : { "aria-hidden": true };
-  return <canvas ref={canvas} className={className} style={{ width, height: width * 1.6 }} {...a11y} />;
+  return <canvas ref={canvas} className={className} {...a11y} />;
 }
 
 export function CoverSection({ spec }: { spec: CoverSpec }) {

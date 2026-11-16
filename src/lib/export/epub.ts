@@ -29,8 +29,8 @@ export type BookPage = {
   inToc: boolean;
   bodyType: "frontmatter" | "bodymatter" | "backmatter" | "cover";
   bodyClass?: string;
-  /** Inner XHTML of <body>. */
-  body: string;
+  /** Inner XHTML of <body>, rendered on demand (the preview only renders the page it shows). */
+  body: () => string;
   /** Index into book.sections for chapters. */
   sectionIndex?: number;
 };
@@ -81,25 +81,25 @@ export function bookPages(book: Book, options: { cover: boolean }): BookPage[] {
   const { words } = book;
   const pages: BookPage[] = [];
   if (options.cover) {
-    pages.push({ id: "cover", file: "cover.xhtml", kind: "cover", label: words.cover, inToc: false, bodyType: "cover", bodyClass: "cover-page", body: coverBody(book) });
+    pages.push({ id: "cover", file: "cover.xhtml", kind: "cover", label: words.cover, inToc: false, bodyType: "cover", bodyClass: "cover-page", body: () => coverBody(book) });
   }
-  pages.push({ id: "titlepage", file: "titlepage.xhtml", kind: "title", label: words.titlePage, inToc: false, bodyType: "frontmatter", body: titleBody(book) });
-  pages.push({ id: "copyright", file: "copyright.xhtml", kind: "copyright", label: words.copyright, inToc: false, bodyType: "frontmatter", body: copyrightBody(book) });
+  pages.push({ id: "titlepage", file: "titlepage.xhtml", kind: "title", label: words.titlePage, inToc: false, bodyType: "frontmatter", body: () => titleBody(book) });
+  pages.push({ id: "copyright", file: "copyright.xhtml", kind: "copyright", label: words.copyright, inToc: false, bodyType: "frontmatter", body: () => copyrightBody(book) });
   if (book.front.dedication.length) {
     pages.push({
       id: "dedication", file: "dedication.xhtml", kind: "dedication", label: words.dedication, inToc: false, bodyType: "frontmatter",
-      body: `<section class="dedication" epub:type="dedication" role="doc-dedication" aria-label="${escapeXml(words.dedication)}">\n${paragraphsOrEmpty(blocksToXhtml(book.front.dedication, { firstClass: "noindent" }))}</section>`,
+      body: () => `<section class="dedication" epub:type="dedication" role="doc-dedication" aria-label="${escapeXml(words.dedication)}">\n${paragraphsOrEmpty(blocksToXhtml(book.front.dedication, { firstClass: "noindent" }))}</section>`,
     });
   }
   if (book.front.epigraph.length) {
     const source = book.front.epigraphSource ? `<p class="epigraph-source">${escapeXml(book.front.epigraphSource)}</p>\n` : "";
     pages.push({
       id: "epigraph", file: "epigraph.xhtml", kind: "epigraph", label: words.epigraph, inToc: false, bodyType: "frontmatter",
-      body: `<section class="epigraph" epub:type="epigraph" role="doc-epigraph" aria-label="${escapeXml(words.epigraph)}">\n<blockquote>\n${paragraphsOrEmpty(blocksToXhtml(book.front.epigraph, { firstClass: "noindent" }))}</blockquote>\n${source}</section>`,
+      body: () => `<section class="epigraph" epub:type="epigraph" role="doc-epigraph" aria-label="${escapeXml(words.epigraph)}">\n<blockquote>\n${paragraphsOrEmpty(blocksToXhtml(book.front.epigraph, { firstClass: "noindent" }))}</blockquote>\n${source}</section>`,
     });
   }
   if (book.showToc) {
-    pages.push({ id: "nav", file: "nav.xhtml", kind: "toc", label: words.contents, inToc: false, bodyType: "frontmatter", body: "" });
+    pages.push({ id: "nav", file: "nav.xhtml", kind: "toc", label: words.contents, inToc: false, bodyType: "frontmatter", body: () => "" });
   }
   book.sections.forEach((section, index) => {
     const headingId = `${section.id}-title`;
@@ -113,19 +113,19 @@ export function bookPages(book: Book, options: { cover: boolean }): BookPage[] {
       inToc: true,
       bodyType: "bodymatter",
       sectionIndex: index,
-      body: `<section class="chapter" epub:type="chapter" role="doc-chapter" ${labelled}>\n${head ? `${head}\n` : ""}${paragraphsOrEmpty(blocksToXhtml(section.blocks, { leadIn: true }))}</section>`,
+      body: () => `<section class="chapter" epub:type="chapter" role="doc-chapter" ${labelled}>\n${head ? `${head}\n` : ""}${paragraphsOrEmpty(blocksToXhtml(section.blocks, { leadIn: true }))}</section>`,
     });
   });
   if (book.back.acknowledgements.length) {
     pages.push({
       id: "acknowledgements", file: "acknowledgements.xhtml", kind: "acknowledgements", label: words.acknowledgements, inToc: true, bodyType: "backmatter",
-      body: `<section class="backmatter" epub:type="acknowledgments" role="doc-acknowledgments" aria-labelledby="acknowledgements-title">\n${headingHtml("acknowledgements-title", "", words.acknowledgements)}\n${paragraphsOrEmpty(blocksToXhtml(book.back.acknowledgements))}</section>`,
+      body: () => `<section class="backmatter" epub:type="acknowledgments" role="doc-acknowledgments" aria-labelledby="acknowledgements-title">\n${headingHtml("acknowledgements-title", "", words.acknowledgements)}\n${paragraphsOrEmpty(blocksToXhtml(book.back.acknowledgements))}</section>`,
     });
   }
   if (book.back.aboutAuthor.length) {
     pages.push({
       id: "about", file: "about-the-author.xhtml", kind: "about", label: words.aboutAuthor, inToc: true, bodyType: "backmatter",
-      body: `<section class="backmatter about" aria-labelledby="about-title">\n${headingHtml("about-title", "", words.aboutAuthor)}\n${paragraphsOrEmpty(blocksToXhtml(book.back.aboutAuthor))}</section>`,
+      body: () => `<section class="backmatter about" aria-labelledby="about-title">\n${headingHtml("about-title", "", words.aboutAuthor)}\n${paragraphsOrEmpty(blocksToXhtml(book.back.aboutAuthor))}</section>`,
     });
   }
   return pages;
@@ -155,7 +155,7 @@ ${landmarks}
 }
 
 /** Complete XHTML document for one page. */
-export function pageDocument(book: Book, page: BookPage, body = page.body): string {
+export function pageDocument(book: Book, page: BookPage, body = page.body()): string {
   const lang = escapeXml(book.lang);
   const dir = isRtl(book.lang) ? ` dir="rtl"` : "";
   const bodyClass = page.bodyClass ? ` class="${page.bodyClass}"` : "";
@@ -287,7 +287,7 @@ export function epubFiles(book: Book, options: { cover?: Uint8Array | null; modi
     { path: "META-INF/container.xml", content: CONTAINER },
     { path: "OEBPS/content.opf", content: opf(book, pages, { cover, modified: options.modified }) },
     { path: "OEBPS/toc.ncx", content: ncx(book, pages) },
-    { path: "OEBPS/nav.xhtml", content: pageDocument(book, { id: "nav", file: "nav.xhtml", kind: "toc", label: book.words.contents, inToc: false, bodyType: "frontmatter", body: "" }, navBody(book, pages)) },
+    { path: "OEBPS/nav.xhtml", content: pageDocument(book, { id: "nav", file: "nav.xhtml", kind: "toc", label: book.words.contents, inToc: false, bodyType: "frontmatter", body: () => "" }, navBody(book, pages)) },
     { path: `OEBPS/${STYLESHEET}`, content: bookCss(book.theme) },
   ];
   if (cover && options.cover) files.push({ path: `OEBPS/${COVER_IMAGE}`, content: options.cover });
