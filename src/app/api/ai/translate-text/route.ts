@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { aiErrorResponse, askAIJson } from "@/lib/ai/provider";
+import { aiBudget, aiErrorResponse, askAIJson } from "@/lib/ai/provider";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -29,6 +29,16 @@ function cleanLanguage(value: unknown): string {
  * Used by "Traduire le livre…" on the Book screen, which sends the whole novel batch by batch
  * and assembles an independent copy; the original is never modified.
  */
+/**
+ * How many characters of text one translation request may carry for the provider that will answer:
+ * the translation comes back at about the same length, so the answer size is the limit.
+ */
+export async function GET() {
+  const budget = aiBudget();
+  const batchChars = budget.provider === "Groq" ? Math.floor(budget.outputTokens * 2.4) : Math.min(24_000, Math.floor(budget.contextChars * 0.66));
+  return NextResponse.json({ batchChars: Math.max(2_400, batchChars) });
+}
+
 export async function POST(request: Request) {
   try {
     const body = (await request.json()) as Partial<TranslateTextRequest>;
@@ -36,10 +46,10 @@ export async function POST(request: Request) {
     if (targetLanguage.length < 2) return NextResponse.json({ error: "AI_BAD_REQUEST", detail: "targetLanguage" }, { status: 400 });
 
     const items = Array.isArray(body.items) ? body.items : [];
-    const valid = items.length >= 1 && items.length <= 8 && items.every((item) =>
+    const valid = items.length >= 1 && items.length <= 24 && items.every((item) =>
       item && typeof item.id === "string" && item.id.length > 0 && item.id.length <= 40 && typeof item.text === "string" && item.text.length > 0 && item.text.length <= 5000);
     const totalCharacters = items.reduce((total, item) => total + (typeof item?.text === "string" ? item.text.length : 0), 0);
-    if (!valid || totalCharacters > 10_000) return NextResponse.json({ error: "AI_BAD_REQUEST", detail: "items" }, { status: 400 });
+    if (!valid || totalCharacters > 30_000) return NextResponse.json({ error: "AI_BAD_REQUEST", detail: "items" }, { status: 400 });
 
     const context = body.context || {};
     const names = (context.names || []).filter((name) => typeof name === "string").slice(0, 60).map((name) => name.slice(0, 80));
