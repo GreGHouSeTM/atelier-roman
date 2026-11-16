@@ -93,11 +93,11 @@ ${buildNovelContext(project, { includeFocusText: false, maxChars: 30_000 })}
       system,
       signal: request.signal,
       temperature: mode === "tighten" ? 0.4 : 0.8,
-      mock: () => ({
-        value: fieldKey === "synopsis" ? (mode === "tighten" ? MOCK_TIGHT_SYNOPSIS : MOCK_SYNOPSIS)
-          : mode === "tighten" ? current.split(/(?<=[.!?])\s+/).slice(0, 2).join(" ")
-            : MOCK[fieldKey] || "",
-      }),
+      mock: () => {
+        if (fieldKey === "synopsis") return { value: mode === "tighten" ? MOCK_TIGHT_SYNOPSIS : MOCK_SYNOPSIS };
+        const shorter = current.split(/(?<=[.!?])\s+/).slice(0, 2).join(" ");
+        return { value: mode === "tighten" && shorter !== current ? shorter : MOCK[fieldKey] || "" };
+      },
       validate: (value) => {
         const raw = (value as { value?: unknown })?.value;
         const clean = numeric ? cleanNumber(raw) : cleanText(raw, fieldKey === "synopsis" ? 12_000 : 3000);

@@ -34,6 +34,12 @@ function renameProject(overrides: (project: BookProject) => void = () => undefin
   return project;
 }
 
+/** After "Créer le roman": waits for the overview of the new project and returns its id. */
+async function createdProjectId(page: Page): Promise<string> {
+  await page.waitForURL((url) => /^\/projects\/[^/]+$/.test(url.pathname) && !url.pathname.endsWith("/new"));
+  return new URL(page.url()).pathname.split("/")[2];
+}
+
 async function openCharacter(page: Page, id = "character-camille") {
   await page.goto(`/projects/${SAMPLE_ID}/characters?character=${id}`);
   await expect(page.locator("#character-firstName")).toBeVisible();
@@ -316,9 +322,7 @@ test.describe("Nouveau roman", () => {
     await preview.getByLabel("Titre").fill("Le Phare de Kerlaz");
     await expect(preview.getByLabel("Prénom")).toHaveValue("Lucie");
     await preview.getByRole("button", { name: "Créer le roman" }).click();
-    await expect(page).toHaveURL(/\/projects\/[^/?]+$/);
-
-    const id = new URL(page.url()).pathname.split("/")[2];
+    const id = await createdProjectId(page);
     const saved = await stored(page, id);
     expect(saved.title).toBe("Le Phare de Kerlaz");
     expect(saved.originalIdea).toBe(idea);
@@ -341,8 +345,7 @@ test.describe("Nouveau roman", () => {
     await page.getByRole("button", { name: "Commencer sans l’IA" }).click();
     await page.getByLabel("Titre provisoire").fill("L'Hôtel du lac");
     await page.getByRole("button", { name: "Créer le roman" }).click();
-    await expect(page).toHaveURL(/\/projects\/[^/?]+$/);
-    const id = new URL(page.url()).pathname.split("/")[2];
+    const id = await createdProjectId(page);
     const saved = await stored(page, id);
     expect(saved).toMatchObject({ title: "L'Hôtel du lac", originalIdea: "Deux sœurs héritent d'un hôtel vide au bord d'un lac.", pitch: "", synopsis: "", targetWords: "80000" });
     expect(saved.characters).toEqual([]);
@@ -371,9 +374,9 @@ test.describe("Brief", () => {
     await page.locator("#brief-originalIdea").fill("Note originale mise à jour.");
     await page.locator("#brief-pitch").fill("Pitch concis mis à jour.");
     await page.locator("#brief-synopsis").fill("Synopsis complet mis à jour, du début à la fin.");
-    await page.getByRole("button", { name: /Le cadre/ }).click();
+    await page.locator("#brief-section-frame").getByRole("button", { name: /Le cadre/ }).click();
     await page.locator("#brief-era").fill("Hiver 2024");
-    await page.getByRole("button", { name: /Objectifs/ }).click();
+    await page.locator("#brief-section-goals").getByRole("button", { name: /Objectifs/ }).click();
     await page.locator("#brief-targetChapters").fill("26");
     await waitForSaved(page, (project) => project.targetChapters === "26" && project.era === "Hiver 2024");
 
@@ -398,9 +401,17 @@ test.describe("Brief", () => {
     await proposal.getByRole("button", { name: "Refuser" }).click();
     await expect(page.locator("#brief-synopsis")).toHaveValue(before);
 
-    await page.getByRole("button", { name: "Resserrer — Pitch" }).click();
-    await page.getByRole("region", { name: "Proposition de l’IA : Pitch" }).getByRole("button", { name: "Accepter" }).click();
-    await waitForSaved(page, (project) => project.pitch !== sampleProject().pitch);
+    await page.getByRole("button", { name: "Proposer un pitch — Pitch" }).click();
+    const pitch = page.getByRole("region", { name: "Proposition de l’IA : Pitch" });
+    await expect(pitch).toContainText("le silence de tout un port");
+    await pitch.getByRole("button", { name: "Accepter" }).click();
+    await expect(page.locator("#brief-pitch")).toHaveValue(/le silence de tout un port/);
+    await waitForSaved(page, (project) => project.pitch.includes("le silence de tout un port"));
+
+    await page.getByRole("button", { name: "Resserrer — Synopsis" }).click();
+    const tight = page.getByRole("region", { name: "Proposition de l’IA : Synopsis" });
+    await expect(tight).toContainText("rend à son père son vrai visage");
+    await tight.getByRole("button", { name: "Refuser" }).click();
     expect((await stored(page)).synopsis).toBe(before);
   });
 

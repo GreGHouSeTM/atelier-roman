@@ -57,6 +57,7 @@ export function ProposalPreview({ label, current, proposal, onAccept, onRefuse }
           ))
           : proposal}
       </p>
+      {unchanged && <p className="caption">{tr("L’IA propose de garder le texte tel qu’il est.", "The AI suggests keeping the text as it is.", "ИИ предлагает оставить текст как есть.")}</p>}
       <div className={styles.proposalActions}>
         <button type="button" className="btn btn-sm btn-ghost" onClick={onRefuse}>
           <X size={14} aria-hidden="true" />{tr("Refuser", "Refuse", "Отклонить")}
