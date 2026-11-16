@@ -6,16 +6,14 @@ import { useProject } from "@/components/project/ProjectProvider";
 import { useLocale } from "@/components/Providers";
 import { Menu, Spinner, useToast } from "@/components/ui";
 import { exportDocx, exportEpub, exportMarkdown, exportText, openPrintEdition } from "@/lib/export/browser";
-import { TranslateDialog } from "./TranslateDialog";
 import styles from "./publish.module.css";
 
-/** The screen's actions: one primary export, the other formats in a menu, and the translated copy. */
-export function ExportActions() {
+/** The screen's actions: one primary export, the other formats in a menu, and the entry to the translated copy. */
+export function ExportActions({ onTranslate }: { onTranslate: () => void }) {
   const { tr } = useLocale();
   const { project, saveNow } = useProject();
   const { toast } = useToast();
   const [busy, setBusy] = useState<"" | "epub" | "docx">("");
-  const [translating, setTranslating] = useState(false);
 
   const failed = () => toast(tr("L’export a échoué. Réessayez ; rien n’a été modifié.", "The export failed. Try again; nothing was changed.", "Экспорт не удался. Повторите попытку; ничего не изменено."), { tone: "error" });
 
@@ -67,7 +65,7 @@ export function ExportActions() {
 
   return (
     <div className={styles.actions}>
-      <button type="button" className="btn btn-ghost" onClick={() => setTranslating(true)}>
+      <button type="button" className="btn btn-ghost" onClick={onTranslate}>
         <Languages size={16} />{tr("Traduire le livre…", "Translate the book…", "Перевести книгу…")}
       </button>
       <Menu
@@ -84,7 +82,6 @@ export function ExportActions() {
       <button type="button" className="btn btn-primary" onClick={() => void epub()} disabled={busy === "epub"}>
         {busy === "epub" ? <Spinner size={16} /> : <Download size={16} />}{tr("Exporter en EPUB", "Export as EPUB", "Экспорт в EPUB")}
       </button>
-      <TranslateDialog open={translating} onClose={() => setTranslating(false)} />
     </div>
   );
 }

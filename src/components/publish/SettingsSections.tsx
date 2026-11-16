@@ -143,7 +143,7 @@ export function LayoutSection({ book }: { book: Book }) {
           </button>
         ))}
       </div>
-      <div className="field">
+      <div className={`field ${styles.segmentedField}`}>
         <span className="field-label">{tr("Titres de chapitre", "Chapter headings", "Заголовки глав")}</span>
         <Segmented<ChapterHeadingStyle>
           label={tr("Titres de chapitre", "Chapter headings", "Заголовки глав")}

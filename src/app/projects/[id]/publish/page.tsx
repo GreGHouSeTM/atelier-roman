@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { BookOpen } from "lucide-react";
 import { useProject } from "@/components/project/ProjectProvider";
 import { useLocale } from "@/components/Providers";
@@ -12,6 +12,7 @@ import { CoverSection } from "@/components/publish/CoverSection";
 import { ExportActions } from "@/components/publish/ExportActions";
 import { ReadyChecklist } from "@/components/publish/ReadyChecklist";
 import { BackMatterSection, BookInfoSection, ContentSection, FrontMatterSection, LayoutSection } from "@/components/publish/SettingsSections";
+import { TranslateDialog } from "@/components/publish/TranslateDialog";
 import { collectBook } from "@/lib/export/book";
 import { coverSpec } from "@/lib/export/browser";
 import styles from "./page.module.css";
@@ -20,6 +21,7 @@ import styles from "./page.module.css";
 export default function PublishPage() {
   const { tr } = useLocale();
   const { project, stats } = useProject();
+  const [translating, setTranslating] = useState(false);
   const book = useMemo(() => collectBook(project), [project]);
   const spec = useMemo(() => coverSpec(project, book), [project, book]);
   const cover = project.publication?.cover;
@@ -48,8 +50,9 @@ export default function PublishPage() {
       <PageHeader
         title={tr("Livre", "Book", "Книга")}
         subtitle={tr("Composez le livre fini : couverture, pages de titre, mise en page. L’aperçu montre le vrai fichier.", "Compose the finished book: cover, title pages, layout. The preview shows the actual file.", "Соберите готовую книгу: обложка, титульные страницы, вёрстка. В предпросмотре — настоящий файл.")}
-        actions={<ExportActions />}
+        actions={<ExportActions onTranslate={() => setTranslating(true)} />}
       />
+      <TranslateDialog open={translating} onClose={() => setTranslating(false)} />
       <div className={styles.layout}>
         <div className={styles.checklist}>
           <ReadyChecklist book={book} coverReady={cover?.mode === "image" ? Boolean(cover.imageDataUrl) : true} />

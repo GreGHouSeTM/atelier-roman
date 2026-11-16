@@ -122,19 +122,19 @@ export function TranslateDialog({ open, onClose }: { open: boolean; onClose: () 
         </div>
       ) : (
         <>
-          <div className="field">
+          <div className={`field ${styles.segmentedField}`}>
             <span className="field-label">{tr("Traduire en", "Translate into", "Перевести на")}</span>
             <Segmented<Target>
               label={tr("Langue cible", "Target language", "Язык перевода")}
               value={target}
               disabled={running}
               onChange={setTarget}
-              options={[
+              options={([
                 { value: "fr", label: tr("Français", "French", "Французский") },
                 { value: "en", label: tr("Anglais", "English", "Английский") },
                 { value: "ru", label: tr("Russe", "Russian", "Русский") },
                 { value: "other", label: tr("Autre…", "Other…", "Другой…") },
-              ]}
+              ] as Array<{ value: Target; label: string }>).filter((option) => option.value !== sourceTag)}
             />
           </div>
           {target === "other" && (
