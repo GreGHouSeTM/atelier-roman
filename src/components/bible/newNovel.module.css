@@ -1,0 +1,35 @@
+/* Nouveau roman */
+
+.screen { gap: var(--s-5); }
+.composer { display: flex; flex-direction: column; gap: var(--s-4); }
+.ideaLabel { font-size: 13px; font-weight: 600; color: var(--text-2); }
+.idea {
+  width: 100%; min-height: 0; resize: none; padding: var(--s-5); border-radius: var(--radius-l);
+  background: var(--paper); color: var(--ink); border: 1px solid var(--border); box-shadow: var(--shadow-1);
+  font-family: var(--font-serif); font-size: 18px; line-height: 1.7; letter-spacing: 0;
+  transition: border-color var(--fast) var(--ease), box-shadow var(--fast) var(--ease);
+  margin-top: calc(-1 * var(--s-2));
+}
+.idea::placeholder { color: var(--text-3); }
+.idea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-ring); }
+.ideaFoot { display: flex; justify-content: flex-end; margin-top: calc(-1 * var(--s-2)); }
+.options { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: var(--s-4); }
+.actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: var(--s-2); }
+.waiting { justify-content: center; padding: var(--s-4) 0; }
+
+.card { display: flex; flex-direction: column; gap: var(--s-4); background: var(--surface); border-radius: var(--radius-l); box-shadow: var(--shadow-1); padding: var(--s-6); scroll-margin-top: var(--s-5); }
+.cardHead { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s-2) var(--s-3); }
+.titleInput { font-size: 30px; font-weight: 600; letter-spacing: -0.01em; min-height: 48px; }
+.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-4); }
+.area { min-height: 0; resize: none; }
+.synopsis { font-size: 16px; line-height: 1.65; padding: 10px 13px; }
+.protagonist { display: flex; flex-direction: column; gap: var(--s-3); margin: 0; padding: var(--s-4); border: 1px solid var(--border); border-radius: var(--radius-m); background: var(--surface-2); min-width: 0; }
+.protagonist legend { padding: 0 6px; margin-left: -6px; font-size: 13px; font-weight: 650; }
+
+@media (max-width: 600px) {
+  .options, .pair { grid-template-columns: minmax(0, 1fr); }
+  .card { padding: var(--s-5) var(--s-4); }
+  .idea { padding: var(--s-4); font-size: 17px; }
+  .titleInput { font-size: 24px; }
+  .actions > * { flex: 1 1 auto; }
+}

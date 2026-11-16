@@ -304,10 +304,140 @@ test.describe("Univers", () => {
   });
 });
 
+test.describe("Nouveau roman", () => {
+  test("the AI develops the idea into an editable preview, and the novel is created with its protagonist", async ({ page }) => {
+    await seedProjects(page, []);
+    await page.goto("/projects/new");
+    const idea = "Une femme entend la voix de son père mort sur une vieille radio.";
+    await page.getByLabel("Votre idée").fill(idea);
+    await page.getByRole("button", { name: "Développer avec l’IA" }).click();
+    const preview = page.getByRole("region", { name: "Proposition de l’IA" });
+    await expect(preview.getByLabel("Titre")).toHaveValue("Les Heures de sel");
+    await preview.getByLabel("Titre").fill("Le Phare de Kerlaz");
+    await expect(preview.getByLabel("Prénom")).toHaveValue("Lucie");
+    await preview.getByRole("button", { name: "Créer le roman" }).click();
+    await expect(page).toHaveURL(/\/projects\/[^/?]+$/);
+
+    const id = new URL(page.url()).pathname.split("/")[2];
+    const saved = await stored(page, id);
+    expect(saved.title).toBe("Le Phare de Kerlaz");
+    expect(saved.originalIdea).toBe(idea);
+    expect(saved.pitch).toContain("Lucie Morvan");
+    expect(saved.pitch).not.toBe(idea);
+    expect(saved.synopsis.length).toBeGreaterThan(200);
+    expect(saved.genre).toBe("Thriller");
+    expect(saved.storyLanguage).toBe("Français");
+    expect(saved.mode).toBe("simple");
+    for (const key of ["chapters", "characters", "locations", "plotThreads", "timelineEvents"] as const) expect(Array.isArray(saved[key])).toBe(true);
+    expect(saved.characters).toHaveLength(1);
+    expect(saved.characters[0]).toMatchObject({ name: "Lucie Morvan", firstName: "Lucie", lastName: "Morvan", age: "34", role: "Protagoniste" });
+    expect(saved.protagonistName).toBe("Lucie Morvan");
+  });
+
+  test("a novel can be started without AI, with just a title and the idea", async ({ page }) => {
+    await seedProjects(page, []);
+    await page.goto("/projects/new");
+    await page.getByLabel("Votre idée").fill("Deux sœurs héritent d'un hôtel vide au bord d'un lac.");
+    await page.getByRole("button", { name: "Commencer sans l’IA" }).click();
+    await page.getByLabel("Titre provisoire").fill("L'Hôtel du lac");
+    await page.getByRole("button", { name: "Créer le roman" }).click();
+    await expect(page).toHaveURL(/\/projects\/[^/?]+$/);
+    const id = new URL(page.url()).pathname.split("/")[2];
+    const saved = await stored(page, id);
+    expect(saved).toMatchObject({ title: "L'Hôtel du lac", originalIdea: "Deux sœurs héritent d'un hôtel vide au bord d'un lac.", pitch: "", synopsis: "", targetWords: "80000" });
+    expect(saved.characters).toEqual([]);
+  });
+
+  test("an AI failure explains what to do and keeps the text", async ({ page }) => {
+    await seedProjects(page, []);
+    await page.route("**/api/ai/generate-setup", (route) => route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ error: "AI_KEYS_MISSING" }) }));
+    await page.goto("/projects/new");
+    await page.getByLabel("Votre idée").fill("Un phare qui parle.");
+    await page.getByRole("button", { name: "Développer avec l’IA" }).click();
+    await expect(page.getByText("Aucune clé d'IA n'est configurée", { exact: false })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Ouvrir les Réglages" })).toHaveAttribute("href", "/settings#ai");
+    await expect(page.getByLabel("Votre idée")).toHaveValue("Un phare qui parle.");
+    await expect(page.getByRole("button", { name: "Commencer sans l’IA" })).toBeEnabled();
+  });
+});
+
+test.describe("Brief", () => {
+  test("edits persist after a reload, and the idea, pitch and synopsis are three distinct fields", async ({ page }) => {
+    await seedProjects(page, [sampleProject()]);
+    await page.goto(`/projects/${SAMPLE_ID}/brief`);
+    await expect(page.getByText("Votre note brute", { exact: false })).toBeVisible();
+    await expect(page.getByText("La promesse du livre", { exact: false })).toBeVisible();
+    await expect(page.getByText("Toute l’histoire, du début à la fin", { exact: false })).toBeVisible();
+    await page.locator("#brief-originalIdea").fill("Note originale mise à jour.");
+    await page.locator("#brief-pitch").fill("Pitch concis mis à jour.");
+    await page.locator("#brief-synopsis").fill("Synopsis complet mis à jour, du début à la fin.");
+    await page.getByRole("button", { name: /Le cadre/ }).click();
+    await page.locator("#brief-era").fill("Hiver 2024");
+    await page.getByRole("button", { name: /Objectifs/ }).click();
+    await page.locator("#brief-targetChapters").fill("26");
+    await waitForSaved(page, (project) => project.targetChapters === "26" && project.era === "Hiver 2024");
+
+    await page.reload();
+    await expect(page.locator("#brief-originalIdea")).toHaveValue("Note originale mise à jour.");
+    await expect(page.locator("#brief-pitch")).toHaveValue("Pitch concis mis à jour.");
+    await expect(page.locator("#brief-synopsis")).toHaveValue("Synopsis complet mis à jour, du début à la fin.");
+    // Opened sections are remembered.
+    await expect(page.locator("#brief-era")).toHaveValue("Hiver 2024");
+    const saved = await stored(page);
+    expect(saved).toMatchObject({ originalIdea: "Note originale mise à jour.", pitch: "Pitch concis mis à jour.", synopsis: "Synopsis complet mis à jour, du début à la fin.", protagonistName: "Camille Dumas", tone: "Tendu, mélancolique, atmosphérique" });
+  });
+
+  test("an AI suggestion shows before/after and can be refused or accepted", async ({ page }) => {
+    await seedProjects(page, [sampleProject()]);
+    await page.goto(`/projects/${SAMPLE_ID}/brief`);
+    const before = (await stored(page)).synopsis;
+    await page.getByRole("button", { name: "Développer le synopsis — Synopsis" }).click();
+    const proposal = page.getByRole("region", { name: "Proposition de l’IA : Synopsis" });
+    await expect(proposal).toContainText("Henri avait enregistré les preuves");
+    await expect(proposal.getByRole("tab", { name: "Modifications" })).toBeVisible();
+    await proposal.getByRole("button", { name: "Refuser" }).click();
+    await expect(page.locator("#brief-synopsis")).toHaveValue(before);
+
+    await page.getByRole("button", { name: "Resserrer — Pitch" }).click();
+    await page.getByRole("region", { name: "Proposition de l’IA : Pitch" }).getByRole("button", { name: "Accepter" }).click();
+    await waitForSaved(page, (project) => project.pitch !== sampleProject().pitch);
+    expect((await stored(page)).synopsis).toBe(before);
+  });
+
+  test("empty fields can be filled from a reviewed list of proposals", async ({ page }) => {
+    await seedProjects(page, [sampleProject({ themes: "", ending: "", era: "" })]);
+    await page.goto(`/projects/${SAMPLE_ID}/brief`);
+    await page.getByRole("button", { name: "Compléter les champs vides" }).click();
+    const dialog = page.getByRole("dialog", { name: "Compléter les champs vides" });
+    await expect(dialog.getByRole("checkbox")).toHaveCount(3);
+    await dialog.getByRole("checkbox", { name: /Époque/ }).uncheck();
+    await dialog.getByRole("button", { name: "Appliquer 2 propositions" }).click();
+    await waitForSaved(page, (project) => Boolean(project.themes && project.ending));
+    const saved = await stored(page);
+    expect(saved.era).toBe("");
+    expect(saved.title).toBe("Le dernier signal");
+  });
+
+  test("the protagonist links to their sheet, or the sheet can be created", async ({ page }) => {
+    await seedProjects(page, [sampleProject()]);
+    await page.goto(`/projects/${SAMPLE_ID}/brief`);
+    await page.getByRole("link", { name: /Camille Dumas/ }).click();
+    await expect(page).toHaveURL(/characters\?character=character-camille/);
+    await expect(page.locator("#character-firstName")).toHaveValue("Camille");
+
+    await seedProjects(page, [sampleProject({ characters: [] })]);
+    await page.goto(`/projects/${SAMPLE_ID}/brief`);
+    await page.getByRole("button", { name: "Créer sa fiche" }).click();
+    await expect(page.locator("#character-firstName")).toHaveValue("Camille");
+    await expect(page.locator("#character-lastName")).toHaveValue("Dumas");
+    await waitForSaved(page, (project) => project.characters.length === 1 && project.characters[0].profession === "Journaliste");
+  });
+});
+
 test("the preparation screens fit a 390 px phone without horizontal scrolling", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await seedProjects(page, [sampleProject()]);
-  for (const path of ["/characters", "/characters?character=character-camille", "/world", "/world?location=location-phare"].map((item) => `/projects/${SAMPLE_ID}${item}`)) {
+  for (const path of ["/characters", "/characters?character=character-camille", "/world", "/world?location=location-phare", "/brief"].map((item) => `/projects/${SAMPLE_ID}${item}`).concat("/projects/new")) {
     await page.goto(path);
     await page.waitForLoadState("networkidle");
     expect(await hasHorizontalOverflow(page), path).toBe(false);
