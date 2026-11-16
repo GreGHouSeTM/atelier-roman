@@ -1,0 +1,53 @@
+/* Plot threads and timeline (Univers). */
+
+.column { max-width: 860px; }
+.area { min-height: 0; resize: none; }
+.segmentField { align-items: flex-start; }
+.rows { display: flex; flex-direction: column; background: var(--surface); border-radius: var(--radius-l); box-shadow: var(--shadow-1); overflow: hidden; max-width: 860px; }
+.rowItem { position: relative; }
+.rowItem + .rowItem::before { content: ""; position: absolute; top: 0; left: var(--s-4); right: 0; height: 1px; background: var(--border); }
+.rowSummary { display: flex; align-items: center; gap: var(--s-3); width: 100%; min-height: 56px; padding: 10px var(--s-4); text-align: left; transition: background var(--fast) var(--ease); }
+.rowSummary:hover { background: var(--hover); }
+.rowText { display: flex; flex-direction: column; gap: 1px; flex: 1 1 auto; min-width: 0; }
+.rowText strong { font-weight: 600; }
+.rowText span { color: var(--text-2); font-size: 12.5px; }
+.rowMeta { flex: none; }
+.chevron { flex: none; color: var(--text-3); transition: transform var(--fast) var(--ease); }
+.rowOpen .chevron { transform: rotate(180deg); }
+.rowOpen { background: var(--surface-2); }
+.rowEditor { display: flex; flex-direction: column; gap: var(--s-4); padding: var(--s-2) var(--s-4) var(--s-4); }
+.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-3); align-items: start; }
+
+.status { flex: none; display: inline-flex; align-items: center; height: 22px; padding: 0 9px; border-radius: var(--radius-full); font-size: 11.5px; font-weight: 620; min-width: 72px; justify-content: center; }
+.status-open { background: var(--accent-soft); color: var(--accent); }
+.status-paused { background: var(--warning-soft); color: var(--warning); }
+.status-resolved { background: var(--hover); color: var(--text-3); }
+
+/* Vertical timeline */
+.timeline { position: relative; display: flex; flex-direction: column; gap: var(--s-3); max-width: 860px; padding-left: 28px; }
+.timeline::before { content: ""; position: absolute; left: 8px; top: 14px; bottom: 14px; width: 2px; border-radius: 2px; background: var(--border-strong); }
+.event { position: relative; }
+.eventDot { position: absolute; left: -26px; top: 18px; width: 14px; height: 14px; border-radius: 50%; background: var(--bg); border: 3px solid var(--accent); }
+.eventCard { background: var(--surface); border-radius: var(--radius-l); box-shadow: var(--shadow-1); min-width: 0; }
+.eventOpen .eventCard { box-shadow: var(--shadow-2); }
+.eventHead { display: flex; align-items: flex-start; gap: var(--s-2); padding-right: var(--s-2); }
+.eventSummary { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: 12px var(--s-4); text-align: left; border-radius: var(--radius-l); }
+.eventSummary strong { font-weight: 600; font-size: 14.5px; overflow-wrap: anywhere; }
+.eventDate { font-size: 12px; font-weight: 620; color: var(--accent); font-variant-numeric: tabular-nums; }
+.eventDescription { color: var(--text-2); font-size: 13px; }
+.eventMeta { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.eventMove { display: flex; flex-direction: column; gap: 2px; padding-top: 8px; flex: none; }
+
+.chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 4px 0 3px; border-radius: var(--radius-full); background: var(--hover); font-size: 13px; font-weight: 520; max-width: 100%; }
+.chip button { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; color: var(--text-3); }
+.chip button:hover { background: var(--active); color: var(--text); }
+.chipAdd { border-radius: var(--radius-full); }
+
+@media (max-width: 600px) {
+  .pair { grid-template-columns: minmax(0, 1fr); }
+  .timeline { padding-left: 22px; }
+  .timeline::before { left: 5px; }
+  .eventDot { left: -22px; }
+  .status { min-width: 0; }
+}
