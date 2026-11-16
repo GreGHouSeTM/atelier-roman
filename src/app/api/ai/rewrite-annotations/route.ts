@@ -33,13 +33,13 @@ export async function POST(request: Request) {
 
     const targets: Target[] = [];
     const skipped: string[] = [];
-    for (const request of requested) {
-      const found = findScene(project, request.sceneId);
-      const annotation = found?.scene.annotations?.find((item) => item.id === request.annotationId);
+    for (const wanted of requested) {
+      const found = findScene(project, wanted.sceneId);
+      const annotation = found?.scene.annotations?.find((item) => item.id === wanted.annotationId);
       const text = found?.scene.text || "";
       const range = annotation ? resolveAnnotationRange(text, annotation) : null;
       if (!found || !annotation || !range) {
-        skipped.push(request.annotationId);
+        skipped.push(wanted.annotationId);
         continue;
       }
       targets.push({

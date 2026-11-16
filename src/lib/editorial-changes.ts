@@ -1,3 +1,6 @@
+import { withSceneRevision } from "@/lib/revisions";
+import { countWords } from "@/lib/text";
+import { relocateTextAnnotations } from "@/lib/text-annotations";
 import type {
   BookProject,
   Chapter,
@@ -5,8 +8,23 @@ import type {
   EditorialUndoOperation,
   Location,
   PlotThread,
+  SceneRevision,
   TimelineEvent,
 } from "@/lib/types";
+
+/**
+ * Reversible batch corrections of the brief, the plan, the characters and the world (Révision › Roman).
+ *
+ * Guarantees:
+ * - a change is applied only while its field still holds the value the proposal was built on;
+ * - two changes of one batch never write the same field;
+ * - undoing an application restores a field only if it still holds exactly what that application wrote,
+ *   and removes an added item only while it is untouched: later manual edits are never erased;
+ * - scene text, when it is changed, goes through the scene's version history and keeps its notes anchored.
+ */
+
+/** Applications kept in `project.editorialHistory`. */
+export const MAX_EDITORIAL_HISTORY = 20;
 
 export type EditorialCollection =
   | "project"
@@ -41,6 +59,8 @@ export type EditorialAppendChange = {
 
 export type EditorialChange = EditorialReplaceChange | EditorialAppendChange;
 export type EditorialProposal = { summary: string; changes: EditorialChange[]; rejectedChangeCount?: number };
+
+type ReplaceTarget = Pick<EditorialReplaceChange, "collection" | "entityId" | "field">;
 
 const projectFields = new Set([
   "title", "subtitle", "pitch", "synopsis", "genre", "subgenre", "themes", "tone",
@@ -91,18 +111,22 @@ export function editorialChangeTarget(change: EditorialChange): string {
     : change.collection + ":" + (change.entityId || "project") + ":" + change.field;
 }
 
+/** Current value of a field a replacement targets (undefined when the field or its owner does not exist). */
+export function readEditorialValue(project: BookProject, target: ReplaceTarget): unknown {
+  if (!allowedField(target.collection, target.field)) return undefined;
+  if (target.collection === "project") return (project as unknown as Record<string, unknown>)[target.field];
+  if (!target.entityId) return undefined;
+  const entity = findEntity(project, target.collection, target.entityId) as Record<string, unknown> | undefined;
+  return entity?.[target.field];
+}
+
 export function validateEditorialChange(project: BookProject, change: EditorialChange): boolean {
   if (!change || typeof change.id !== "string" || !change.label || !change.reason) return false;
 
   if (change.kind === "replace") {
-    if (!allowedField(change.collection, change.field) || typeof change.before !== "string" || typeof change.after !== "string" || !change.after.trim()) return false;
-    if (change.collection === "project") {
-      return typeof (project as unknown as Record<string, unknown>)[change.field] === "string"
-        && (project as unknown as Record<string, unknown>)[change.field] === change.before;
-    }
-    if (!change.entityId) return false;
-    const entity = findEntity(project, change.collection, change.entityId) as Record<string, unknown> | undefined;
-    return Boolean(entity && typeof entity[change.field] === "string" && entity[change.field] === change.before);
+    if (typeof change.before !== "string" || typeof change.after !== "string" || !change.after.trim()) return false;
+    const current = readEditorialValue(project, change);
+    return typeof current === "string" && current === change.before;
   }
 
   if (change.kind !== "append" || !Array.isArray(change.items) || change.items.length < 1 || change.items.length > 4) return false;
@@ -124,39 +148,42 @@ function appendItems(project: BookProject, change: EditorialAppendChange) {
   else if (change.collection === "timelineEvents") project.timelineEvents = [...project.timelineEvents, ...change.items as unknown as TimelineEvent[]];
 }
 
-function readReplaceValue(project: BookProject, operation: Extract<EditorialUndoOperation, { kind: "replace" }>): unknown {
-  if (operation.collection === "project") {
-    return (project as unknown as Record<string, unknown>)[operation.field];
-  }
-  if (!operation.entityId) return undefined;
-  const entity = findEntity(project, operation.collection, operation.entityId) as Record<string, unknown> | undefined;
-  return entity?.[operation.field];
-}
-
-function writeReplaceValue(project: BookProject, operation: Extract<EditorialUndoOperation, { kind: "replace" }>, value: string): boolean {
-  if (operation.collection === "project") {
-    (project as unknown as Record<string, unknown>)[operation.field] = value;
+function writeReplaceValue(project: BookProject, target: ReplaceTarget, value: string, action: SceneRevision["action"]): boolean {
+  if (target.collection === "project") {
+    if (target.field === "manuscript") {
+      project.manuscriptAnnotations = relocateTextAnnotations(project.manuscript || "", value, project.manuscriptAnnotations || []);
+    }
+    (project as unknown as Record<string, unknown>)[target.field] = value;
     return true;
   }
-  if (!operation.entityId) return false;
+  if (!target.entityId) return false;
 
-  if (operation.collection === "scenes") {
+  if (target.collection === "scenes") {
     let updated = false;
     project.chapters = project.chapters.map((chapter) => ({
       ...chapter,
       scenes: chapter.scenes.map((scene) => {
-        if (scene.id !== operation.entityId) return scene;
+        if (scene.id !== target.entityId) return scene;
         updated = true;
-        return { ...scene, [operation.field]: value };
+        if (target.field !== "text") return { ...scene, [target.field]: value };
+        // Prose is never replaced silently: the previous text stays in the scene history and the notes follow the text.
+        const before = scene.text || "";
+        return withSceneRevision({
+          ...scene,
+          text: value,
+          wordCount: countWords(value),
+          status: !value.trim() ? "planned" : scene.status === "planned" ? "draft" : scene.status,
+          annotations: relocateTextAnnotations(before, value, scene.annotations || []),
+        }, { originalText: before, revisedText: value, action });
       }),
     }));
     return updated;
   }
 
-  const collection = project[operation.collection] as Array<Record<string, unknown>>;
-  const index = collection.findIndex((item) => item.id === operation.entityId);
+  const collection = project[target.collection] as Array<Record<string, unknown>>;
+  const index = collection.findIndex((item) => item.id === target.entityId);
   if (index < 0) return false;
-  collection[index] = { ...collection[index], [operation.field]: value };
+  collection[index] = { ...collection[index], [target.field]: value };
   return true;
 }
 
@@ -216,42 +243,29 @@ export function applyEditorialChanges(
       continue;
     }
 
-    if (change.collection === "project") {
-      (project as unknown as Record<string, unknown>)[change.field] = change.after;
-      inverseOperations.push({ ...change });
+    if (writeReplaceValue(project, change, change.after, "rewrite")) {
+      inverseOperations.push({
+        id: change.id, kind: "replace", collection: change.collection, entityId: change.entityId,
+        field: change.field, before: change.before, after: change.after,
+      });
       applied.push(change.id);
-      continue;
-    }
-
-    if (!change.entityId) {
+    } else {
       skipped.push(change.id);
-      continue;
     }
-
-    if (change.collection === "scenes") {
-      const operation = { ...change };
-      if (writeReplaceValue(project, operation, change.after)) {
-        inverseOperations.push(operation);
-        applied.push(change.id);
-      } else {
-        skipped.push(change.id);
-      }
-      continue;
-    }
-
-    const collection = project[change.collection] as Array<Record<string, unknown>>;
-    const index = collection.findIndex((item) => item.id === change.entityId);
-    if (index < 0) {
-      skipped.push(change.id);
-      continue;
-    }
-    collection[index] = { ...collection[index], [change.field]: change.after };
-    inverseOperations.push({ ...change });
-    applied.push(change.id);
   }
 
   project.updatedAt = new Date().toISOString();
   return { project, applied, skipped, inverseOperations };
+}
+
+/** Adds one application to the history, so that it can be undone later with `undoEditorialApplication`. */
+export function recordEditorialApplication(project: BookProject, summary: string, operations: EditorialUndoOperation[]): { project: BookProject; entryId: string | null } {
+  if (!operations.length) return { project, entryId: null };
+  const entry: EditorialHistoryEntry = { id: crypto.randomUUID(), createdAt: new Date().toISOString(), summary, operations };
+  return {
+    project: { ...project, editorialHistory: [...(project.editorialHistory || []), entry].slice(-MAX_EDITORIAL_HISTORY) },
+    entryId: entry.id,
+  };
 }
 
 /**
@@ -279,11 +293,11 @@ export function undoEditorialApplication(
       continue;
     }
 
-    if (readReplaceValue(project, operation) !== operation.after) {
+    if (readEditorialValue(project, operation) !== operation.after) {
       skipped.push(operation.id);
       continue;
     }
-    if (writeReplaceValue(project, operation, operation.before)) undone.push(operation.id);
+    if (writeReplaceValue(project, operation, operation.before, "restore")) undone.push(operation.id);
     else skipped.push(operation.id);
   }
 
@@ -294,7 +308,7 @@ export function undoEditorialApplication(
   } else {
     history.splice(entryIndex, 1);
   }
-  project.editorialHistory = history.slice(-20);
+  project.editorialHistory = history.slice(-MAX_EDITORIAL_HISTORY);
   project.updatedAt = new Date().toISOString();
 
   return { project, undone, skipped, remainingOperations: remainingOperations.length };

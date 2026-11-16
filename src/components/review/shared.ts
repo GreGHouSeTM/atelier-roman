@@ -95,6 +95,49 @@ export function similarTitles(a: string, b: string): boolean {
   return shared / Math.min(left.size, right.size) >= 0.6;
 }
 
+/** Merges the issues of several passes: the same contradiction reported twice is kept once, with all its evidence. */
+export function mergeCoherenceIssues(issues: CoherenceIssue[]): CoherenceIssue[] {
+  const merged: CoherenceIssue[] = [];
+  for (const issue of issues) {
+    const signature = issue.signature || coherenceSignature(issue);
+    const scenes = [...issue.sceneIds].sort().join(",");
+    const twin = merged.find((other) => (other.signature || coherenceSignature(other)) === signature
+      || ([...other.sceneIds].sort().join(",") === scenes && similarTitles(other.title, issue.title)));
+    if (!twin) {
+      merged.push(issue);
+      continue;
+    }
+    const quotes = [...(twin.quotes || [])];
+    for (const quote of issue.quotes || []) {
+      if (!quotes.some((known) => known.sceneId === quote.sceneId && known.quote === quote.quote)) quotes.push(quote);
+    }
+    const index = merged.indexOf(twin);
+    const strongest = bySeverity(issue, twin) < 0 ? issue.severity : twin.severity;
+    const next: CoherenceIssue = { ...twin, severity: strongest, quotes, evidence: quotes.map((quote) => quote.quote) };
+    merged[index] = { ...next, signature: coherenceSignature(next) };
+  }
+  return merged.sort(bySeverity);
+}
+
+/**
+ * Carries the author's decisions over to a new check: an issue found again keeps its id and its
+ * resolved / ignored state. Matching: same id (the model recognised it), same signature, then same
+ * category and scenes with a similar title.
+ */
+export function carryCoherenceStates(previous: CoherenceIssue[], next: CoherenceIssue[]): CoherenceIssue[] {
+  const used = new Set<string>();
+  return next.map((issue) => {
+    const signature = issue.signature || coherenceSignature(issue);
+    const candidates = previous.filter((old) => !used.has(old.id));
+    const match = candidates.find((old) => old.id === issue.id)
+      || candidates.find((old) => (old.signature || coherenceSignature(old)) === signature)
+      || candidates.find((old) => signatureScope(old.signature || coherenceSignature(old)) === signatureScope(signature) && similarTitles(old.title, issue.title));
+    if (!match) return { ...issue, signature };
+    used.add(match.id);
+    return { ...issue, signature, id: match.id, status: match.status };
+  });
+}
+
 /** Sentences of a prose text (used by realistic mocks that quote the real manuscript). */
 export function sentencesOf(text: string): string[] {
   return (text.match(/[^.!?…\n]+[.!?…]+/g) || []).map((sentence) => sentence.trim()).filter((sentence) => sentence.length > 12);
