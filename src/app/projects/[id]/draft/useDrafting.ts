@@ -30,6 +30,15 @@ export type DraftRun = {
   stopped?: boolean;
 };
 
+/**
+ * Scenes being written right now, shared by every instance of the hook: when the author leaves the page
+ * mid-run and comes back, the scene still streaming in the background is not offered (or written) twice.
+ */
+const inFlight = new Set<string>();
+export function isSceneInFlight(sceneId: string): boolean {
+  return inFlight.has(sceneId);
+}
+
 /** Removes what a model sometimes adds around prose: fences, a heading line, surrounding quotes. */
 function cleanProse(text: string): string {
   return text
@@ -68,7 +77,7 @@ export function useDrafting() {
         const sceneId = current.queue[current.index];
         const found = findScene(projectRef.current, sceneId);
         // Deleted meanwhile, or written by the author meanwhile (and rewriting was not asked): skip.
-        if (!found || (!rewriteRef.current && found.scene.text?.trim())) {
+        if (!found || inFlight.has(sceneId) || (!rewriteRef.current && found.scene.text?.trim())) {
           current = { ...current, index: current.index + 1, skipped: current.skipped + 1 };
           commit(current);
           continue;
@@ -77,6 +86,7 @@ export function useDrafting() {
         const controller = new AbortController();
         controllerRef.current = controller;
         let text = "";
+        inFlight.add(sceneId);
         try {
           const answer = await streamAI("/api/ai/write-scene", { project: projectRef.current, sceneId, locale }, {
             signal: controller.signal,
@@ -92,6 +102,7 @@ export function useDrafting() {
           text = cleanProse(answer.text);
           if (!text) throw "AI_EMPTY_RESPONSE";
         } catch (error) {
+          inFlight.delete(sceneId);
           controllerRef.current = null;
           const latest = runRef.current || current;
           if (isCancelled(error) || error === "AI_CANCELLED") {
@@ -102,6 +113,7 @@ export function useDrafting() {
           return;
         }
         controllerRef.current = null;
+        inFlight.delete(sceneId);
         updateScene(sceneId, (scene) => {
           const next = { ...scene, text, status: scene.status === "approved" ? "draft" as const : scene.status };
           return scene.text?.trim() ? withSceneRevision(next, { originalText: scene.text, revisedText: text, action: "generation" }) : next;

@@ -8,7 +8,7 @@ import { useProject } from "@/components/project/ProjectProvider";
 import { AIButton, Banner, EmptyState, PageHeader, ProgressBar, Segmented, Spinner, useConfirm } from "@/components/ui";
 import { countWords, findScene, formatNumber } from "@/lib/text";
 import type { BookProject } from "@/lib/types";
-import { useDrafting, type DraftRun } from "./useDrafting";
+import { isSceneInFlight, useDrafting, type DraftRun } from "./useDrafting";
 import styles from "./Draft.module.css";
 
 type Scope = "all" | "chapter" | "pick";
@@ -94,12 +94,13 @@ function Setup({ onStart }: { onStart: (queue: string[], rewrite: boolean) => vo
       : scope === "chapter"
         ? project.chapters.find((chapter) => chapter.id === chapterId)?.scenes || []
         : project.chapters.flatMap((chapter) => chapter.scenes).filter((scene) => picked.has(scene.id));
-    return candidates.filter((scene) => (scope !== "all" && rewrite) || !scene.text?.trim());
+    return candidates.filter((scene) => !isSceneInFlight(scene.id) && ((scope !== "all" && rewrite) || !scene.text?.trim()));
   }, [scope, chapterId, picked, rewrite, project.chapters]);
 
   const rewritten = queue.filter((scene) => scene.text?.trim());
   const estimate = queue.reduce((sum, scene) => sum + sceneTarget(project, scene.id), 0);
-  const unwrittenTotal = project.chapters.flatMap((chapter) => chapter.scenes).filter((scene) => !scene.text?.trim()).length;
+  const unwrittenTotal = project.chapters.flatMap((chapter) => chapter.scenes).filter((scene) => !scene.text?.trim() && !isSceneInFlight(scene.id)).length;
+  const background = project.chapters.flatMap((chapter) => chapter.scenes).find((scene) => isSceneInFlight(scene.id));
 
   async function launch() {
     if (!queue.length) return;
@@ -145,6 +146,16 @@ function Setup({ onStart }: { onStart: (queue: string[], rewrite: boolean) => vo
           ]}
         />
       </div>
+
+      {background && (
+        <Banner tone="ai" icon={<Spinner size={15} />}>
+          {tr(
+            `« ${background.title || "Scène sans titre"} » est encore en cours d’écriture ; elle sera enregistrée dans un instant.`,
+            `“${background.title || "Untitled scene"}” is still being written; it will be saved in a moment.`,
+            `«${background.title || "Сцена без названия"}» ещё пишется и скоро сохранится.`,
+          )}
+        </Banner>
+      )}
 
       {scope === "all" && (
         <p className="muted">

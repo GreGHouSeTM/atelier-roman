@@ -378,3 +378,113 @@ test("overview, plan and drafting fit a 390 px screen", async ({ page }) => {
   await page.getByRole("tab", { name: "Détail" }).click();
   expect(await hasHorizontalOverflow(page)).toBe(false);
 });
+
+// ---------- AI helpers of the plan ----------
+
+test("a field suggestion is previewed and only applied when accepted", async ({ page }) => {
+  await seedProjects(page, [sampleProject()]);
+  await page.goto(PLAN);
+  await page.getByRole("tab", { name: "Détail" }).click();
+  const chapter = page.locator('[data-chapter-id="chapter-1"]');
+  await chapter.getByRole("button", { name: "Suggérer : Tournant" }).first().click();
+  const proposal = chapter.getByRole("region", { name: "Proposition de l’IA" });
+  await expect(proposal).toContainText("Jonas avoue");
+  await proposal.getByRole("button", { name: "Ignorer" }).click();
+  await expect(page.getByLabel("Tournant du chapitre 1", { exact: true })).toHaveValue("La radio récite quatre chiffres.");
+  await chapter.getByRole("button", { name: "Suggérer : Tournant" }).first().click();
+  await chapter.getByRole("region", { name: "Proposition de l’IA" }).getByRole("button", { name: "Remplacer" }).click();
+  await expect(page.getByLabel("Tournant du chapitre 1", { exact: true })).toHaveValue("Jonas avoue que son père a signé le rapport de naufrage.");
+});
+
+test("proposed scenes are previewed, picked and added to the chapter", async ({ page }) => {
+  await seedProjects(page, [sampleProject()]);
+  await page.goto(PLAN);
+  await page.getByRole("button", { name: "Actions du chapitre 3" }).click();
+  await page.getByRole("menuitem", { name: "Proposer des scènes…" }).click();
+  const dialog = page.getByRole("dialog", { name: "Proposer des scènes" });
+  await dialog.getByLabel("Nombre").selectOption("3");
+  await dialog.getByRole("button", { name: "Proposer", exact: true }).click();
+  await expect(dialog.getByText("La lettre sous la porte")).toBeVisible();
+  await dialog.getByText("Le silence de Jonas").click();
+  await dialog.getByRole("button", { name: "Ajouter 2 scènes" }).click();
+  await expect(page.getByLabel("Titre de la scène 3.2", { exact: true })).toHaveValue("La lettre sous la porte");
+  await expect(page.getByLabel("Titre de la scène 3.3", { exact: true })).toHaveValue("La marée monte");
+  await expect(page.getByLabel("Titre de la scène 3.4", { exact: true })).toHaveCount(0);
+});
+
+test("outline generation can be stopped and resumed, and a failure never removes the chapters it would replace", async ({ page }) => {
+  const project = sampleProject();
+  project.chapters[2] = { ...project.chapters[2], title: "Chapitre à remplacer" };
+  await seedProjects(page, [project]);
+  let calls = 0;
+  await page.route("**/api/ai/generate-outline", async (route) => {
+    calls += 1;
+    if (calls === 1) {
+      await route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ error: "AI_UNAVAILABLE" }) });
+      return;
+    }
+    if (calls === 2) await new Promise((resolve) => setTimeout(resolve, 3000));
+    await route.continue().catch(() => undefined);
+  });
+  await page.goto(PLAN);
+  let dialog = await openGenerate(page, "8");
+  await dialog.getByText("Refaire le plan").click();
+  await dialog.getByRole("button", { name: "Générer le plan" }).click();
+  await page.getByRole("dialog", { name: "Remplacer 1 chapitre ?" }).getByRole("button", { name: "Remplacer et générer" }).click();
+  await expect(page.locator(".banner-error")).toBeVisible();
+  await expect(page.getByLabel("Titre du chapitre 3", { exact: true })).toHaveValue("Chapitre à remplacer");
+  await page.locator(".banner-error").getByRole("button", { name: "Fermer" }).click();
+
+  dialog = await openGenerate(page, "8");
+  await dialog.getByRole("button", { name: "Générer le plan" }).click();
+  await expect(page.getByText("Chapitres 4–8 sur 8")).toBeVisible();
+  await page.getByRole("button", { name: "Arrêter" }).click();
+  await expect(page.getByText("Génération arrêtée")).toBeVisible();
+  expect((await readProject(page, SAMPLE_ID))?.chapters).toHaveLength(3);
+  await page.getByRole("button", { name: "Reprendre" }).click();
+  await expect(page.getByText("Plan généré : 5 chapitres")).toBeVisible();
+  await expect(page.getByLabel("Titre du chapitre 8", { exact: true })).not.toHaveValue("");
+  await expect(page.getByLabel("Titre du chapitre 3", { exact: true })).toHaveValue("Chapitre à remplacer");
+});
+
+test("automatic drafting pauses after the current scene and retries a failed scene", async ({ page }) => {
+  await seedProjects(page, [sampleProject()]);
+  let calls = 0;
+  await page.route("**/api/ai/write-scene", async (route) => {
+    calls += 1;
+    if (calls === 1) await new Promise((resolve) => setTimeout(resolve, 1500));
+    if (calls === 2) {
+      await route.fulfill({ status: 429, contentType: "application/json", body: JSON.stringify({ error: "AI_RATE_LIMITED" }) });
+      return;
+    }
+    await route.continue();
+  });
+  await page.goto(DRAFT);
+  await page.getByRole("button", { name: "Lancer la rédaction" }).click();
+  await page.getByRole("button", { name: "Mettre en pause" }).click();
+  await expect(page.getByText(/En pause · Scène 2 sur 2/)).toBeVisible();
+  await expect.poll(async () => (await readProject(page, SAMPLE_ID))?.chapters[1].scenes[1].text.length || 0).toBeGreaterThan(0);
+  await page.getByRole("button", { name: "Reprendre" }).click();
+  const error = page.locator(".banner-error");
+  await expect(error).toContainText("Cette scène n’a pas pu être écrite");
+  await error.getByRole("button", { name: "Réessayer" }).click();
+  await expect(page.getByText("Rédaction terminée")).toBeVisible();
+  await saved(page);
+  expect((await readProject(page, SAMPLE_ID))?.chapters[2].scenes[0].text.length).toBeGreaterThan(0);
+});
+
+test("leaving the page while drafting still saves the scene being written", async ({ page }) => {
+  await seedProjects(page, [sampleProject()]);
+  await page.route("**/api/ai/write-scene", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    await route.continue();
+  });
+  await page.goto(DRAFT);
+  await page.getByRole("button", { name: "Lancer la rédaction" }).click();
+  await expect(page.getByText("Scène 1 sur 2")).toBeVisible();
+  await page.getByRole("navigation").getByRole("link", { name: "Plan", exact: true }).click();
+  await expect(page.getByLabel("Titre de la scène 2.2", { exact: true })).toBeVisible();
+  await expect.poll(async () => (await readProject(page, SAMPLE_ID))?.chapters[1].scenes[1].text.length || 0, { timeout: 20_000 }).toBeGreaterThan(0);
+  // The run stopped there: the next scene was not written.
+  expect((await readProject(page, SAMPLE_ID))?.chapters[2].scenes[0].text).toBe("");
+});
