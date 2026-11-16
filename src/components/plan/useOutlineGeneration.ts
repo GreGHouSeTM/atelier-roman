@@ -139,9 +139,11 @@ export function useOutlineGeneration() {
           direction: run.options.direction,
           protectedOutline: fixed,
         }, { signal: controller.signal });
-        if (!Array.isArray(result.chapters) || result.chapters.length < count) throw new Error("AI_INVALID_JSON");
+        if (!Array.isArray(result.chapters) || !result.chapters.length) throw new Error("AI_INVALID_JSON");
+        // The server may return fewer chapters than asked (smaller AI quota): the next round asks for the rest.
+        const received = Math.min(count, result.chapters.length);
 
-        result.chapters.slice(0, count).forEach((generated, offset) => {
+        result.chapters.slice(0, received).forEach((generated, offset) => {
           run.slots[start + offset] = {
             chapter: newChapter(latest, {
               title: generated.title,
@@ -153,11 +155,11 @@ export function useOutlineGeneration() {
             }),
           };
         });
-        run.generated += count;
+        run.generated += received;
         update((current) => ({ ...current, chapters: applyRun(current, run) }));
         // Once saved, a generated chapter belongs to the author like any other: if they delete it
         // before resuming, it must not come back.
-        for (let offset = 0; offset < count; offset += 1) {
+        for (let offset = 0; offset < received; offset += 1) {
           const slot = run.slots[start + offset];
           if (slot && "chapter" in slot) run.slots[start + offset] = { keepId: slot.chapter.id };
         }
