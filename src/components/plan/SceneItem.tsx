@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef } from "react";
+import { memo, useEffect, useRef } from "react";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { ArrowDown, ArrowUp, CheckCircle2, Copy, FolderInput, GripVertical, MoreHorizontal, PenLine, RotateCcw, Trash2 } from "lucide-react";
@@ -28,7 +28,7 @@ export function SceneState({ scene }: { scene: Scene }) {
 }
 
 /** One scene of the outline: a compact row (Structure) or a small card with every field (Détail). */
-export function SceneItem({ scene, chapter, index }: { scene: Scene; chapter: Chapter; index: number }) {
+export const SceneItem = memo(function SceneItem({ scene, chapter, index }: { scene: Scene; chapter: Chapter; index: number }) {
   const { tr } = useLocale();
   const plan = usePlan();
   const titleRef = useRef<HTMLInputElement>(null);
@@ -117,4 +117,4 @@ export function SceneItem({ scene, chapter, index }: { scene: Scene; chapter: Ch
       )}
     </li>
   );
-}
+});

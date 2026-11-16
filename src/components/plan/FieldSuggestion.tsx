@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Check, Sparkles, X } from "lucide-react";
 import { useLocale } from "@/components/Providers";
-import { useProject } from "@/components/project/ProjectProvider";
+import { usePlan } from "@/components/plan/PlanContext";
 import { Spinner } from "@/components/ui";
 import { aiErrorMessage, isCancelled, needsAISetup, postAI } from "@/lib/ai-client";
 import styles from "@/components/plan/Plan.module.css";
@@ -23,7 +23,7 @@ export function FieldSuggestion({ label, target, current, onAccept, children }: 
   children: React.ReactNode;
 }) {
   const { tr, locale } = useLocale();
-  const { project } = useProject();
+  const { getProject } = usePlan();
   const [busy, setBusy] = useState(false);
   const [proposal, setProposal] = useState("");
   const [error, setError] = useState<{ message: string; setup: boolean } | null>(null);
@@ -39,7 +39,7 @@ export function FieldSuggestion({ label, target, current, onAccept, children }: 
     setError(null);
     setProposal("");
     try {
-      const result = await postAI<{ value: string }>("/api/ai/suggest-narrative-field", { project, locale, ...target }, { signal: next.signal });
+      const result = await postAI<{ value: string }>("/api/ai/suggest-narrative-field", { project: getProject(), locale, ...target }, { signal: next.signal });
       setProposal(result.value);
     } catch (caught) {
       if (!isCancelled(caught)) setError({ message: aiErrorMessage(caught, locale), setup: needsAISetup(caught) });

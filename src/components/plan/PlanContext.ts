@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext } from "react";
-import type { Chapter, Scene } from "@/lib/types";
+import type { BookProject, Chapter, Scene } from "@/lib/types";
 
 /** Actions shared by every row of the outline editor (provided by PlanEditor). */
 export type PlanActions = {
@@ -26,6 +26,8 @@ export type PlanActions = {
   base: string;
   /** Total number of chapters, to disable "move down" on the last one. */
   chapterCount: number;
+  /** The latest novel, read when an AI request is sent (rows do not subscribe to every change). */
+  getProject: () => BookProject;
 };
 
 export const PlanContext = createContext<PlanActions | null>(null);

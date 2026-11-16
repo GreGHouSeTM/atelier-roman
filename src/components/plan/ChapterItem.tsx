@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef } from "react";
+import { memo, useEffect, useMemo, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
@@ -17,7 +17,7 @@ import { chapterState, chapterWords, sceneHasText } from "@/components/plan/outl
 import styles from "@/components/plan/Plan.module.css";
 
 /** One chapter of the outline with its scenes. Sortable; its scenes are a sortable list too (also across chapters). */
-export function ChapterItem({ chapter }: { chapter: Chapter }) {
+export const ChapterItem = memo(function ChapterItem({ chapter }: { chapter: Chapter }) {
   const { tr, locale } = useLocale();
   const plan = usePlan();
   const router = useRouter();
@@ -36,6 +36,8 @@ export function ChapterItem({ chapter }: { chapter: Chapter }) {
   }, [focusId, clearFocus, chapter.id]);
 
   const collapsed = plan.isCollapsed(chapter.id);
+  const sceneIds = chapter.scenes.map((scene) => scene.id).join("|");
+  const sceneKeys = useMemo(() => (sceneIds ? sceneIds.split("|").map((id) => `s:${id}`) : []), [sceneIds]);
   const detail = plan.density === "detail";
   const words = chapterWords(chapter);
   const written = chapter.scenes.filter(sceneHasText).length;
@@ -147,7 +149,7 @@ export function ChapterItem({ chapter }: { chapter: Chapter }) {
             </div>
           )}
 
-          <SortableContext items={chapter.scenes.map((scene) => `s:${scene.id}`)} strategy={verticalListSortingStrategy}>
+          <SortableContext items={sceneKeys} strategy={verticalListSortingStrategy}>
             <ul className={styles.scenes} aria-label={tr(`Scènes du chapitre ${name}`, `Scenes of chapter ${name}`, `Сцены главы ${name}`)}>
               {chapter.scenes.map((scene, index) => <SceneItem key={scene.id} scene={scene} chapter={chapter} index={index} />)}
             </ul>
@@ -179,4 +181,4 @@ export function ChapterItem({ chapter }: { chapter: Chapter }) {
       )}
     </li>
   );
-}
+});

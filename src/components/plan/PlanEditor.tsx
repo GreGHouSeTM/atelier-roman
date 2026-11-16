@@ -29,6 +29,11 @@ const DENSITY_KEY = "atelier-roman-plan-density";
 /** Above this many chapters, the plan opens with every chapter folded. */
 const FOLD_ABOVE = 10;
 
+// Stable options: new objects on every render would make every sortable row re-render.
+const POINTER_OPTIONS = { activationConstraint: { distance: 4 } };
+const KEYBOARD_OPTIONS = { coordinateGetter: sortableKeyboardCoordinates };
+const DROP_ANIMATION = { duration: 180, easing: "cubic-bezier(0.25, 0.1, 0.25, 1)" };
+
 const chapterKey = (id: string) => `c:${id}`;
 const sceneKey = (id: string) => `s:${id}`;
 const idOf = (key: string | number) => String(key).slice(2);
@@ -81,6 +86,11 @@ export function PlanEditor() {
   const [preview, setPreview] = useState<Chapter[] | null>(null);
   const [activeKey, setActiveKey] = useState<string | null>(null);
   const previewRef = useRef<Chapter[] | null>(null);
+  // Handlers read the latest novel through this ref, so they stay stable while the author types
+  // and the rows (memoised) do not all re-render on each keystroke.
+  const projectRef = useRef(project);
+  useEffect(() => { projectRef.current = project; }, [project]);
+  const getProject = useCallback(() => projectRef.current, []);
 
   useEffect(() => {
     try {
@@ -101,6 +111,8 @@ export function PlanEditor() {
   };
 
   const chapters = preview ?? project.chapters;
+  const chapterIds = chapters.map((chapter) => chapter.id).join("|");
+  const chapterKeys = useMemo(() => (chapterIds ? chapterIds.split("|").map(chapterKey) : []), [chapterIds]);
 
   // ---------- Edits ----------
   const setChapters = useCallback((change: (chapters: Chapter[], project: BookProject) => Chapter[]) => {
@@ -118,10 +130,10 @@ export function PlanEditor() {
   }, [setChapters]);
 
   const addChapter = useCallback(() => {
-    const chapter = newChapter(project);
+    const chapter = newChapter(projectRef.current);
     setChapters((list) => [...list, chapter]);
     setFocusId(chapter.id);
-  }, [project, setChapters]);
+  }, [setChapters]);
 
   const addScene = useCallback((chapterId: string) => {
     const scene = newScene();
@@ -157,9 +169,9 @@ export function PlanEditor() {
   const moveSceneTo = useCallback((sceneId: string, chapterId: string) => {
     setChapters((list) => moveScene(list, sceneId, chapterId));
     setCollapsed((current) => { const next = new Set(current); next.delete(chapterId); return next; });
-    const target = project.chapters.find((chapter) => chapter.id === chapterId);
+    const target = projectRef.current.chapters.find((chapter) => chapter.id === chapterId);
     if (target) toast(tr(`Scène déplacée dans le chapitre ${target.number}`, `Scene moved to chapter ${target.number}`, `Сцена перенесена в главу ${target.number}`), { tone: "success" });
-  }, [project.chapters, setChapters, toast, tr]);
+  }, [setChapters, toast, tr]);
 
   const copySuffix = tr("(copie)", "(copy)", "(копия)");
 
@@ -185,8 +197,9 @@ export function PlanEditor() {
   }, [copySuffix, setChapters]);
 
   const deleteChapter = useCallback(async (chapterId: string) => {
-    const index = project.chapters.findIndex((chapter) => chapter.id === chapterId);
-    const chapter = project.chapters[index];
+    const list = projectRef.current.chapters;
+    const index = list.findIndex((chapter) => chapter.id === chapterId);
+    const chapter = list[index];
     if (!chapter) return;
     const words = chapterWords(chapter);
     const label = chapter.title || tr(`Chapitre ${chapter.number}`, `Chapter ${chapter.number}`, `Глава ${chapter.number}`);
@@ -216,10 +229,10 @@ export function PlanEditor() {
         }),
       },
     });
-  }, [confirm, locale, project.chapters, setChapters, toast, tr]);
+  }, [confirm, locale, setChapters, toast, tr]);
 
   const deleteScene = useCallback(async (sceneId: string) => {
-    const chapter = chapterOfScene(project.chapters, sceneId);
+    const chapter = chapterOfScene(projectRef.current.chapters, sceneId);
     const index = chapter?.scenes.findIndex((scene) => scene.id === sceneId) ?? -1;
     const scene = chapter?.scenes[index];
     if (!chapter || !scene) return;
@@ -251,7 +264,7 @@ export function PlanEditor() {
         })),
       },
     });
-  }, [confirm, locale, project.chapters, setChapters, toast, tr]);
+  }, [confirm, locale, setChapters, toast, tr]);
 
   const toggleCollapsed = useCallback((chapterId: string) => {
     setCollapsed((current) => {
@@ -282,12 +295,13 @@ export function PlanEditor() {
     proposeScenes: setProposeFor,
     base,
     chapterCount: project.chapters.length,
-  }), [density, focusId, clearFocus, collapsed, toggleCollapsed, patchChapter, patchScene, addScene, moveChapterBy, moveSceneBy, duplicateChapterById, duplicateSceneById, deleteChapter, deleteScene, base, project.chapters.length]);
+    getProject,
+  }), [density, focusId, clearFocus, collapsed, toggleCollapsed, patchChapter, patchScene, addScene, moveChapterBy, moveSceneBy, duplicateChapterById, duplicateSceneById, deleteChapter, deleteScene, base, project.chapters.length, getProject]);
 
   // ---------- Drag and drop ----------
   const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+    useSensor(PointerSensor, POINTER_OPTIONS),
+    useSensor(KeyboardSensor, KEYBOARD_OPTIONS),
   );
 
   const collision: CollisionDetection = useCallback((args) => {
@@ -453,12 +467,12 @@ export function PlanEditor() {
             </div>
 
             <DndContext sensors={sensors} collisionDetection={collision} onDragStart={onDragStart} onDragOver={onDragOver} onDragEnd={onDragEnd} onDragCancel={onDragCancel}>
-              <SortableContext items={chapters.map((chapter) => chapterKey(chapter.id))} strategy={verticalListSortingStrategy}>
+              <SortableContext items={chapterKeys} strategy={verticalListSortingStrategy}>
                 <ol className={`${styles.chapters} ${density === "detail" ? styles.chaptersDetail : ""}`} aria-label={tr("Chapitres", "Chapters", "Главы")}>
                   {chapters.map((chapter) => <ChapterItem key={chapter.id} chapter={chapter} />)}
                 </ol>
               </SortableContext>
-              <DragOverlay dropAnimation={{ duration: 180, easing: "cubic-bezier(0.25, 0.1, 0.25, 1)" }}>
+              <DragOverlay dropAnimation={DROP_ANIMATION}>
                 {activeChapter ? (
                   <div className={`${styles.dragPreview} ${styles.dragPreviewChapter}`}>
                     <GripVertical size={16} aria-hidden="true" />
