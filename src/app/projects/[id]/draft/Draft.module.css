@@ -1,0 +1,56 @@
+.cardTitle { font-size: 16px; }
+
+/* ---------- Setup ---------- */
+.setup { display: flex; flex-direction: column; gap: var(--s-4); }
+.setupHead { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); flex-wrap: wrap; }
+.chapterSelect { display: flex; flex-direction: column; gap: 6px; max-width: 520px; }
+.pickList { display: flex; flex-direction: column; gap: var(--s-3); max-height: 48dvh; overflow-y: auto; padding: var(--s-2); margin: 0 calc(var(--s-2) * -1); border-radius: var(--radius-m); background: var(--surface-2); }
+.pickGroup { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.pickChapter { padding: 6px var(--s-2); min-width: 0; }
+.pickScene { display: flex; padding: 6px var(--s-2) 6px 32px; border-radius: var(--radius-s); min-width: 0; }
+.pickScene:hover { background: var(--hover); }
+.launch { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); flex-wrap: wrap; padding-top: var(--s-4); border-top: 1px solid var(--border); }
+.estimate { display: flex; flex-direction: column; gap: 2px; }
+.estimate strong { font-size: 18px; font-weight: 650; letter-spacing: -0.015em; }
+
+/* ---------- Running ---------- */
+.running { display: flex; flex-direction: column; gap: var(--s-4); }
+.progressCard { display: flex; flex-direction: column; gap: var(--s-4); }
+.progressHead { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s-4); flex-wrap: wrap; }
+.progressText { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1 1 260px; }
+.currentTitle { font-size: 18px; overflow-wrap: anywhere; }
+.controls { display: flex; gap: var(--s-2); flex-wrap: wrap; }
+.leaveHint { color: var(--text-3); }
+
+.workspace { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: var(--s-4); align-items: start; }
+.live { background: var(--paper); border-radius: var(--radius-l); box-shadow: var(--shadow-1); padding: var(--s-6) var(--s-7); height: min(62dvh, 640px); overflow-y: auto; font-size: 17px; }
+.live p + p { margin-top: 0; }
+.liveWaiting { display: flex; align-items: center; gap: var(--s-2); font-family: var(--font-ui); font-size: 14px; color: var(--ai); }
+.queue { display: flex; flex-direction: column; gap: 2px; max-height: min(62dvh, 640px); overflow-y: auto; }
+.queueItem { display: flex; gap: var(--s-2); align-items: flex-start; padding: 8px 10px; border-radius: var(--radius-s); color: var(--text-2); }
+.queueCurrent { background: var(--ai-soft); color: var(--text); }
+.queueDone { color: var(--text); }
+.queueIcon { display: grid; place-items: center; width: 16px; height: 20px; flex: none; color: var(--text-3); }
+.queueCurrent .queueIcon { color: var(--ai); }
+.queueDone .queueIcon { color: var(--success); }
+.queueText { display: flex; flex-direction: column; min-width: 0; font-size: 13.5px; }
+
+/* ---------- Summary ---------- */
+.summary { display: flex; flex-direction: column; align-items: center; text-align: center; gap: var(--s-2); padding: var(--s-7) var(--s-5); }
+.summaryIcon { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 16px; background: var(--success-soft); color: var(--success); margin-bottom: var(--s-2); }
+.summaryTitle { font-size: 20px; }
+.summaryList { width: 100%; max-width: 520px; margin-top: var(--s-3); text-align: left; box-shadow: none; border: 1px solid var(--border); }
+.summaryActions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s-2); margin-top: var(--s-4); }
+
+@media (max-width: 860px) {
+  .workspace { grid-template-columns: minmax(0, 1fr); }
+  .queue { max-height: none; order: -1; flex-direction: row; overflow-x: auto; }
+  .queueItem { flex: none; max-width: 220px; }
+  .live { padding: var(--s-5) var(--s-4); height: 56dvh; }
+}
+@media (max-width: 600px) {
+  .controls { width: 100%; }
+  .controls :global(.btn) { flex: 1 1 auto; }
+  .launch :global(.btn) { width: 100%; }
+}
+.summaryList li + li :global(.list-row)::before { content: ""; position: absolute; top: 0; left: var(--s-4); right: 0; height: 1px; background: var(--border); }
