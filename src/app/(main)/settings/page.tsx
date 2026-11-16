@@ -1,35 +1,49 @@
 "use client";
 
-import { Settings } from "lucide-react";
-import { UpdateManager } from "@/components/UpdateManager";
+import { useEffect } from "react";
 import { useLocale } from "@/components/Providers";
+import { PageHeader } from "@/components/ui";
+import { AboutSettings } from "@/components/settings/AboutSettings";
+import { AISettings } from "@/components/settings/AISettings";
+import { AppearanceSettings } from "@/components/settings/AppearanceSettings";
+import { BackupSettings } from "@/components/settings/BackupSettings";
+import { UpdateSettings } from "@/components/settings/UpdateSettings";
+import styles from "@/components/settings/settings.module.css";
+import packageJson from "../../../../package.json";
 
 export default function SettingsPage() {
-  const { locale } = useLocale();
-  const tr = (fr: string, en: string, ru: string) => locale === "fr" ? fr : locale === "ru" ? ru : en;
+  const { tr } = useLocale();
+
+  // Links such as /settings#ai land on the right section once the page has rendered.
+  useEffect(() => {
+    const id = window.location.hash.slice(1);
+    if (!id) return;
+    const timer = window.setTimeout(() => document.getElementById(id)?.scrollIntoView({ block: "start" }), 60);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  const sections = [
+    { id: "appearance", label: tr("Apparence", "Appearance", "Оформление") },
+    { id: "ai", label: tr("Intelligence artificielle", "AI", "ИИ") },
+    { id: "backup", label: tr("Sauvegardes", "Backups", "Копии") },
+    { id: "update", label: tr("Mises à jour", "Updates", "Обновления") },
+    { id: "about", label: tr("À propos", "About", "О программе") },
+  ];
 
   return (
-    <div className="page-shell settings-page">
-      <header className="settings-page-header">
-        <div className="eyebrow"><span className="eyebrow-line" /> {tr("PARAMÈTRES DE L'APPLICATION", "APPLICATION SETTINGS", "НАСТРОЙКИ ПРИЛОЖЕНИЯ")}</div>
-        <h1>{tr("Paramètres", "Settings", "Настройки")}</h1>
-        <p>{tr("Gère les réglages d'Atelier Roman et les mises à jour de l'application.", "Manage Atelier Roman settings and application updates.", "Управляйте настройками Atelier Roman и обновлениями приложения.")}</p>
-      </header>
-
-      <section className="settings-section">
-        <div className="settings-section-heading">
-          <div className="settings-section-icon"><Settings size={18} /></div>
-          <div>
-            <h2>{tr("Maintenance et mises à jour", "Maintenance and updates", "Обслуживание и обновления")}</h2>
-            <p>{tr(
-              "Configure l'accès sécurisé à GitHub, vérifie les nouvelles versions et installe-les sans remplacer manuellement les fichiers.",
-              "Configure secure GitHub access, check for new versions and install them without manually replacing application files.",
-              "Настройте безопасный доступ к GitHub, проверяйте новые версии и устанавливайте их без ручной замены файлов приложения.",
-            )}</p>
-          </div>
-        </div>
-        <UpdateManager />
-      </section>
+    <div className="page page-narrow">
+      <PageHeader
+        title={tr("Réglages", "Settings", "Настройки")}
+        subtitle={tr("Les réglages de cet ordinateur : apparence, intelligence artificielle, sauvegardes et mises à jour.", "Settings for this computer: appearance, artificial intelligence, backups and updates.", "Настройки этого компьютера: оформление, ИИ, резервные копии и обновления.")}
+      />
+      <nav className={styles.index} aria-label={tr("Sections des réglages", "Settings sections", "Разделы настроек")}>
+        {sections.map((section) => <a key={section.id} href={`#${section.id}`} className={styles.indexLink}>{section.label}</a>)}
+      </nav>
+      <AppearanceSettings />
+      <AISettings />
+      <BackupSettings />
+      <UpdateSettings version={packageJson.version} />
+      <AboutSettings version={packageJson.version} />
     </div>
   );
 }
