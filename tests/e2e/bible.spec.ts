@@ -338,6 +338,26 @@ test.describe("Nouveau roman", () => {
     expect(saved.protagonistName).toBe("Lucie Morvan");
   });
 
+  test("a newly created project correctly splits a suggested protagonist full name", async ({ page }) => {
+    await seedProjects(page, []);
+    await page.route("**/api/ai/generate-setup", (route) => route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        values: { title: "Les archives de minuit", genre: "Thriller", pitch: "Une journaliste découvre un message oublié.", synopsis: "Camille Dumas suit une piste enfouie dans les archives." },
+        protagonist: { firstName: "Camille Dumas", lastName: "", age: "32", profession: "Journaliste", role: "" },
+      }),
+    }));
+    await page.goto("/projects/new");
+    await page.getByLabel("Votre idée").fill("Une journaliste découvre un signal mystérieux dans des archives.");
+    await page.getByRole("button", { name: "Développer avec l’IA" }).click();
+    await page.getByRole("region", { name: "Proposition de l’IA" }).getByRole("button", { name: "Créer le roman" }).click();
+    const saved = await stored(page, await createdProjectId(page));
+    expect(saved.characters).toHaveLength(1);
+    expect(saved.characters[0]).toMatchObject({ name: "Camille Dumas", firstName: "Camille", lastName: "Dumas", profession: "Journaliste" });
+    expect(saved.protagonistName).toBe("Camille Dumas");
+  });
+
   test("a novel can be started without AI, with just a title and the idea", async ({ page }) => {
     await seedProjects(page, []);
     await page.goto("/projects/new");

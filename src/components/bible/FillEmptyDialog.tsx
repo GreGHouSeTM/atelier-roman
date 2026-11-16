@@ -70,7 +70,7 @@ export function FillEmptyDialog({ open, onClose, fields, getProject, onApply }: 
       footer={(
         <>
           <button type="button" className="btn btn-ghost" onClick={busy ? stop : onClose}>{busy ? tr("Arrêter", "Stop", "Остановить") : tr("Annuler", "Cancel", "Отмена")}</button>
-          {proposed.length > 0 && <AIButton busy={Boolean(busy)} onClick={generate}>{tr("Proposer autre chose", "Try again", "Другие варианты")}</AIButton>}
+          {(proposed.length > 0 || error) && <AIButton busy={Boolean(busy)} onClick={generate}>{tr("Proposer autre chose", "Try again", "Другие варианты")}</AIButton>}
           <button type="button" className="btn btn-primary" disabled={!selected.length || Boolean(busy)} onClick={() => { onApply(Object.fromEntries(selected.map((key) => [key, values[key]]))); onClose(); }}>
             {selected.length > 1 ? tr(`Appliquer ${selected.length} propositions`, `Apply ${selected.length} proposals`, `Применить (${selected.length})`) : tr("Appliquer", "Apply", "Применить")}
           </button>

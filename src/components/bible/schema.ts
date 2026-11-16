@@ -79,11 +79,6 @@ export const LOCATION_FIELD_GUIDE: Record<LocationTextField, string> = {
   notes: "notes for the writer (1 or 2 short sentences)",
 };
 
-/** English name of the interface language, for "answer the author in…" instructions. */
-export function interfaceLanguage(locale: Locale | undefined): string {
-  return locale === "en" ? "English" : locale === "ru" ? "Russian" : "French";
-}
-
 export function bookLanguageFor(locale: Locale | undefined): string {
   return locale === "en" ? "English" : locale === "ru" ? "Русский" : "Français";
 }

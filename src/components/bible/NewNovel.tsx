@@ -11,6 +11,7 @@ import { emptyCharacter } from "@/components/bible/entities";
 import { bookLanguageFor, type BriefAIField } from "@/components/bible/schema";
 import { useAIRequest } from "@/components/bible/useAIRequest";
 import type { GenerateSetupResponse, SetupProtagonist, SetupValues } from "@/app/api/ai/generate-setup/route";
+import { getCharacterNameParts } from "@/lib/characters";
 import { saveProject } from "@/lib/storage";
 import { countWords } from "@/lib/text";
 import { EMPTY_DRAFT, type BookProject } from "@/lib/types";
@@ -60,7 +61,9 @@ export function NewNovel() {
     setSaveError(false);
     const now = new Date().toISOString();
     const proposal = useProposal && values ? values : {};
-    const lead = useProposal && protagonist.firstName.trim() ? protagonist : null;
+    // A full name typed (or proposed) in the first-name field alone is split like the character sheet does.
+    const typed = [protagonist.firstName.trim(), protagonist.lastName.trim()].filter(Boolean).join(" ");
+    const lead = useProposal && typed ? { ...protagonist, ...getCharacterNameParts({ name: typed }) } : null;
     const fallbackTitle = tr("Nouveau roman", "New novel", "Новый роман");
     const fullName = lead ? [lead.firstName.trim(), lead.lastName.trim()].filter(Boolean).join(" ") : "";
     const project: BookProject = {

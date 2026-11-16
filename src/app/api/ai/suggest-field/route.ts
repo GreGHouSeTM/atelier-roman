@@ -61,7 +61,8 @@ export async function POST(request: Request) {
 
     // Sized for the provider that answers: the text being reworked first, then the story chain, then a compact context.
     const prompt = (budget: AIBudget) => {
-      const room = bibleContextChars(budget, mode === "tighten" || fieldKey === "synopsis" ? 12_000 : 6000);
+      // The system instruction takes its own share (see below): leave it out of the room for the texts.
+      const room = bibleContextChars(budget, mode === "tighten" || fieldKey === "synopsis" ? 12_000 : 6000) - (mode === "tighten" ? 0 : Math.floor(bibleContextChars(budget, 6000) * 0.5));
       const text = clipText(current, Math.floor(room * (mode === "tighten" ? 0.9 : 0.5)));
       const chain = mode === "tighten" ? "" : storyChain(project, Math.floor((room - text.length) * 0.5), fieldKey === "pitch" || fieldKey === "synopsis" ? fieldKey : undefined);
       let task: string;
