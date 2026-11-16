@@ -292,13 +292,18 @@ export function PlanEditor() {
 
   const collision: CollisionDetection = useCallback((args) => {
     const draggingChapter = isChapterKey(args.active.id);
-    const containers = args.droppableContainers.filter((container) => container.id !== args.active.id && (!draggingChapter || isChapterKey(container.id)));
-    if (draggingChapter) return closestCenter({ ...args, droppableContainers: containers });
-    const hits = pointerWithin({ ...args, droppableContainers: containers });
-    const sceneHit = hits.find((hit) => !isChapterKey(hit.id));
-    if (sceneHit) return [sceneHit];
-    if (hits.length) return hits;
-    return closestCenter({ ...args, droppableContainers: containers.filter((container) => !isChapterKey(container.id)) });
+    if (draggingChapter) {
+      return closestCenter({ ...args, droppableContainers: args.droppableContainers.filter((container) => isChapterKey(container.id)) });
+    }
+    // A scene: find the chapter under the pointer, then the nearest scene inside it (the dragged one included,
+    // so hovering its own placeholder never moves it again). An empty or folded chapter takes the scene itself.
+    const chapterHit = pointerWithin({ ...args, droppableContainers: args.droppableContainers.filter((container) => isChapterKey(container.id)) })[0];
+    const scenes = args.droppableContainers.filter((container) => !isChapterKey(container.id));
+    if (chapterHit) {
+      const inside = scenes.filter((container) => container.data.current?.chapterId === idOf(chapterHit.id));
+      return inside.length ? closestCenter({ ...args, droppableContainers: inside }) : [chapterHit];
+    }
+    return closestCenter({ ...args, droppableContainers: scenes });
   }, []);
 
   const setLayout = (next: Chapter[] | null) => {
@@ -313,11 +318,13 @@ export function PlanEditor() {
 
   const onDragOver = ({ active, over }: DragOverEvent) => {
     const layout = previewRef.current;
-    if (!layout || !over || isChapterKey(active.id)) return;
+    if (!layout || !over || over.id === active.id || isChapterKey(active.id)) return;
     const sceneId = idOf(active.id);
     const from = chapterOfScene(layout, sceneId);
     const to = isChapterKey(over.id) ? layout.find((chapter) => chapter.id === idOf(over.id)) : chapterOfScene(layout, idOf(over.id));
     if (!from || !to || from.id === to.id) return;
+    // Spring-loaded folders: a folded chapter opens when a scene hovers it, so the scene stays visible.
+    if (collapsed.has(to.id)) setCollapsed((current) => { const next = new Set(current); next.delete(to.id); return next; });
     const overIndex = isChapterKey(over.id) ? to.scenes.length : to.scenes.findIndex((scene) => scene.id === idOf(over.id));
     setLayout(moveScene(layout, sceneId, to.id, overIndex < 0 ? to.scenes.length : overIndex));
   };

@@ -31,6 +31,7 @@
 .chapterMeta { display: flex; align-items: center; gap: var(--s-2); font-size: 12px; color: var(--text-2); min-width: 0; padding-left: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .chapterMeta > span:last-child { overflow: hidden; text-overflow: ellipsis; }
 .stateBadge { flex: none; font-size: 11px; font-weight: 600; padding: 0 6px; border-radius: 999px; line-height: 18px; background: var(--hover); color: var(--text-2); }
+.state-planned { color: var(--text-2); }
 .state-draft { background: var(--accent-soft); color: var(--accent); }
 .state-approved { background: var(--success-soft); color: var(--success); }
 .locked { color: var(--warning); }
@@ -81,7 +82,7 @@ textarea.area:focus { background: var(--surface); }
 /* ---------- Drag preview ---------- */
 .dragPreview { display: flex; align-items: center; gap: var(--s-2); padding: 10px var(--s-4); border-radius: var(--radius-m); background: var(--surface); box-shadow: var(--shadow-3); color: var(--text); cursor: grabbing; max-width: 520px; font-size: 14px; }
 .dragPreview svg { color: var(--text-3); flex: none; }
-.dragPreview .truncate { flex: 1 1 auto; min-width: 0; }
+.dragPreview :global(.truncate) { flex: 1 1 auto; min-width: 0; }
 .dragPreviewChapter { padding-block: 14px; font-size: 15px; }
 
 .addChapter { display: flex; align-items: center; justify-content: center; gap: var(--s-2); width: 100%; min-height: 48px; border-radius: var(--radius-l); border: 1.5px dashed var(--border-strong); color: var(--text-2); font-weight: 560; transition: background var(--fast) var(--ease), color var(--fast) var(--ease), border-color var(--fast); }
