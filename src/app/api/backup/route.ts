@@ -18,7 +18,7 @@ async function backupRoot(): Promise<string> {
   const configured = process.env.ATELIER_BACKUP_DIR?.trim();
   if (configured) return configured;
   const documents = path.join(os.homedir(), "Documents");
-  const base = await fs.stat(documents).then((stat) => (stat.isDirectory() ? documents : os.homedir())).catch(() => os.homedir());
+  const base = await fs.stat(/*turbopackIgnore: true*/ documents).then((stat) => (stat.isDirectory() ? documents : os.homedir())).catch(() => os.homedir());
   return path.join(base, "Atelier Roman", "Sauvegardes");
 }
 
@@ -26,8 +26,16 @@ function safeId(id: string): string | null {
   return /^[A-Za-z0-9_-]{1,80}$/.test(id) ? id : null;
 }
 
+/** latest.json, one copy per day (YYYY-MM-DD.json) and copies kept before a restore (YYYY-MM-DDTHH-MM-SS.json). */
 function safeFile(file: string): string | null {
-  return /^(latest|\d{4}-\d{2}-\d{2})\.json$/.test(file) ? file : null;
+  return /^(latest|\d{4}-\d{2}-\d{2}(T\d{2}-\d{2}-\d{2})?)\.json$/.test(file) ? file : null;
+}
+
+const KEPT_COPIES = 20;
+
+function timeKey(date = new Date()): string {
+  const two = (value: number) => String(value).padStart(2, "0");
+  return `${dayKey(date)}T${two(date.getHours())}-${two(date.getMinutes())}-${two(date.getSeconds())}`;
 }
 
 function dayKey(date = new Date()): string {
@@ -36,8 +44,8 @@ function dayKey(date = new Date()): string {
 
 async function writeAtomic(target: string, content: string) {
   const temporary = `${target}.${process.pid}.tmp`;
-  await fs.writeFile(temporary, content, "utf8");
-  await fs.rename(temporary, target);
+  await fs.writeFile(/*turbopackIgnore: true*/ temporary, content, "utf8");
+  await fs.rename(/*turbopackIgnore: true*/ temporary, target);
 }
 
 function localOnly(request: Request): NextResponse | null {
@@ -53,7 +61,7 @@ export async function POST(request: Request) {
   const blocked = localOnly(request);
   if (blocked) return blocked;
   try {
-    const body = (await request.json()) as { project?: BookProject };
+    const body = (await request.json()) as { project?: BookProject; keep?: boolean };
     const project = body.project;
     const id = project && typeof project.id === "string" ? safeId(project.id) : null;
     if (!project || !id || typeof project.title !== "string") {
@@ -61,14 +69,23 @@ export async function POST(request: Request) {
     }
     const root = await backupRoot();
     const directory = path.join(root, id);
-    await fs.mkdir(directory, { recursive: true });
+    await fs.mkdir(/*turbopackIgnore: true*/ directory, { recursive: true });
     const content = JSON.stringify({ app: "atelier-roman", schemaVersion: 1, savedAt: new Date().toISOString(), project });
+    if (body.keep) {
+      // A copy kept on purpose (before a restore replaces this novel): latest.json is left untouched.
+      await writeAtomic(path.join(directory, `${timeKey()}.json`), content);
+      const copies = (await fs.readdir(/*turbopackIgnore: true*/ directory)).filter((file) => /^\d{4}-\d{2}-\d{2}T[\d-]+\.json$/.test(file)).sort();
+      for (const file of copies.slice(0, Math.max(0, copies.length - KEPT_COPIES))) {
+        await fs.rm(/*turbopackIgnore: true*/ path.join(directory, file), { force: true });
+      }
+      return NextResponse.json({ ok: true, directory: root, savedAt: new Date().toISOString() });
+    }
     await writeAtomic(path.join(directory, "latest.json"), content);
     await writeAtomic(path.join(directory, `${dayKey()}.json`), content);
 
-    const dated = (await fs.readdir(directory)).filter((file) => /^\d{4}-\d{2}-\d{2}\.json$/.test(file)).sort();
+    const dated = (await fs.readdir(/*turbopackIgnore: true*/ directory)).filter((file) => /^\d{4}-\d{2}-\d{2}\.json$/.test(file)).sort();
     for (const file of dated.slice(0, Math.max(0, dated.length - DAILY_SNAPSHOTS_KEPT))) {
-      await fs.rm(path.join(directory, file), { force: true });
+      await fs.rm(/*turbopackIgnore: true*/ path.join(directory, file), { force: true });
     }
     return NextResponse.json({ ok: true, directory: root, savedAt: new Date().toISOString() });
   } catch {
@@ -88,7 +105,7 @@ export async function GET(request: Request) {
     const file = safeFile(url.searchParams.get("file") || "latest.json");
     if (!id || !file) return NextResponse.json({ error: "INVALID_REQUEST" }, { status: 400 });
     try {
-      const payload = JSON.parse(await fs.readFile(path.join(root, id, file), "utf8")) as { project?: BookProject };
+      const payload = JSON.parse(await fs.readFile(/*turbopackIgnore: true*/ path.join(root, id, file), "utf8")) as { project?: BookProject };
       if (!payload.project) throw new Error("EMPTY");
       return NextResponse.json(payload.project);
     } catch {
@@ -97,17 +114,17 @@ export async function GET(request: Request) {
   }
 
   const projects = [];
-  const folders = await fs.readdir(root, { withFileTypes: true }).catch(() => []);
+  const folders = await fs.readdir(/*turbopackIgnore: true*/ root, { withFileTypes: true }).catch(() => []);
   for (const folder of folders) {
     if (!folder.isDirectory() || !safeId(folder.name)) continue;
     const directory = path.join(root, folder.name);
     try {
-      const latest = JSON.parse(await fs.readFile(path.join(directory, "latest.json"), "utf8")) as { savedAt?: string; project?: BookProject };
+      const latest = JSON.parse(await fs.readFile(/*turbopackIgnore: true*/ path.join(directory, "latest.json"), "utf8")) as { savedAt?: string; project?: BookProject };
       if (!latest.project) continue;
-      const files = (await fs.readdir(directory)).filter((file) => safeFile(file) && file !== "latest.json").sort().reverse();
+      const files = (await fs.readdir(/*turbopackIgnore: true*/ directory)).filter((file) => safeFile(file) && file !== "latest.json").sort().reverse();
       const snapshots = [];
       for (const file of files) {
-        const stat = await fs.stat(path.join(directory, file));
+        const stat = await fs.stat(/*turbopackIgnore: true*/ path.join(directory, file));
         snapshots.push({ file, savedAt: stat.mtime.toISOString(), size: stat.size });
       }
       projects.push({

@@ -22,7 +22,8 @@ export async function waitForUpdateToFinish(
   expectedSha: string,
   onWaiting?: () => void,
 ): Promise<LiveUpdateStatus> {
-  const deadline = Date.now() + 12 * 60 * 1000;
+  // The installer itself waits up to 10 minutes for npm install + the production build.
+  const deadline = Date.now() + 15 * 60 * 1000;
   let attempts = 0;
 
   while (Date.now() < deadline) {
