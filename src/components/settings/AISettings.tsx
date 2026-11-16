@@ -119,7 +119,9 @@ export function AISettings() {
 
   function healthText(item: AIProviderHealth): { tone: string; text: string } {
     const latency = typeof item.latencyMs === "number" ? ` (${item.latencyMs} ms)` : "";
-    switch (item.status) {
+    // Gemini answers an unknown key with HTTP 400 (not 401): read the detail to say "key rejected", not "model not found".
+    const status = item.status === "configuration" && /API_KEY_INVALID|API key not valid|invalid api key/i.test(item.detail || "") ? "invalid" : item.status;
+    switch (status) {
       case "valid": return { tone: "dot-success", text: tr(`Fonctionne${latency}.`, `Working${latency}.`, `Работает${latency}.`) };
       case "missing": return { tone: "", text: tr("Aucune clé enregistrée.", "No key saved.", "Ключ не сохранён.") };
       case "invalid": return { tone: "dot-danger", text: tr("Clé refusée : vérifiez-la ou créez-en une nouvelle.", "Key rejected: check it or create a new one.", "Ключ отклонён: проверьте его или создайте новый.") };
