@@ -1,0 +1,271 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { ChevronRight, ShieldCheck, Sparkles } from "lucide-react";
+import { useLocale } from "@/components/Providers";
+import { Banner, Segmented, Spinner, useConfirm, useToast } from "@/components/ui";
+import type { AIProviderHealth } from "@/lib/ai/provider";
+import type { AIProviderPreference, AISettingsResponse } from "@/app/api/settings/ai/route";
+import { AIKeyRow } from "./AIKeyRow";
+import { SettingsBlock, SettingsGroup, SettingsRow, SettingsSection } from "./SettingsLayout";
+import styles from "./settings.module.css";
+
+const MEMORY_KEY = "atelier-roman-auto-memory";
+
+type SettingsChange = {
+  gemini?: { key?: string | null; model?: string | null };
+  groq?: { key?: string | null; model?: string | null };
+  provider?: AIProviderPreference;
+};
+
+type Health = { providers: AIProviderHealth[]; checkedAt: string };
+
+export function AISettings() {
+  const { tr } = useLocale();
+  const { toast } = useToast();
+  const { confirm } = useConfirm();
+  const [settings, setSettings] = useState<AISettingsResponse | null>(null);
+  const [loadError, setLoadError] = useState(false);
+  const [health, setHealth] = useState<Health | null>(null);
+  const [testing, setTesting] = useState(false);
+  const [testError, setTestError] = useState(false);
+  const [memory, setMemory] = useState(true);
+  const [models, setModels] = useState({ gemini: "", groq: "" });
+
+  const load = useCallback(async () => {
+    try {
+      const response = await fetch("/api/settings/ai", { cache: "no-store" });
+      if (!response.ok) throw new Error("AI_SETTINGS_READ_FAILED");
+      const data = (await response.json()) as AISettingsResponse;
+      setSettings(data);
+      setModels({ gemini: data.gemini.model, groq: data.groq.model });
+      setLoadError(false);
+    } catch {
+      setLoadError(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+    try { setMemory(window.localStorage.getItem(MEMORY_KEY) !== "off"); } catch { /* storage unavailable: default on */ }
+  }, [load]);
+
+  async function save(change: SettingsChange, success: string): Promise<boolean> {
+    try {
+      const response = await fetch("/api/settings/ai", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(change),
+      });
+      const data = (await response.json().catch(() => ({}))) as AISettingsResponse & { error?: string };
+      if (!response.ok) throw new Error(data.error || "AI_SETTINGS_WRITE_FAILED");
+      setSettings(data);
+      setModels({ gemini: data.gemini.model, groq: data.groq.model });
+      setHealth(null);
+      toast(success, { tone: "success" });
+      return true;
+    } catch (error) {
+      const code = error instanceof Error ? error.message : "";
+      toast(
+        code === "AI_KEY_INVALID_FORMAT"
+          ? tr("Cette clé ne ressemble pas à une clé valide. Copiez-la à nouveau, sans espace ni guillemet.", "This does not look like a valid key. Copy it again, without spaces or quotes.", "Это не похоже на ключ. Скопируйте его снова, без пробелов и кавычек.")
+          : code === "AI_MODEL_INVALID_FORMAT"
+            ? tr("Ce nom de modèle n'est pas valide.", "This model name is not valid.", "Недопустимое имя модели.")
+            : tr("Le réglage n'a pas pu être enregistré sur cet ordinateur.", "The setting could not be saved on this computer.", "Не удалось сохранить настройку на этом компьютере."),
+        { tone: "error" },
+      );
+      return false;
+    }
+  }
+
+  async function removeKey(provider: "gemini" | "groq") {
+    const name = provider === "gemini" ? "Gemini" : "Groq";
+    const other = provider === "gemini" ? settings?.groq : settings?.gemini;
+    const ok = await confirm({
+      title: tr(`Supprimer la clé ${name} ?`, `Remove the ${name} key?`, `Удалить ключ ${name}?`),
+      description: other?.configured
+        ? tr(`L'assistant utilisera alors uniquement ${provider === "gemini" ? "Groq" : "Gemini"}.`, `The assistant will then only use ${provider === "gemini" ? "Groq" : "Gemini"}.`, `Ассистент будет использовать только ${provider === "gemini" ? "Groq" : "Gemini"}.`)
+        : tr("Sans clé, l'assistant et les outils d'IA ne fonctionneront plus jusqu'à ce que vous en ajoutiez une.", "Without a key, the assistant and AI tools stop working until you add one.", "Без ключа ассистент и инструменты ИИ не будут работать, пока вы не добавите ключ."),
+      confirmLabel: tr("Supprimer la clé", "Remove key", "Удалить ключ"),
+      destructive: true,
+    });
+    if (ok) await save({ [provider]: { key: null } }, tr(`Clé ${name} supprimée`, `${name} key removed`, `Ключ ${name} удалён`));
+  }
+
+  async function testConnection() {
+    setTesting(true);
+    setTestError(false);
+    try {
+      const response = await fetch("/api/ai/status", { method: "POST", cache: "no-store" });
+      if (!response.ok) throw new Error("AI_HEALTH_CHECK_FAILED");
+      setHealth((await response.json()) as Health);
+    } catch {
+      setTestError(true);
+    } finally {
+      setTesting(false);
+    }
+  }
+
+  function toggleMemory(enabled: boolean) {
+    setMemory(enabled);
+    try { window.localStorage.setItem(MEMORY_KEY, enabled ? "on" : "off"); } catch { /* ignore */ }
+  }
+
+  function saveModel(provider: "gemini" | "groq") {
+    const value = models[provider].trim();
+    if (!settings || value === settings[provider].model) return;
+    void save({ [provider]: { model: value || null } }, tr("Modèle enregistré", "Model saved", "Модель сохранена"));
+  }
+
+  function healthText(item: AIProviderHealth): { tone: string; text: string } {
+    const latency = typeof item.latencyMs === "number" ? ` (${item.latencyMs} ms)` : "";
+    // Gemini answers an unknown key with HTTP 400 (not 401): read the detail to say "key rejected", not "model not found".
+    const status = item.status === "configuration" && /API_KEY_INVALID|API key not valid|invalid api key/i.test(item.detail || "") ? "invalid" : item.status;
+    switch (status) {
+      case "valid": return { tone: "dot-success", text: tr(`Fonctionne${latency}.`, `Working${latency}.`, `Работает${latency}.`) };
+      case "missing": return { tone: "", text: tr("Aucune clé enregistrée.", "No key saved.", "Ключ не сохранён.") };
+      case "invalid": return { tone: "dot-danger", text: tr("Clé refusée : vérifiez-la ou créez-en une nouvelle.", "Key rejected: check it or create a new one.", "Ключ отклонён: проверьте его или создайте новый.") };
+      case "limited": return { tone: "dot-warning", text: tr("Limite d'utilisation atteinte : réessayez dans quelques minutes.", "Usage limit reached: try again in a few minutes.", "Достигнут лимит: повторите через несколько минут.") };
+      case "configuration": return { tone: "dot-warning", text: tr("Modèle introuvable : vérifiez son nom dans « Avancé ».", "Model not found: check its name under “Advanced”.", "Модель не найдена: проверьте имя в разделе «Дополнительно».") };
+      case "unavailable": return { tone: "dot-warning", text: tr("Service momentanément indisponible.", "Service temporarily unavailable.", "Сервис временно недоступен.") };
+      default: return { tone: "dot-danger", text: tr("La connexion a échoué. Vérifiez votre connexion Internet.", "The connection failed. Check your Internet connection.", "Соединение не удалось. Проверьте подключение к Интернету.") };
+    }
+  }
+
+  return (
+    <SettingsSection
+      id="ai"
+      tone="ai"
+      icon={<Sparkles size={17} />}
+      title={tr("Intelligence artificielle", "Artificial intelligence", "Искусственный интеллект")}
+      description={tr("Une clé Gemini ou Groq suffit pour activer l'assistant. Les deux sont gratuites.", "A Gemini or Groq key is enough to turn on the assistant. Both are free.", "Достаточно ключа Gemini или Groq, чтобы включить ассистента. Оба бесплатны.")}
+    >
+      {settings?.mock && (
+        <Banner tone="ai" icon={<Sparkles size={16} />} title={tr("Mode démonstration", "Demo mode", "Демонстрационный режим")}>
+          {tr("L'assistant répond avec des exemples, sans utiliser vos clés. Ce mode est choisi au lancement de l'application.", "The assistant answers with examples, without using your keys. This mode is chosen when the app is launched.", "Ассистент отвечает примерами, не используя ваши ключи. Режим задаётся при запуске приложения.")}
+        </Banner>
+      )}
+      {loadError && (
+        <Banner tone="error" actions={<button type="button" className="btn btn-sm btn-secondary" onClick={() => void load()}>{tr("Réessayer", "Retry", "Повторить")}</button>}>
+          {tr("Les réglages d'IA n'ont pas pu être lus.", "AI settings could not be read.", "Не удалось прочитать настройки ИИ.")}
+        </Banner>
+      )}
+
+      <SettingsGroup label={tr("Clés d'IA", "AI keys", "Ключи ИИ")}>
+        {settings ? (
+          <>
+            <AIKeyRow
+              name="Gemini"
+              role={tr("Google. Rapide et généreux pour écrire de longs passages.", "Google. Fast and generous for long passages.", "Google. Быстрый и щедрый для длинных текстов.")}
+              helpUrl="https://aistudio.google.com/apikey"
+              helpLabel={tr("Obtenir une clé dans Google AI Studio", "Get a key in Google AI Studio", "Получить ключ в Google AI Studio")}
+              settings={settings.gemini}
+              onSave={(key) => save({ gemini: { key } }, tr("Clé Gemini enregistrée", "Gemini key saved", "Ключ Gemini сохранён"))}
+              onRemove={() => void removeKey("gemini")}
+            />
+            <AIKeyRow
+              name="Groq"
+              role={tr("Très rapide. Utilisé en secours quand Gemini ne répond pas.", "Very fast. Used as a fallback when Gemini does not answer.", "Очень быстрый. Резерв, когда Gemini не отвечает.")}
+              helpUrl="https://console.groq.com/keys"
+              helpLabel={tr("Obtenir une clé dans la console Groq", "Get a key in the Groq console", "Получить ключ в консоли Groq")}
+              settings={settings.groq}
+              onSave={(key) => save({ groq: { key } }, tr("Clé Groq enregistrée", "Groq key saved", "Ключ Groq сохранён"))}
+              onRemove={() => void removeKey("groq")}
+            />
+            <SettingsRow
+              label={tr("Fournisseur", "Provider", "Провайдер")}
+              description={settings.provider === "auto"
+                ? tr("Gemini d'abord, Groq en secours.", "Gemini first, Groq as a fallback.", "Сначала Gemini, Groq в резерве.")
+                : tr(`Uniquement ${settings.provider === "gemini" ? "Gemini" : "Groq"}.`, `${settings.provider === "gemini" ? "Gemini" : "Groq"} only.`, `Только ${settings.provider === "gemini" ? "Gemini" : "Groq"}.`)}
+            >
+              <Segmented<AIProviderPreference>
+                label={tr("Fournisseur", "Provider", "Провайдер")}
+                size="sm"
+                value={settings.provider}
+                onChange={(provider) => void save({ provider }, tr("Fournisseur enregistré", "Provider saved", "Провайдер сохранён"))}
+                options={[
+                  { value: "auto", label: tr("Automatique", "Automatic", "Авто") },
+                  { value: "gemini", label: "Gemini" },
+                  { value: "groq", label: "Groq" },
+                ]}
+              />
+            </SettingsRow>
+            <SettingsBlock>
+              <div className="row row-between row-wrap">
+                <div className={styles.rowText}>
+                  <span className={styles.rowLabel}>{tr("Connexion", "Connection", "Соединение")}</span>
+                  <span className={styles.rowDescription}>{tr("Envoie un court message à chaque fournisseur pour vérifier vos clés.", "Sends a short message to each provider to check your keys.", "Отправляет короткое сообщение каждому провайдеру, чтобы проверить ключи.")}</span>
+                </div>
+                <button type="button" className="btn btn-secondary" onClick={() => void testConnection()} disabled={testing}>
+                  {testing && <Spinner size={15} />}
+                  {testing ? tr("Test en cours…", "Testing…", "Проверка…") : tr("Tester la connexion", "Test the connection", "Проверить соединение")}
+                </button>
+              </div>
+              <div aria-live="polite">
+                {testError && <p className={styles.error}>{tr("Le test n'a pas pu être lancé. Vérifiez qu'Atelier Roman est toujours ouvert.", "The test could not run. Check that Atelier Roman is still running.", "Не удалось запустить проверку. Убедитесь, что Atelier Roman запущен.")}</p>}
+                {health && (
+                  <div className={styles.health}>
+                    {health.providers.map((item) => {
+                      const state = healthText(item);
+                      return (
+                        <div key={item.provider} className={styles.healthRow}>
+                          <span className={`dot ${state.tone}`} aria-hidden="true" />
+                          <span><strong>{item.provider}</strong> — {state.text}</span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </SettingsBlock>
+            <details className={styles.disclosure}>
+              <summary><ChevronRight size={15} aria-hidden="true" />{tr("Avancé", "Advanced", "Дополнительно")}</summary>
+              <div className={styles.disclosureBody}>
+                <p className="caption">{tr("Le nom exact du modèle utilisé par chaque fournisseur. Laissez vide pour revenir au modèle recommandé.", "The exact model name used by each provider. Leave empty to go back to the recommended model.", "Точное имя модели каждого провайдера. Оставьте пустым, чтобы вернуть рекомендуемую.")}</p>
+                <div className="form-grid">
+                  <label className="field">
+                    <span className="field-label">{tr("Modèle Gemini", "Gemini model", "Модель Gemini")}</span>
+                    <input className="input" value={models.gemini} spellCheck={false} onChange={(event) => setModels((current) => ({ ...current, gemini: event.target.value }))} onBlur={() => saveModel("gemini")} />
+                  </label>
+                  <label className="field">
+                    <span className="field-label">{tr("Modèle Groq", "Groq model", "Модель Groq")}</span>
+                    <input className="input" value={models.groq} spellCheck={false} onChange={(event) => setModels((current) => ({ ...current, groq: event.target.value }))} onBlur={() => saveModel("groq")} />
+                  </label>
+                </div>
+              </div>
+            </details>
+          </>
+        ) : !loadError ? (
+          <SettingsBlock>
+            <div className="skeleton skeleton-line" />
+            <div className="skeleton skeleton-line" style={{ width: "45%" }} />
+          </SettingsBlock>
+        ) : null}
+      </SettingsGroup>
+      <p className={styles.note}>
+        <ShieldCheck size={14} aria-hidden="true" />
+        <span>{tr(
+          "Vos clés restent sur cet ordinateur et ne sont jamais affichées en entier. Le texte du roman n'est envoyé au fournisseur choisi que lorsque vous faites appel à l'IA.",
+          "Your keys stay on this computer and are never shown in full. Your novel's text is only sent to the chosen provider when you call on the AI.",
+          "Ключи остаются на этом компьютере и никогда не показываются целиком. Текст романа отправляется провайдеру только когда вы обращаетесь к ИИ.",
+        )}</span>
+      </p>
+
+      <SettingsGroup>
+        <SettingsRow
+          label={tr("Mémoire du roman", "Novel memory", "Память романа")}
+          labelFor="auto-memory"
+          description={tr(
+            "En arrière-plan, l'IA résume chaque scène écrite pour que l'assistant se souvienne des faits de votre histoire. Désactivez-la pour économiser votre quota.",
+            "In the background, the AI summarizes each written scene so the assistant remembers the facts of your story. Turn it off to save your quota.",
+            "В фоне ИИ кратко пересказывает каждую сцену, чтобы ассистент помнил факты истории. Отключите, чтобы сэкономить квоту.",
+          )}
+        >
+          <span className="switch">
+            <input id="auto-memory" type="checkbox" role="switch" checked={memory} onChange={(event) => toggleMemory(event.target.checked)} />
+          </span>
+        </SettingsRow>
+      </SettingsGroup>
+    </SettingsSection>
+  );
+}

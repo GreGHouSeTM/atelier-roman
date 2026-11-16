@@ -1,197 +1,176 @@
 "use client";
 
-import Link from "next/link";
-import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, BookOpen, CheckCircle2, FileJson, FileText, LoaderCircle, Upload } from "lucide-react";
+import { useState } from "react";
 import { useLocale } from "@/components/Providers";
-import { saveProject } from "@/lib/storage";
-import { EMPTY_DRAFT, type BookProject } from "@/lib/types";
-import { readImportedBookFile } from "@/lib/import-project";
+import { Banner, PageHeader, useConfirm, useToast } from "@/components/ui";
+import { forgetSetAside, keepCopyOnDisk } from "@/components/library/library-data";
+import { copyOfProject, readImportFile, type ImportCandidate } from "@/lib/import-project";
+import { getProjects, saveProject } from "@/lib/storage";
+import type { BookProject } from "@/lib/types";
+import { AtelierPreview, type ConflictChoice } from "./AtelierPreview";
+import { DropZone } from "./DropZone";
+import { ManuscriptPreview } from "./ManuscriptPreview";
+import { ProjectPreview } from "./ProjectPreview";
+
+type Tr = (fr: string, en: string, ru: string) => string;
+
+function importError(code: string, tr: Tr): string {
+  switch (code) {
+    case "IMPORT_FILE_TOO_LARGE": return tr("Ce fichier dépasse 25 Mo. Enregistrez le texte seul (sans images) puis réessayez.", "This file is over 25 MB. Save the text alone (without images) and try again.", "Файл больше 25 МБ. Сохраните только текст (без изображений) и повторите.");
+    case "IMPORT_FILE_EMPTY": return tr("Ce fichier ne contient aucun texte.", "This file contains no text.", "В файле нет текста.");
+    case "IMPORT_INVALID_JSON": return tr("Ce fichier .json est abîmé ou incomplet : il ne peut pas être lu.", "This .json file is damaged or incomplete: it cannot be read.", "Этот файл .json повреждён или неполон.");
+    case "IMPORT_FORMAT_CONVERT": return tr("Ce format n'est pas lu directement. Depuis votre traitement de texte, enregistrez le document au format Word (.docx) ou Texte (.txt), puis importez-le.", "This format cannot be read directly. From your word processor, save the document as Word (.docx) or Text (.txt), then import it.", "Этот формат не читается напрямую. Сохраните документ как Word (.docx) или Текст (.txt) и импортируйте.");
+    case "IMPORT_DOCX_UNREADABLE": return tr("Ce document Word n'a pas pu être lu. Ouvrez-le dans Word et enregistrez-le à nouveau au format .docx.", "This Word document could not be read. Open it in Word and save it again as .docx.", "Не удалось прочитать документ Word. Откройте его в Word и сохраните снова как .docx.");
+    case "IMPORT_NO_NOVEL_FOUND": return tr("Ce fichier Atelier Roman ne contient aucun roman lisible.", "This Atelier Roman file contains no readable novel.", "В файле Atelier Roman нет читаемого романа.");
+    case "IMPORT_HAS_NO_CONTENT": return tr("Ce fichier ne contient ni texte, ni plan, ni résumé.", "This file contains no text, outline or summary.", "В файле нет ни текста, ни плана, ни описания.");
+    default: return tr("Ce fichier n'est ni un texte, ni un document Word, ni un fichier Atelier Roman.", "This file is neither a text, a Word document nor an Atelier Roman file.", "Это не текст, не документ Word и не файл Atelier Roman.");
+  }
+}
 
 export default function ImportPage() {
+  const { tr } = useLocale();
   const router = useRouter();
-  const { locale } = useLocale();
-  const [preview, setPreview] = useState<BookProject | null>(null);
-  const [fileName, setFileName] = useState("");
-  const [busy, setBusy] = useState(false);
+  const { toast } = useToast();
+  const { confirm } = useConfirm();
+  const [reading, setReading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-  const tr = (fr: string, en: string, ru: string) => locale === "fr" ? fr : locale === "ru" ? ru : en;
+  const [candidate, setCandidate] = useState<ImportCandidate | null>(null);
+  const [existing, setExisting] = useState<Map<string, BookProject>>(new Map());
 
-  async function loadFile(file?: File) {
-    if (!file) return;
-    setBusy(true);
+  async function readFile(file: File) {
+    setReading(true);
     setError("");
-    setPreview(null);
-    setFileName(file.name);
     try {
-      const project = await readImportedBookFile(file);
-      setPreview(project);
+      const next = await readImportFile(file);
+      if (next.kind === "atelier") {
+        const local = await getProjects();
+        setExisting(new Map(local.filter((project) => next.projects.some((item) => item.id === project.id)).map((project) => [project.id, project])));
+      }
+      setCandidate(next);
     } catch (err) {
-      const code = err instanceof Error ? err.message : "IMPORT_ERROR";
-      const messages: Record<string, [string, string, string]> = {
-        FORMAT_NOT_SUPPORTED: ["Format non reconnu. Le fichier JSON doit utiliser le format « atelier-roman-import » version 1. Télécharge le modèle ci-dessous.", "Unsupported format. JSON files must use the “atelier-roman-import” format, version 1. Download the template below.", "Неподдерживаемый формат. JSON должен использовать формат «atelier-roman-import», версия 1. Скачайте шаблон ниже."],
-        IMPORT_HAS_NO_CONTENT: ["Le fichier ne contient ni texte, ni résumé, ni chapitre exploitable.", "The file contains no manuscript text, synopsis or usable chapters.", "Файл не содержит текста, синопсиса или глав."],
-        IMPORT_INVALID_JSON: ["Le JSON est invalide. Vérifie sa syntaxe ou demande à l'IA de régénérer le fichier au format JSON strict.", "The JSON is invalid. Check its syntax or ask the AI to regenerate a strict JSON file.", "JSON недействителен. Проверьте синтаксис или попросите ИИ создать файл в строгом формате JSON."],
-        IMPORT_FILE_EMPTY: ["Le fichier est vide.", "The file is empty.", "Файл пуст."],
-        IMPORT_FILE_TOO_LARGE: ["Le fichier dépasse la limite de 25 Mo.", "The file exceeds the 25 MB limit.", "Размер файла превышает 25 МБ."],
-      };
-      const message = messages[code];
-      setError(message ? message[locale === "fr" ? 0 : locale === "ru" ? 2 : 1] : code);
+      setCandidate(null);
+      setError(importError(err instanceof Error ? err.message : "", tr));
     } finally {
-      setBusy(false);
+      setReading(false);
     }
   }
 
-  async function importProject() {
-    if (!preview || saving) return;
+  async function createOne(project: BookProject) {
     setSaving(true);
-    setError("");
     try {
-      await saveProject(preview);
-      router.push("/projects/" + preview.id + "/atelier");
+      await saveProject(project);
+      router.push(`/projects/${project.id}`);
     } catch {
-      setError(tr("Impossible d'enregistrer le roman dans cette bibliothèque. Vérifie l'espace disponible dans le navigateur.", "Could not save the novel to this library. Check available browser storage.", "Не удалось сохранить роман в библиотеке. Проверьте доступное место в браузере."));
       setSaving(false);
+      toast(tr("Le roman n'a pas pu être enregistré dans ce navigateur.", "The novel could not be saved in this browser.", "Не удалось сохранить роман в браузере."), { tone: "error" });
     }
   }
 
-  function downloadTemplate() {
-    const template = {
-      format: "atelier-roman-import",
-      version: 1,
-      project: {
-        ...EMPTY_DRAFT,
-        title: "Titre du roman",
-        subtitle: "",
-        pitch: "Une phrase qui présente l'histoire.",
-        synopsis: "Résumé global du roman, de son début à sa fin.",
-        originalIdea: "Ton idée initiale.",
-      },
-      characters: [
-        {
-          id: "personnage-1",
-          firstName: "Camille",
-          lastName: "Dumas",
-          name: "Camille Dumas",
-          role: "Protagoniste",
-          age: "32",
-          gender: "",
-          profession: "Journaliste",
-          appearance: "",
-          personality: "",
-          motivation: "",
-          fear: "",
-          flaw: "",
-          secret: "",
-          arc: "",
-          voice: "",
-          notes: "",
-        },
-      ],
-      locations: [],
-      plotThreads: [],
-      timelineEvents: [],
-      chapters: [
-        {
-          id: "chapitre-1",
-          number: 1,
-          title: "Le signal",
-          summary: "Résumé du chapitre.",
-          objective: "Ce que le chapitre doit accomplir.",
-          turningPoint: "Ce qui change à la fin du chapitre.",
-          wordTarget: 2500,
-          scenes: [
-            {
-              id: "scene-1",
-              title: "La découverte",
-              summary: "Résumé de la scène.",
-              objective: "Objectif dramatique de la scène.",
-              text: "Texte intégral de la scène, si elle est déjà rédigée.",
-            },
-          ],
-        },
-      ],
-      manuscript: "",
-    };
-    const blob = new Blob([JSON.stringify(template, null, 2)], { type: "application/json;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement("a");
-    anchor.href = url;
-    anchor.download = "modele-import-atelier-roman.json";
-    anchor.click();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  async function importAtelier(projects: BookProject[], choices: Map<string, ConflictChoice>) {
+    const replacing = projects.filter((project) => choices.get(project.id) === "replace");
+    if (replacing.length) {
+      const ok = await confirm({
+        title: replacing.length > 1
+          ? tr(`Remplacer ${replacing.length} romans ?`, `Replace ${replacing.length} novels?`, `Заменить романы (${replacing.length})?`)
+          : tr(`Remplacer « ${replacing[0].title} » ?`, `Replace “${replacing[0].title}”?`, `Заменить «${replacing[0].title}»?`),
+        description: tr(
+          "La version de la bibliothèque sera remplacée par celle du fichier. Elle est d'abord gardée dans les sauvegardes : vous pourrez la restaurer depuis Réglages › Sauvegardes.",
+          "The library version will be replaced by the file's. It is first kept in the backups: you can restore it from Settings › Backups.",
+          "Версия в библиотеке будет заменена версией из файла. Она сначала сохраняется в резервных копиях (Настройки › Резервные копии).",
+        ),
+        confirmLabel: tr("Remplacer", "Replace", "Заменить"),
+        destructive: true,
+      });
+      if (!ok) return;
+    }
+
+    setSaving(true);
+    const saved: BookProject[] = [];
+    const failed: string[] = [];
+    for (const project of projects) {
+      const choice = choices.get(project.id);
+      if (choice === "skip") continue;
+      try {
+        if (choice === "replace") {
+          const current = existing.get(project.id);
+          if (current) await keepCopyOnDisk(current);
+          const next = { ...project, updatedAt: new Date().toISOString() };
+          await saveProject(next);
+          forgetSetAside(project.id);
+          saved.push(next);
+        } else if (choice === "copy") {
+          const copy = copyOfProject(project, tr(`${project.title} (copie)`, `${project.title} (copy)`, `${project.title} (копия)`));
+          await saveProject(copy);
+          saved.push(copy);
+        } else {
+          await saveProject(project);
+          forgetSetAside(project.id);
+          saved.push(project);
+        }
+      } catch {
+        failed.push(project.title || project.id);
+      }
+    }
+    setSaving(false);
+
+    if (failed.length) {
+      setError(tr(
+        `Ces romans n'ont pas été importés (rien n'a été remplacé) : ${failed.join(", ")}.`,
+        `These novels were not imported (nothing was replaced): ${failed.join(", ")}.`,
+        `Эти романы не импортированы (ничего не заменено): ${failed.join(", ")}.`,
+      ));
+      if (!saved.length) return;
+    }
+    if (saved.length === 1 && !failed.length) {
+      router.push(`/projects/${saved[0].id}`);
+      return;
+    }
+    toast(tr(`${saved.length} romans importés`, `${saved.length} novels imported`, `Импортировано романов: ${saved.length}`), { tone: "success" });
+    if (!failed.length) router.push("/");
   }
 
-  const sceneCount = preview?.chapters.reduce((sum, chapter) => sum + chapter.scenes.length, 0) || 0;
-  const sceneWords = preview?.chapters.reduce((sum, chapter) => sum + chapter.scenes.reduce((total, scene) => total + scene.wordCount, 0), 0) || 0;
+  const reset = () => {
+    setCandidate(null);
+    setError("");
+  };
 
   return (
-    <div className="page-shell import-page">
-      <div className="idea-topline">
-        <Link href="/" className="back-link"><ArrowLeft size={15} /> {tr("Bibliothèque", "Library", "Библиотека")}</Link>
-        <span className="idea-step"><span>IMPORT</span> · {tr("FICHIER EXTERNE", "EXTERNAL FILE", "ВНЕШНИЙ ФАЙЛ")}</span>
-      </div>
-
-      <section className="import-hero">
-        <div className="eyebrow"><span className="eyebrow-line" /> {tr("CONTENU SANS CONNEXION IA", "CONTENT WITHOUT AN AI API", "КОНТЕНТ БЕЗ API ИИ")}</div>
-        <h1>{tr("Apporte ton histoire dans l'atelier.", "Bring your story into the workshop.", "Перенесите свою историю в мастерскую.")}</h1>
-        <p>{tr("Tu peux me demander, ou demander à une autre IA, de créer le roman et ses fiches. Tu importes ensuite le fichier ici : aucune clé Gemini ou Groq n'est nécessaire pour cette étape.", "Ask ChatGPT or another AI to create the novel and its planning data, then import the file here. No Gemini or Groq key is needed for this step.", "Попросите ChatGPT или другой ИИ создать роман и его структуру, а затем импортируйте файл сюда. Для этого не нужен ключ Gemini или Groq.")}</p>
-      </section>
-
-      <section className="import-format-card">
-        <div className="import-format-icon"><FileJson size={22} /></div>
-        <div>
-          <h2>{tr("Le format conseillé : JSON Atelier Roman", "Recommended format: Atelier Roman JSON", "Рекомендуемый формат: JSON Atelier Roman")}</h2>
-          <p>{tr("Un fichier texte structuré qui peut contenir les informations du projet, les personnages, les lieux, les fils narratifs, la chronologie, les chapitres, les scènes et leur texte intégral.", "A structured text file containing project details, characters, locations, plot threads, timeline events, chapters, scenes and their full text.", "Структурированный текстовый файл с данными проекта, персонажами, локациями, сюжетными линиями, хронологией, главами, сценами и полным текстом.")}</p>
-          <button className="button button-secondary" type="button" onClick={downloadTemplate}><FileJson size={14} /> {tr("Télécharger le modèle JSON", "Download JSON template", "Скачать шаблон JSON")}</button>
-        </div>
-      </section>
-
-      <section className="import-upload-card">
-        <div className="import-upload-heading">
-          <div><div className="eyebrow">{tr("01 / CHOISIR UN FICHIER", "01 / CHOOSE A FILE", "01 / ВЫБЕРИТЕ ФАЙЛ")}</div><h2>{tr("Importer le contenu", "Import content", "Импортировать содержимое")}</h2></div>
-          <Upload size={19} />
-        </div>
-        <label className="import-dropzone">
-          <input type="file" accept=".json,.atelier.json,.txt,.md,application/json,text/plain,text/markdown" onChange={(event) => { void loadFile(event.target.files?.[0]); event.currentTarget.value = ""; }} />
-          {busy ? <LoaderCircle size={25} className="spin" /> : <FileText size={25} />}
-          <strong>{busy ? tr("Lecture du fichier…", "Reading file…", "Чтение файла…") : tr("Choisir un fichier sur ton PC", "Choose a file from your PC", "Выбрать файл на компьютере")}</strong>
-          <span>{tr("JSON Atelier Roman, TXT ou Markdown · 25 Mo maximum", "Atelier Roman JSON, TXT or Markdown · 25 MB maximum", "JSON Atelier Roman, TXT или Markdown · максимум 25 МБ")}</span>
-        </label>
-        {fileName && <div className="import-file-name"><FileText size={14} /> {fileName}</div>}
-        {error && <div className="message message-error">{error}</div>}
-      </section>
-
-      {preview && (
-        <section className="import-preview-card">
-          <div className="import-preview-heading">
-            <div><div className="eyebrow">{tr("02 / VÉRIFIER AVANT CRÉATION", "02 / REVIEW BEFORE CREATING", "02 / ПРОВЕРЬТЕ ПЕРЕД СОЗДАНИЕМ")}</div><h2>{preview.title}</h2></div>
-            <CheckCircle2 size={21} />
-          </div>
-          <div className="import-preview-stats">
-            <div><strong>{preview.chapters.length}</strong><span>{tr("chapitres", "chapters", "глав")}</span></div>
-            <div><strong>{sceneCount}</strong><span>{tr("scènes", "scenes", "сцен")}</span></div>
-            <div><strong>{preview.characters.length}</strong><span>{tr("personnages", "characters", "персонажей")}</span></div>
-            <div><strong>{preview.locations.length}</strong><span>{tr("lieux", "locations", "локаций")}</span></div>
-            <div><strong>{(preview.wordCount || 0).toLocaleString(locale === "fr" ? "fr-FR" : locale === "ru" ? "ru-RU" : "en-US")}</strong><span>{tr("mots", "words", "слов")}</span></div>
-          </div>
-          {preview.pitch && <p className="import-preview-pitch">{preview.pitch}</p>}
-          {preview.synopsis && <div className="import-preview-synopsis"><strong>{tr("Synopsis", "Synopsis", "Синопсис")}</strong><p>{preview.synopsis}</p></div>}
-          {preview.manuscript.trim() && <div className="import-preview-synopsis"><strong>{tr("Manuscrit libre", "Free manuscript", "Свободная рукопись")}</strong><p>{preview.manuscript.slice(0, 700)}{preview.manuscript.length > 700 ? "…" : ""}</p></div>}
-          <p className="import-safe-note">{tr("L'import crée un nouveau projet. Il ne remplace aucun roman existant. Les identifiants internes seront recréés et les données resteront dans la base locale de ce navigateur.", "Import creates a new project. It does not replace any existing novel. Internal IDs are regenerated and data stays in this browser's local database.", "Импорт создаёт новый проект и не заменяет существующие романы. Внутренние идентификаторы будут созданы заново, а данные останутся в локальной базе этого браузера.")}</p>
-          <button type="button" className="button button-primary import-confirm-button" onClick={importProject} disabled={saving}>
-            {saving ? <LoaderCircle size={15} className="spin" /> : <BookOpen size={15} />}
-            {saving ? tr("Enregistrement…", "Saving…", "Сохранение…") : tr("Créer le roman dans Atelier Roman", "Create novel in Atelier Roman", "Создать роман в Atelier Roman")}
-          </button>
-        </section>
+    <div className="page">
+      <PageHeader
+        back={{ href: "/", label: tr("Bibliothèque", "Library", "Библиотека") }}
+        title={tr("Importer", "Import", "Импорт")}
+        subtitle={candidate
+          ? tr("Vérifiez l'aperçu : rien n'est créé avant que vous ne confirmiez.", "Check the preview: nothing is created until you confirm.", "Проверьте предпросмотр: ничего не создаётся без подтверждения.")
+          : tr("Reprenez un manuscrit commencé ailleurs, ou restaurez des romans exportés depuis Atelier Roman.", "Bring in a manuscript started elsewhere, or restore novels exported from Atelier Roman.", "Перенесите рукопись, начатую в другом месте, или восстановите экспортированные романы.")}
+      />
+      {error && <Banner tone="error" title={tr("Import impossible", "Import failed", "Импорт невозможен")}>{error}</Banner>}
+      {!candidate && <DropZone busy={reading} onFile={(file) => void readFile(file)} />}
+      {candidate?.kind === "manuscript" && (
+        <ManuscriptPreview
+          fileName={candidate.fileName}
+          parsed={candidate.parsed}
+          language={candidate.language}
+          suggestedTitle={candidate.suggestedTitle}
+          busy={saving}
+          onCancel={reset}
+          onCreate={(project) => void createOne(project)}
+        />
       )}
-
-      <section className="import-help-card">
-        <strong>{tr("Et pour un simple fichier TXT ?", "What about a simple TXT file?", "А если это обычный TXT-файл?")}</strong>
-        <p>{tr("Un .txt ou .md classique sera importé dans le manuscrit libre. Il ne peut pas remplir automatiquement les personnages et les chapitres, car sa structure n'est pas suffisamment explicite. Pour cela, utilise le modèle JSON.", "A normal .txt or .md file is imported into the free manuscript. It cannot automatically populate character and chapter records because its structure is not explicit enough. Use the JSON template for that.", "Обычный .txt или .md будет импортирован в свободную рукопись. Он не может автоматически заполнить карточки персонажей и глав, поскольку структура не определена. Для этого используйте шаблон JSON.")}</p>
-      </section>
+      {candidate?.kind === "structured" && (
+        <ProjectPreview fileName={candidate.fileName} project={candidate.project} busy={saving} onCancel={reset} onCreate={(project) => void createOne(project)} />
+      )}
+      {candidate?.kind === "atelier" && (
+        <AtelierPreview
+          fileName={candidate.fileName}
+          projects={candidate.projects}
+          existing={existing}
+          busy={saving}
+          onCancel={reset}
+          onImport={(choices) => void importAtelier(candidate.projects, choices)}
+        />
+      )}
     </div>
   );
 }
