@@ -89,6 +89,8 @@ function makeInstallScript(root: string, stage: string, tempDirectory: string, l
     "  Write-UpdateLog 'Replacing application files...'",
     "  Get-ChildItem -LiteralPath $root -Force | Where-Object { $preserve -notcontains $_.Name } | ForEach-Object { Remove-Item -LiteralPath $_.FullName -Recurse -Force }",
     "  Get-ChildItem -LiteralPath $stage -Force | ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $root -Recurse -Force }",
+    "  # Windows scripts need CRLF line endings (labels and goto break with LF only), whatever the archive contained.",
+    "  Get-ChildItem -LiteralPath $root -File | Where-Object { $_.Extension -eq '.bat' -or $_.Extension -eq '.vbs' } | ForEach-Object { $text = [IO.File]::ReadAllText($_.FullName); [IO.File]::WriteAllText($_.FullName, ($text -replace '\\r?\\n', \"`r`n\")) }",
     "  $nextPackagePath = Join-Path $root 'node_modules\\next\\package.json'",
     "  $reactPackagePath = Join-Path $root 'node_modules\\react\\package.json'",
     "  if (-not (Test-Path -LiteralPath $nextPackagePath) -or -not (Test-Path -LiteralPath $reactPackagePath) -or $oldPackageHash -ne $newPackageHash) {",
