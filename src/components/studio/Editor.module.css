@@ -1,0 +1,66 @@
+/* The textarea and its mirror must share every metric that affects line breaking. */
+.box {
+  --editor-size: 19px;
+  position: relative;
+  font-family: var(--font-serif);
+  font-size: var(--editor-size);
+  line-height: 1.72;
+  letter-spacing: 0;
+  color: var(--ink);
+}
+.box[data-size="s"] { --editor-size: 17px; }
+.box[data-size="l"] { --editor-size: 21.5px; }
+
+.mirror,
+.input {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font: inherit;
+  letter-spacing: inherit;
+  line-height: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  word-break: normal;
+  tab-size: 4;
+  font-variant-ligatures: common-ligatures;
+  font-kerning: normal;
+  text-rendering: optimizeLegibility;
+}
+
+.mirror {
+  min-height: max(40vh, 280px);
+  color: transparent;
+  pointer-events: none;
+  user-select: none;
+}
+
+.input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  resize: none;
+  overflow: hidden;
+  background: transparent;
+  color: var(--ink);
+  caret-color: var(--accent);
+  outline: none;
+}
+.input::placeholder { color: var(--text-3); font-style: italic; }
+.input::selection { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+
+.mirror mark { color: transparent; border-radius: 3px; }
+
+.note {
+  background: var(--mark);
+  box-shadow: 0 2px 0 0 var(--mark-strong);
+}
+.note-active { background: var(--mark-strong); }
+.attached { background: var(--ai-soft); box-shadow: 0 2px 0 0 var(--ai-border); }
+.flash { animation: flash 2600ms var(--ease) both; }
+
+@keyframes flash {
+  0%, 35% { background: var(--diff-added); box-shadow: 0 2px 0 0 color-mix(in srgb, var(--success) 45%, transparent); }
+  100% { background: transparent; box-shadow: none; }
+}

@@ -42,6 +42,7 @@ Rules for these blocks:
 - <original> must be an exact, contiguous copy of text that exists in the current document — never a paraphrase, never text from another scene. Keep it as small as the change allows (a sentence or a paragraph), but long enough to be unique.
 - When a SELECTED PASSAGE is given and the request concerns it, <original> must be exactly that selection.
 - One block per distinct change. Several blocks are welcome when the request covers several passages (for example "tighten the dialogue in this scene"): keep them in document order and never overlap.
+- When the author lists notes on quoted passages (« passage » followed by a note), answer with exactly one <modification> per passage, whose <original> is the quoted passage itself, and whose <nouveau> carries out that note. If a note cannot be carried out, say why instead of giving a block for it.
 - To insert something in the middle, replace the sentence before the insertion point with that sentence followed by the new text.
 - Inside blocks write only manuscript text: no comments, no quotation marks around the passage, no Markdown, no scene headings. Separate paragraphs with a blank line.
 - Around the blocks, add at most one or two sentences explaining your choices. Never describe a change without providing its block.
@@ -67,6 +68,12 @@ function mockAnswer(project: Partial<BookProject>, body: ChatRequest): string {
   const text = body.documentId === FREE_DRAFT_ID
     ? project.manuscript || ""
     : (body.documentId && findScene({ chapters: project.chapters || [] }, body.documentId)?.scene.text) || "";
+  // Coordinated request on several notes: one proposal per quoted passage that exists in the document.
+  const quoted = [...question.matchAll(/^\d+\. « ([\s\S]+?) »\n/gm)].map((match) => match[1]).filter((passage) => text.includes(passage));
+  if (quoted.length) {
+    const blocks = quoted.map((passage) => `<modification>\n<original>${passage}</original>\n<nouveau>${passage.replace(/[.!?…]*$/, "")}, plus lentement.</nouveau>\n</modification>`);
+    return `Voici une proposition pour chaque note, dans l'ordre du texte.\n\n${blocks.join("\n\n")}`;
+  }
   if (/\?\s*$/.test(question.trim()) && !body.selection?.text) {
     return "Réponse de démonstration : d'après la mémoire du roman, ce passage sert surtout à installer la tension. Je te conseille de resserrer le début.";
   }
