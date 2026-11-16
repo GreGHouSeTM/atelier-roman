@@ -92,6 +92,7 @@
   .nextActions :global(.btn) { flex: 1 1 auto; }
   .progressBody { gap: var(--s-4); }
   .chapterMeta { min-width: 0; }
-  .memory { flex-wrap: wrap; }
+  .memory { flex-wrap: wrap; align-items: flex-start; }
+  .memoryText { flex: 1 1 calc(100% - 48px); }
   .memoryActions { width: 100%; justify-content: space-between; padding-left: 44px; }
 }

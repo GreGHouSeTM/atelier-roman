@@ -123,6 +123,7 @@ textarea.area:focus { background: var(--surface); }
   .open { width: var(--control-h-sm); padding: 0; }
   .sceneFields { padding-left: var(--s-3); }
   .summary { gap: var(--s-2) var(--s-4); }
+  .chapterMeta { white-space: normal; flex-wrap: wrap; row-gap: 2px; }
 }
 .sceneFields.fieldPair { display: grid; }
 @media (max-width: 860px) { .sceneFields.fieldPair { grid-template-columns: minmax(0, 1fr); } }

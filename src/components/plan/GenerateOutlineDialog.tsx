@@ -107,7 +107,7 @@ function GenerateForm({ onClose, onStart }: { onClose: () => void; onStart: (opt
                 {replaceable === 0
                   ? tr("Tous les chapitres sont verrouillés ou déjà rédigés : ils sont toujours conservés.", "Every chapter is locked or already written: they are always kept.", "Все главы заблокированы или написаны — они всегда сохраняются.")
                   : tr(
-                    `Remplacer les ${replaceable} chapitre${replaceable > 1 ? "s" : ""} sans texte et non verrouillé${replaceable > 1 ? "s" : ""}.${protectedCount ? ` Les ${protectedCount} autres restent intacts.` : ""}`,
+                    `${replaceable > 1 ? `Remplacer les ${replaceable} chapitres sans texte et non verrouillés.` : "Remplacer le chapitre sans texte et non verrouillé."}${protectedCount ? (protectedCount > 1 ? ` Les ${protectedCount} autres restent intacts.` : " L’autre reste intact.") : ""}`,
                     `Replace the ${replaceable} unlocked ${replaceable === 1 ? "chapter" : "chapters"} without text.${protectedCount ? ` The other ${protectedCount} stay untouched.` : ""}`,
                     `Заменить незаблокированные главы без текста (${replaceable}).${protectedCount ? ` Остальные (${protectedCount}) не изменятся.` : ""}`,
                   )}
