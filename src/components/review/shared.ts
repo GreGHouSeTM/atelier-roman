@@ -181,7 +181,13 @@ export type PassageFix = {
   rationale?: string;
 };
 
-export type PassageFixResponse = { fixes: PassageFix[]; skipped: string[] };
+export type PassageFixResponse = {
+  fixes: PassageFix[];
+  /** Sources for which no usable fix came back. */
+  skipped: string[];
+  /** Sources that did not fit this request: send them in the next one. */
+  deferred: string[];
+};
 
 export type FixRequestItem = {
   id: string;
