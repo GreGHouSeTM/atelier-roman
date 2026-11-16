@@ -1,0 +1,373 @@
+/* Library: novels as book covers on a shelf (Apple Books / Pages document browser). */
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  flex-wrap: wrap;
+}
+
+.search {
+  flex: 1 1 220px;
+  max-width: 320px;
+}
+
+.search :global(.input) {
+  width: 100%;
+}
+
+.banners {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+
+.shelf {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(156px, 1fr));
+  gap: var(--s-6) var(--s-5);
+  align-items: start;
+}
+
+.book {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  min-width: 0;
+}
+
+.coverLink {
+  display: block;
+  border-radius: 6px;
+  transition: transform var(--slow) var(--ease);
+}
+
+.coverLink:hover {
+  transform: translateY(-3px);
+}
+
+.coverLink:hover .cover {
+  box-shadow: var(--shadow-3);
+}
+
+.coverLink:focus-visible {
+  outline: 3px solid var(--accent-ring);
+  outline-offset: 4px;
+}
+
+.cover {
+  position: relative;
+  aspect-ratio: 2 / 3;
+  width: 100%;
+  overflow: hidden;
+  border-radius: 3px 6px 6px 3px;
+  background: var(--sunken);
+  box-shadow: var(--shadow-2);
+  transition: box-shadow var(--slow) var(--ease);
+}
+
+/* The spine: a faint fold on the left edge, like a real book. */
+.cover::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 7%;
+  background: linear-gradient(90deg, rgba(0, 0, 0, 0.18), rgba(255, 255, 255, 0.08) 45%, rgba(0, 0, 0, 0.06));
+  pointer-events: none;
+}
+
+.coverImage {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.cloth {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 18% 12% 10% 16%;
+  background: var(--cover-ground);
+  color: var(--cover-ink);
+  text-align: center;
+  container-type: inline-size;
+}
+
+.clothRule {
+  width: 22%;
+  height: 2px;
+  margin-bottom: 12%;
+  background: var(--cover-accent);
+  border-radius: 2px;
+}
+
+.clothTitle {
+  font-family: var(--font-serif);
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.005em;
+  overflow-wrap: break-word;
+  text-wrap: balance;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 6;
+  overflow: hidden;
+}
+
+.clothTitle-l {
+  font-size: 13cqi;
+}
+
+.clothTitle-m {
+  font-size: 10cqi;
+}
+
+.clothTitle-s {
+  font-size: 8cqi;
+}
+
+.clothFoot {
+  margin-top: auto;
+  font-size: 6.5cqi;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--cover-soft);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+
+.meta {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.titleRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+}
+
+.title {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-family: var(--font-serif);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: 0;
+  overflow-wrap: anywhere;
+}
+
+.title:hover {
+  color: var(--accent);
+}
+
+.titleRow :global(.menu) {
+  margin: -6px -8px 0 0;
+}
+
+.details {
+  font-size: 12.5px;
+  color: var(--text-2);
+}
+
+.modified {
+  font-size: 12px;
+  color: var(--text-3);
+}
+
+.progress {
+  margin: 2px 0;
+}
+
+.footer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-2);
+  flex-wrap: wrap;
+  margin-top: var(--s-4);
+  font-size: 12.5px;
+  color: var(--text-3);
+  text-align: center;
+}
+
+.footer a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: inherit;
+  min-width: 0;
+}
+
+.footer a:hover {
+  color: var(--text);
+}
+
+.footerPath {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.welcome {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: var(--s-4);
+  max-width: 560px;
+  margin: var(--s-7) auto 0;
+}
+
+.welcomeBooks {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  padding: 0 var(--s-3);
+  margin-bottom: var(--s-3);
+  border-bottom: 2px solid var(--border-strong);
+}
+
+/* Small illustration: three bound books standing on a shelf (illustration colours, see BookCover). */
+.welcomeBook {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  width: 46px;
+  height: 70px;
+  border-radius: 2px 4px 0 0;
+  box-shadow: var(--shadow-1);
+}
+
+.welcomeBook::before {
+  content: "";
+  width: 40%;
+  height: 2px;
+  margin-top: 14px;
+  border-radius: 2px;
+  background: currentColor;
+  opacity: 0.9;
+}
+
+.welcomeBook:nth-child(1) {
+  background: #1d4a73;
+  color: #93a9c0;
+}
+
+.welcomeBook:nth-child(2) {
+  width: 52px;
+  height: 82px;
+  background: #341c14;
+  color: #bf5530;
+}
+
+.welcomeBook:nth-child(3) {
+  height: 64px;
+  background: #203026;
+  color: #adc2a5;
+}
+
+.welcome h2 {
+  font-family: var(--font-serif);
+  font-size: 30px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+
+.welcome p {
+  color: var(--text-2);
+  font-size: 15px;
+  text-wrap: pretty;
+}
+
+.welcomeActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--s-2);
+  margin-top: var(--s-2);
+}
+
+.restoreList {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-m);
+  overflow: hidden;
+}
+
+.restoreItem {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  padding: 10px var(--s-3);
+  cursor: pointer;
+}
+
+.restoreItem + .restoreItem {
+  border-top: 1px solid var(--border);
+}
+
+.restoreItem:hover {
+  background: var(--hover);
+}
+
+.restoreItem input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--accent);
+  flex: none;
+}
+
+.restoreText {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.restoreText strong {
+  font-family: var(--font-serif);
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.restoreText span {
+  font-size: 12.5px;
+  color: var(--text-2);
+}
+
+.skeletonCover {
+  aspect-ratio: 2 / 3;
+  border-radius: 6px;
+}
+
+@media (max-width: 600px) {
+  .shelf {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--s-5) var(--s-4);
+  }
+
+  .search {
+    max-width: none;
+  }
+
+  .welcome {
+    margin-top: var(--s-5);
+  }
+
+  .welcome h2 {
+    font-size: 24px;
+  }
+}
