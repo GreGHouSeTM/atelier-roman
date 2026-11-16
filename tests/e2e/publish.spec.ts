@@ -10,6 +10,8 @@ import { parseText } from "../../src/lib/export/markup";
 import { collectBook } from "../../src/lib/export/book";
 import { buildEpub } from "../../src/lib/export/epub";
 import { checkIsbn, fileAs } from "../../src/lib/export/metadata";
+import { buildDocx } from "../../src/lib/export/docx";
+import { toMarkdown, toPlainText } from "../../src/lib/export/text-formats";
 import type { BookProject } from "../../src/lib/types";
 
 const NB = "\u00A0";
@@ -113,7 +115,7 @@ function richProject(overrides: Partial<BookProject> = {}): BookProject {
       dedication: "À mon père.",
       epigraph: "La mer efface tout, sauf ce qu'on lui confie.",
       epigraphSource: "Proverbe breton",
-      acknowledgements: "Merci à Anne, première lectrice.",
+      acknowledgements: "Merci à *Anne*, première lectrice.",
       aboutAuthor: "Jeanne Martin vit à Brest.",
     },
     ...overrides,
@@ -169,4 +171,30 @@ test.describe("book engine", () => {
       expect(problems).toEqual([]);
     });
   }
+});
+
+test.describe("other formats", () => {
+  test("DOCX is a valid Word document (LibreOffice converts it when installed)", async () => {
+    const bytes = await buildDocx(collectBook(richProject()), { paper: "A5" });
+    const zip = await JSZip.loadAsync(bytes);
+    const document = await zip.file("word/document.xml")!.async("string");
+    expect(document).toContain("La voix");
+    expect(document).toContain("<w:i/>");
+    const soffice = ["/usr/bin/soffice", "/usr/bin/libreoffice"].find((candidate) => existsSync(candidate));
+    test.skip(!soffice, "LibreOffice is not installed: structural checks only.");
+    const dir = mkdtempSync(path.join(tmpdir(), "atelier-docx-"));
+    writeFileSync(path.join(dir, "book.docx"), bytes);
+    execFileSync(soffice!, ["--headless", "--convert-to", "pdf", "--outdir", dir, path.join(dir, "book.docx")], { stdio: "pipe", timeout: 120_000 });
+    expect(existsSync(path.join(dir, "book.pdf"))).toBe(true);
+  });
+
+  test("Markdown and plain text carry the chapters", () => {
+    const book = collectBook(richProject());
+    const markdown = toMarkdown(book);
+    expect(markdown).toContain("## Chapitre 1 — La voix");
+    expect(markdown).toContain("* * *");
+    const text = toPlainText(book);
+    expect(text).toContain("La page arrachée");
+    expect(text).not.toContain("Marée basse");
+  });
 });
