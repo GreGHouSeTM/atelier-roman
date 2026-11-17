@@ -20,6 +20,8 @@ export type AppliedChange = {
   start: number;
   /** Notes marked as handled by this change. */
   noteIds: string[];
+  /** The whole scene was replaced (the chapter analysis then no longer describes the text). */
+  whole?: boolean;
 };
 
 type RevisionMeta = Partial<Pick<SceneRevision, "authorNotes" | "intensity" | "length">>;
@@ -32,7 +34,7 @@ type RevisionMeta = Partial<Pick<SceneRevision, "authorNotes" | "intensity" | "l
 export function useSceneWriter() {
   const { update } = useProject();
 
-  const write = useCallback((sceneId: string, compute: (scene: Scene) => { next: string; start: number; replaced: string; inserted: string; noteIds: string[]; reopen?: string[]; action: SceneRevision["action"]; meta?: RevisionMeta } | null): AppliedChange | null => {
+  const write = useCallback((sceneId: string, compute: (scene: Scene) => { next: string; start: number; replaced: string; inserted: string; noteIds: string[]; reopen?: string[]; whole?: boolean; action: SceneRevision["action"]; meta?: RevisionMeta } | null): AppliedChange | null => {
     const out: { applied: AppliedChange | null } = { applied: null };
     update((project) => {
       const chapter = project.chapters.find((item) => item.scenes.some((scene) => scene.id === sceneId));
@@ -53,14 +55,15 @@ export function useSceneWriter() {
         wordCount: countWords(result.next),
         annotations: relocateTextAnnotations(before, result.next, marked),
       }, { originalText: before, revisedText: result.next, action: result.action, appliedAnnotationIds: result.noteIds, annotationState: state, ...result.meta });
-      const wasCurrent = chapter.review && chapter.review.textHash === chapterTextHash(chapter);
+      const wasCurrent = !result.whole && chapter.review && chapter.review.textHash === chapterTextHash(chapter);
       const scenes = chapter.scenes.map((item) => (item.id === sceneId ? changed : item));
       const nextChapter = { ...chapter, scenes };
-      out.applied = { sceneId, before, after: result.next, replaced: result.replaced, inserted: result.inserted, start: result.start, noteIds: result.noteIds };
+      out.applied = { sceneId, before, after: result.next, replaced: result.replaced, inserted: result.inserted, start: result.start, noteIds: result.noteIds, whole: result.whole };
       return {
         ...project,
         chapters: project.chapters.map((item) => (item.id !== chapter.id ? item
-          // A correction made here does not make the analysis out of date: it is what the analysis asked for.
+          // A passage corrected here does not make the analysis out of date: it is what the analysis asked for.
+          // A whole-scene rewrite does: its observations quote text that may be gone.
           : wasCurrent && chapter.review ? { ...nextChapter, review: { ...chapter.review, textHash: chapterTextHash(nextChapter) } } : nextChapter)),
       };
     });
@@ -88,13 +91,13 @@ export function useSceneWriter() {
 
   /** Replaces the whole text of a scene, only if it is still the text the proposal was written from. */
   const replaceScene = useCallback((sceneId: string, original: string, replacement: string, meta?: RevisionMeta): AppliedChange | null => write(sceneId, (scene) => (
-    (scene.text || "") === original ? { next: replacement, start: 0, replaced: original, inserted: replacement, noteIds: [], action: "rewrite", meta } : null
+    (scene.text || "") === original ? { next: replacement, start: 0, replaced: original, inserted: replacement, noteIds: [], whole: true, action: "rewrite", meta } : null
   )), [write]);
 
   /** Puts the previous passage back. Returns false when the text was reworked since and the passage cannot be found. */
   const undo = useCallback((change: AppliedChange): boolean => Boolean(write(change.sceneId, (scene) => {
     const text = scene.text || "";
-    const base = { start: change.start, replaced: change.inserted, inserted: change.replaced, noteIds: [], reopen: change.noteIds, action: "restore" as const };
+    const base = { start: change.start, replaced: change.inserted, inserted: change.replaced, noteIds: [], reopen: change.noteIds, whole: change.whole, action: "restore" as const };
     if (text === change.after) return { ...base, next: change.before };
     const found = locatePassage(text, change.inserted, change.start);
     return found ? { ...base, next: text.slice(0, found.start) + change.replaced + text.slice(found.end) } : null;

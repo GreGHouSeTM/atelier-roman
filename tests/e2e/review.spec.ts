@@ -372,3 +372,64 @@ test("the three tabs fit a phone without horizontal scrolling", async ({ page })
   await expect(page.getByRole("heading", { name: NOTEBOOK_TITLE })).toBeVisible();
   expect(await hasHorizontalOverflow(page)).toBe(false);
 });
+
+test.describe("frugal requests on long manuscripts", () => {
+  const long = (text: string, times: number) => Array.from({ length: times }, () => text).join("\n\n");
+
+  test("a chapter too long for one request is analysed group by group and merged", async ({ page }) => {
+    const project = sampleProject();
+    for (const item of project.chapters[0].scenes) item.text = long(item.text, 20);
+    await seedProjects(page, [project]);
+    let requests = 0;
+    page.on("request", (request) => { if (request.url().includes("/api/ai/review-chapter")) requests += 1; });
+
+    await analyseChapterOne(page);
+    await expect.poll(async () => (await stored(page)).chapters[0].review?.observations.length).toBeGreaterThan(2);
+    // One request to learn the groups (no AI call), then one per group.
+    expect(requests).toBe(3);
+    const review = (await stored(page)).chapters[0].review;
+    expect(new Set(review?.observations.map((item) => item.sceneId))).toEqual(new Set(["scene-1", "scene-2"]));
+    await expect(page.getByText("Analyse dépassée")).toHaveCount(0);
+  });
+
+  test("the routes split what does not fit: scene parts, deferred fixes, coherence passes", async ({ page }) => {
+    const project = sampleProject();
+    const first = project.chapters[0].scenes[0];
+    first.text = long(first.text, 16);
+
+    const rewrite = await page.request.post("/api/ai/rewrite-chapter-scene", { data: { project, sceneId: first.id } });
+    const { parts } = (await rewrite.json()) as { parts: Array<{ start: number; end: number }> };
+    expect(parts.length).toBeGreaterThan(1);
+    expect(parts[0].start).toBe(0);
+    expect(parts[parts.length - 1].end).toBe(first.text.length);
+    const part = await page.request.post("/api/ai/rewrite-chapter-scene", { data: { project, sceneId: first.id, range: parts[1] } });
+    expect(((await part.json()) as { text: string }).text.length).toBeGreaterThan(100);
+
+    const items = Array.from({ length: 12 }, (_, index) => ({ id: `item-${index}`, sceneId: first.id, title: "Problème", explanation: "À corriger." }));
+    const fixes = (await (await page.request.post("/api/ai/review-propose-fix", { data: { project, items } })).json()) as { fixes: unknown[]; skipped: string[]; deferred: string[] };
+    expect(fixes.deferred.length).toBeGreaterThan(0);
+    expect(fixes.fixes.length + fixes.skipped.length + fixes.deferred.length).toBe(12);
+
+    const many = sampleProject();
+    const template = many.chapters[0].scenes[0];
+    many.chapters = Array.from({ length: 12 }, (_, chapter) => ({
+      ...many.chapters[0], id: `chapter-${chapter}`, number: chapter + 1,
+      scenes: Array.from({ length: 4 }, (_, index) => ({ ...template, id: `scene-${chapter}-${index}` })),
+    }));
+    const check = (await (await page.request.post("/api/ai/check-coherence", { data: { project: many, pass: 1 } })).json()) as { passes: number; sceneCount: number };
+    expect(check.passes).toBeGreaterThan(1);
+    expect(check.sceneCount).toBe(48);
+  });
+});
+
+test("coherence reports a clean manuscript once the contradictions are gone", async ({ page }) => {
+  const project = sampleProject();
+  project.locations[0].rules = "";
+  project.chapters[0].scenes[1].text = project.chapters[0].scenes[1].text.replace("le carnet où elle avait noté les chiffres", "un carnet vierge");
+  project.chapters[1].scenes[0].text = project.chapters[1].scenes[0].text.replace("de l'année 2014", "de cette année-là");
+  await seedProjects(page, [project]);
+  await page.goto(`${REVIEW}?tab=coherence`);
+  await page.getByRole("button", { name: "Vérifier la cohérence" }).click();
+  await expect(page.getByText("Aucune contradiction détectée")).toBeVisible();
+  await expect.poll(async () => (await stored(page)).coherence?.issues.length).toBe(0);
+});

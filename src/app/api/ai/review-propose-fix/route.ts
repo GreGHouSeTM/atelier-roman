@@ -54,7 +54,8 @@ function validateFixes(value: unknown, items: FixRequestItem[], scenes: Map<stri
     // The original must be in the text as it is now: the browser applies the fix by locating it.
     const original = anchorQuote(scene.text, typeof candidate.original === "string" ? candidate.original : "");
     const replacement = cleanProse(candidate.replacement, 8000);
-    if (!original || !replacement || replacement === original) continue;
+    // A passage that occurs twice cannot be replaced safely: the wrong occurrence could be rewritten.
+    if (!original || !replacement || replacement === original || scene.text.split(original).length > 2) continue;
     done.add(item.id);
     fixes.push({ sourceId: item.id, sceneId: scene.id, original, replacement, rationale: cleanText(candidate.rationale, 240) || undefined });
   }
@@ -125,7 +126,7 @@ Prepare one correction for each problem below.${items.length > 1 ? " They are re
 ${problems}
 
 Return JSON: {"fixes": [{"sourceId": string, "original": string, "replacement": string, "rationale": string}]}
-- "original": the smallest complete passage (a phrase, a sentence, at most a short paragraph) to replace, copied character for character from the TEXT of its problem. When a "passage" is given, start from it.
+- "original": the smallest complete passage (a phrase, a sentence, at most a short paragraph) to replace, copied character for character from the TEXT of its problem, long enough to occur only once in it. When a "passage" is given, start from it.
 - "replacement": only the corrected passage, in ${project.storyLanguage || "French"}, same voice, point of view and tense, fitting seamlessly with what surrounds it.
 - "rationale": one short sentence in ${LANGUAGES[locale]} saying what changes.
 - Change only what the problem requires. Do not add events, characters or facts the context does not support.
