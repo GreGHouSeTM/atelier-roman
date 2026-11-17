@@ -4,12 +4,45 @@ import { useMemo, useState } from "react";
 import { Check, CircleAlert, Pencil, RotateCcw } from "lucide-react";
 import { useLocale } from "@/components/Providers";
 import { AutoTextarea } from "@/components/ui";
-import { diffWords } from "@/lib/chat";
+import { diffWords, type DiffPart } from "@/lib/chat";
 import styles from "./Review.module.css";
+
+/**
+ * Word diff made readable: changes separated only by a space are shown as one removed run followed by one
+ * added run, and a passage rewritten almost entirely is shown as "all removed, all added" instead of confetti.
+ */
+function readableDiff(before: string, after: string): DiffPart[] {
+  const parts = diffWords(before, after);
+  const kept = parts.filter((part) => part.type === "same").reduce((sum, part) => sum + part.text.replace(/\s/g, "").length, 0);
+  if (kept < before.replace(/\s/g, "").length * 0.4) return [{ type: "removed", text: before }, { type: "same", text: " " }, { type: "added", text: after }];
+  const out: DiffPart[] = [];
+  let removed = "";
+  let added = "";
+  const flush = () => {
+    if (removed) out.push({ type: "removed", text: removed });
+    if (added) out.push({ type: "added", text: added });
+    removed = "";
+    added = "";
+  };
+  parts.forEach((part, index) => {
+    if (part.type === "removed") removed += part.text;
+    else if (part.type === "added") added += part.text;
+    else if (!part.text.trim() && (removed || added) && parts[index + 1] && parts[index + 1].type !== "same") {
+      // A lone space between two changed words belongs to the change.
+      if (removed) removed += part.text;
+      if (added) added += part.text;
+    } else {
+      flush();
+      out.push(part);
+    }
+  });
+  flush();
+  return out;
+}
 
 /** Word-level before/after of a passage, with the Différences / Nouveau texte toggle used by every proposal. */
 export function DiffText({ before, after, view }: { before: string; after: string; view: "diff" | "new" }) {
-  const parts = useMemo(() => (view === "diff" ? diffWords(before, after) : null), [view, before, after]);
+  const parts = useMemo(() => (view === "diff" ? readableDiff(before, after) : null), [view, before, after]);
   return (
     <div className={styles.proposalText}>
       {parts
