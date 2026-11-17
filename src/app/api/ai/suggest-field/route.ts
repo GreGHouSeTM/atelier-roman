@@ -1,4 +1,3 @@
-import { NextResponse } from "next/server";
 import { aiErrorResponse, askAIJson, type AIBudget } from "@/lib/ai/provider";
 import { bookRules } from "@/lib/ai/context";
 import { bibleContextChars, clipText, novelSystem, storyChain, withoutStoryTexts } from "@/components/bible/aiPrompt";
@@ -53,10 +52,10 @@ export async function POST(request: Request) {
     const body = (await request.json()) as SuggestFieldRequest;
     const project = body.project;
     const fieldKey = fieldFrom(body.fieldKey);
-    if (!project || !fieldKey) return NextResponse.json({ error: "AI_BAD_REQUEST", detail: "project and a valid field are required" }, { status: 400 });
+    if (!project || !fieldKey) return Response.json({ error: "AI_BAD_REQUEST", detail: "project and a valid field are required" }, { status: 400 });
     const mode: SuggestFieldMode = body.mode === "develop" || body.mode === "tighten" ? body.mode : "suggest";
     const current = String(project[fieldKey] ?? "").trim();
-    if (mode === "tighten" && !current) return NextResponse.json({ error: "AI_BAD_REQUEST", detail: "nothing to tighten" }, { status: 400 });
+    if (mode === "tighten" && !current) return Response.json({ error: "AI_BAD_REQUEST", detail: "nothing to tighten" }, { status: 400 });
     const language = project.storyLanguage || "Français";
 
     // Sized for the provider that answers: the text being reworked first, then the story chain, then a compact context.
@@ -104,7 +103,7 @@ Write in ${language}. Answer with JSON only: {"value": "..."}`;
         return { value: clean };
       },
     });
-    return NextResponse.json(result);
+    return Response.json(result);
   } catch (error) {
     return aiErrorResponse(error);
   }

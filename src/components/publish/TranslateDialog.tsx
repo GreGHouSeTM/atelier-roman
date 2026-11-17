@@ -1,6 +1,7 @@
 "use client";
 
-import Link from "next/link";
+import { apiFetch } from "@/lib/api";
+import Link from "@/components/AppLink";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CheckCircle2, Languages } from "lucide-react";
 import { useProject } from "@/components/project/ProjectProvider";
@@ -44,7 +45,7 @@ export function TranslateDialog({ open, onClose }: { open: boolean; onClose: () 
   useEffect(() => {
     if (!open) return;
     let cancelled = false;
-    fetch("/api/ai/translate-text", { cache: "no-store" })
+    apiFetch("/api/ai/translate-text", { cache: "no-store" })
       .then((response) => (response.ok ? response.json() : null))
       .then((data: { batchChars?: number } | null) => { if (!cancelled && data && typeof data.batchChars === "number") setBatchChars(data.batchChars); })
       .catch(() => undefined);

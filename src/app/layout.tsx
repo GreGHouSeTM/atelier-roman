@@ -3,6 +3,7 @@ import "@fontsource-variable/inter";
 import "@fontsource-variable/literata";
 import "@fontsource-variable/literata/wght-italic.css";
 import { Providers } from "@/components/Providers";
+import { publicPath } from "@/lib/platform";
 import "./globals.css";
 
 export const viewport: Viewport = {
@@ -19,7 +20,7 @@ export const metadata: Metadata = {
   title: { default: "Atelier Roman", template: "%s · Atelier Roman" },
   description: "De l'idée au livre terminé : un atelier d'écriture avec un partenaire éditorial IA.",
   applicationName: "Atelier Roman",
-  icons: { icon: "/icon.svg" },
+  icons: { icon: publicPath("/icon.svg") },
 };
 
 /** Applies the saved theme before the first paint to avoid a flash. */

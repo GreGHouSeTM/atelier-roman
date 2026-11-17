@@ -1,5 +1,3 @@
-import { randomUUID } from "node:crypto";
-import { NextResponse } from "next/server";
 import { aiErrorResponse, askAIJson, type AIBudget } from "@/lib/ai/provider";
 import { bookRules, buildNovelContext } from "@/lib/ai/context";
 import type { BookProject, ReviewObservation } from "@/lib/types";
@@ -33,7 +31,7 @@ function validateAnalysis(value: unknown, project: BookProject): BookAnalysisRes
     const chapter = project.chapters.find((candidate) => candidate.id === entry.chapterId)
       || project.chapters.find((candidate) => Number.isFinite(Number(entry.chapterNumber)) && candidate.number === Number(entry.chapterNumber));
     observations.push({
-      id: randomUUID(),
+      id: crypto.randomUUID(),
       severity: cleanSeverity(entry.severity),
       category: cleanCategory(entry.category, BOOK_CATEGORIES, "structure"),
       title,
@@ -104,7 +102,7 @@ export async function POST(request: Request) {
   try {
     const body = (await request.json()) as Body;
     const project = body.project;
-    if (!project || !Array.isArray(project.chapters)) return NextResponse.json({ error: "AI_BAD_REQUEST", detail: "project missing" }, { status: 400 });
+    if (!project || !Array.isArray(project.chapters)) return Response.json({ error: "AI_BAD_REQUEST", detail: "project missing" }, { status: 400 });
     const locale = body.locale && LANGUAGES[body.locale] ? body.locale : "fr";
 
     // One request, whatever the size of the book: the context is the memory of the novel, cut to the provider's budget.
@@ -135,7 +133,7 @@ Return JSON: {"assessment": string, "observations": [{"severity": "high"|"medium
       mock: () => mockAnalysis(project) as BookAnalysisResponse,
       validate: (value) => validateAnalysis(value, project),
     });
-    return NextResponse.json(result);
+    return Response.json(result);
   } catch (error) {
     return aiErrorResponse(error);
   }

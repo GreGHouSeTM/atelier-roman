@@ -1,7 +1,7 @@
 "use client";
 
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import Link from "@/components/AppLink";
+import { useAppRouter } from "@/components/AppLink";
 import { ArrowUpRight, Check, EyeOff, MessageCircle, MoreHorizontal, RotateCcw } from "lucide-react";
 import { useLocale } from "@/components/Providers";
 import { AIButton, Menu, Segmented } from "@/components/ui";
@@ -96,7 +96,7 @@ export function ItemActions({ onPropose, proposeLabel, busy, disabled, onIgnore,
   extra?: React.ReactNode;
 }) {
   const { tr } = useLocale();
-  const router = useRouter();
+  const router = useAppRouter();
   return (
     <>
       {onPropose && <AIButton size="sm" busy={busy} disabled={disabled} onClick={onPropose}>{proposeLabel || tr("Proposer une correction", "Propose a correction", "Предложить исправление")}</AIButton>}

@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/AppLink";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { BookOpenCheck, CircleAlert, MoreHorizontal, Sparkles, Undo2 } from "lucide-react";
 import { useLocale } from "@/components/Providers";

@@ -1,4 +1,3 @@
-import { NextResponse } from "next/server";
 import { aiErrorResponse, askAIJson, type AIBudget } from "@/lib/ai/provider";
 import { excerpt } from "@/lib/ai/context";
 
@@ -50,7 +49,7 @@ export async function POST(request: Request) {
     const body = (await request.json()) as SummarizeScenesRequest;
     const scenes = Array.isArray(body.scenes) ? body.scenes.filter((scene) => scene && typeof scene.id === "string") : [];
     if (!scenes.some((scene) => String(scene.text || "").trim().length >= 40)) {
-      return NextResponse.json({ error: "AI_BAD_REQUEST" }, { status: 400 });
+      return Response.json({ error: "AI_BAD_REQUEST" }, { status: 400 });
     }
     const language = body.storyLanguage || "French";
     let sent: Packed[] = [];
@@ -96,7 +95,7 @@ ${sent.map((scene) => `\n<<<SCENE id="${scene.id}" — ${scene.chapterTitle || "
         return { items };
       },
     });
-    return NextResponse.json(result);
+    return Response.json(result);
   } catch (error) {
     return aiErrorResponse(error);
   }

@@ -1,7 +1,7 @@
 "use client";
 
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import Link from "@/components/AppLink";
+import { useAppRouter } from "@/components/AppLink";
 import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { FileText, ListTree, MessageSquareText, Minimize2, MoreHorizontal, PenLine, Sparkles, X } from "lucide-react";
 import { useLocale } from "@/components/Providers";
@@ -50,7 +50,7 @@ export function Studio() {
   const { setImmersive } = useShell();
   const { toast } = useToast();
   const { confirm } = useConfirm();
-  const router = useRouter();
+  const router = useAppRouter();
   const { writeText, writeNotes } = useDocumentActions();
 
   const projectRef = useRef(project);

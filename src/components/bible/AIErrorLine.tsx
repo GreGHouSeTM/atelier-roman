@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/AppLink";
 import { useLocale } from "@/components/Providers";
 import type { AIErrorState } from "@/components/bible/useAIRequest";
 import styles from "@/components/bible/bible.module.css";

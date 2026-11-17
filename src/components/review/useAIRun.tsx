@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/AppLink";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CircleAlert, Square } from "lucide-react";
 import { useLocale } from "@/components/Providers";

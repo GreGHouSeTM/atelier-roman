@@ -1,4 +1,3 @@
-import { NextResponse } from "next/server";
 import { aiBudget, aiErrorResponse, askAIJson, type AIBudget } from "@/lib/ai/provider";
 import { bookRules, buildNovelContext, excerpt } from "@/lib/ai/context";
 import { locatePassage } from "@/lib/chat";
@@ -82,7 +81,7 @@ export async function POST(request: Request) {
     const body = (await request.json()) as Body;
     const project = body.project;
     const requested = Array.isArray(body.items) ? body.items : [];
-    if (!project || !requested.length) return NextResponse.json({ error: "AI_BAD_REQUEST", detail: "nothing to fix" }, { status: 400 });
+    if (!project || !requested.length) return Response.json({ error: "AI_BAD_REQUEST", detail: "nothing to fix" }, { status: 400 });
 
     const scenes = new Map<string, Scene>();
     for (const item of requested) {
@@ -90,7 +89,7 @@ export async function POST(request: Request) {
       if (found?.scene.text?.trim()) scenes.set(found.scene.id, found.scene);
     }
     const known = requested.filter((item) => scenes.has(item.sceneId));
-    if (!known.length) return NextResponse.json({ error: "AI_BAD_REQUEST", detail: "scenes not written" }, { status: 400 });
+    if (!known.length) return Response.json({ error: "AI_BAD_REQUEST", detail: "scenes not written" }, { status: 400 });
 
     // As many problems as the budget of the provider about to answer allows (at least one, at most eight).
     const budget = aiBudget();
@@ -140,7 +139,7 @@ Return JSON: {"fixes": [{"sourceId": string, "original": string, "replacement": 
       mock: () => mockFixes(items, scenes) as PassageFixResponse,
       validate: (value) => validateFixes(value, items, scenes, deferred),
     });
-    return NextResponse.json(result);
+    return Response.json(result);
   } catch (error) {
     return aiErrorResponse(error);
   }

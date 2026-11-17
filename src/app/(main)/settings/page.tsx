@@ -9,6 +9,7 @@ import { AppearanceSettings } from "@/components/settings/AppearanceSettings";
 import { BackupSettings } from "@/components/settings/BackupSettings";
 import { UpdateSettings } from "@/components/settings/UpdateSettings";
 import styles from "@/components/settings/settings.module.css";
+import { IS_WEB } from "@/lib/platform";
 import packageJson from "../../../../package.json";
 
 export default function SettingsPage() {
@@ -33,7 +34,7 @@ export default function SettingsPage() {
     { id: "appearance", label: tr("Apparence", "Appearance", "Оформление") },
     { id: "ai", label: tr("Intelligence artificielle", "AI", "ИИ") },
     { id: "backup", label: tr("Sauvegardes", "Backups", "Копии") },
-    { id: "update", label: tr("Mises à jour", "Updates", "Обновления") },
+    ...(IS_WEB ? [] : [{ id: "update", label: tr("Mises à jour", "Updates", "Обновления") }]),
     { id: "about", label: tr("À propos", "About", "О программе") },
   ];
 
@@ -41,7 +42,9 @@ export default function SettingsPage() {
     <div className="page page-narrow">
       <PageHeader
         title={tr("Réglages", "Settings", "Настройки")}
-        subtitle={tr("Les réglages de cet ordinateur : apparence, intelligence artificielle, sauvegardes et mises à jour.", "Settings for this computer: appearance, artificial intelligence, backups and updates.", "Настройки этого компьютера: оформление, ИИ, резервные копии и обновления.")}
+        subtitle={IS_WEB
+          ? tr("Les réglages de ce navigateur : apparence, intelligence artificielle et sauvegardes. La version web est toujours à jour.", "Settings for this browser: appearance, artificial intelligence and backups. The web version is always up to date.", "Настройки этого браузера: оформление, ИИ и копии. Веб-версия всегда актуальна.")
+          : tr("Les réglages de cet ordinateur : apparence, intelligence artificielle, sauvegardes et mises à jour.", "Settings for this computer: appearance, artificial intelligence, backups and updates.", "Настройки этого компьютера: оформление, ИИ, резервные копии и обновления.")}
       />
       <nav className={styles.index} aria-label={tr("Sections des réglages", "Settings sections", "Разделы настроек")}>
         {sections.map((section) => <a key={section.id} href={`#${section.id}`} className={styles.indexLink}>{section.label}</a>)}
@@ -49,7 +52,7 @@ export default function SettingsPage() {
       <AppearanceSettings />
       <AISettings />
       <BackupSettings />
-      <UpdateSettings version={packageJson.version} />
+      {!IS_WEB && <UpdateSettings version={packageJson.version} />}
       <AboutSettings version={packageJson.version} />
     </div>
   );

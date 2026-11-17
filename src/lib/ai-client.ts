@@ -1,3 +1,4 @@
+import { apiFetch } from "@/lib/api";
 import type { Locale } from "@/lib/types";
 
 /**
@@ -46,7 +47,7 @@ async function readError(response: Response): Promise<AIRequestError> {
 export async function postAI<T>(path: string, body: unknown, options: { signal?: AbortSignal } = {}): Promise<T> {
   let response: Response;
   try {
-    response = await fetch(path, {
+    response = await apiFetch(path, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
@@ -72,7 +73,7 @@ export async function streamAI(
 ): Promise<{ text: string; errorCode?: string }> {
   let response: Response;
   try {
-    response = await fetch(path, {
+    response = await apiFetch(path, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),

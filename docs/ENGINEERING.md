@@ -156,6 +156,16 @@ try {
   `parseAssistantMessage`, `applyProposal`, `diffWords`. Route : `POST /api/ai/chat` (flux texte).
 - Tests et démo sans clé : `AI_PROVIDER=mock`.
 
+### Deux versions, un seul code
+
+- **Application locale** (Windows) : serveur Next.js sur `127.0.0.1`.
+- **Version web** (`npm run build:web`, `NEXT_PUBLIC_ATELIER_WEB=1`) : site statique publié sur GitHub Pages, tout s'exécute dans le navigateur.
+  - Appeler l'API uniquement via `apiFetch` (`src/lib/api.ts`), `postAI` ou `streamAI` : jamais `fetch("/api/…")` directement.
+  - Les routes IA ne doivent importer aucun module Node (`node:*`) ni `next/server` : utiliser `Response.json` et `crypto.randomUUID()`.
+    Une route qui a besoin de l'ordinateur (disque, `.env.local`) a un équivalent navigateur dans `src/lib/web/` déclaré dans `src/lib/web/router.ts`.
+  - Liens : `import Link from "@/components/AppLink"` et `useAppRouter()` (jamais `next/link` ni `useRouter` directement), qui convertissent
+    `/projects/<id>/…` en `/projects/_/…?p=<id>` dans la version web. `IS_WEB` (`src/lib/platform.ts`) pour masquer ce qui n'a pas de sens sur le web.
+
 ## 3. Design system
 
 Tout est dans `src/app/globals.css` (jetons + classes) et `src/components/ui` (comportements). Inspiration : macOS / iPadOS —

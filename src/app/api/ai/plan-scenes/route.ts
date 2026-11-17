@@ -1,4 +1,3 @@
-import { NextResponse } from "next/server";
 import { aiErrorResponse, askAIJson, type AIBudget } from "@/lib/ai/provider";
 import { bookRules, buildNovelContext } from "@/lib/ai/context";
 import type { BookProject } from "@/lib/types";
@@ -20,7 +19,7 @@ export async function POST(request: Request) {
     const body = (await request.json()) as RequestBody;
     const project = body.project;
     const chapter = (project?.chapters || []).find((item) => item.id === body.chapterId);
-    if (!project || !chapter) return NextResponse.json({ error: "AI_BAD_REQUEST", detail: "project and chapter are required" }, { status: 400 });
+    if (!project || !chapter) return Response.json({ error: "AI_BAD_REQUEST", detail: "project and chapter are required" }, { status: 400 });
     const count = Math.max(1, Math.min(6, Math.floor(body.count || 3)));
     const existing = chapter.scenes.map((scene, index) => `${index + 1}. ${scene.title || "(untitled)"}: ${scene.summary || ""}`).join("\n");
 
@@ -67,7 +66,7 @@ ${buildNovelContext(project, { focusSceneId: chapter.scenes[0]?.id, includeFocus
         return { scenes: clean };
       },
     });
-    return NextResponse.json(result);
+    return Response.json(result);
   } catch (error) {
     return aiErrorResponse(error);
   }

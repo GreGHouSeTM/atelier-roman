@@ -1,10 +1,7 @@
-import { promises as fs, readFileSync } from "node:fs";
-import os from "node:os";
-import path from "node:path";
 import { GoogleGenAI } from "@google/genai";
 import { createProseFilter } from "@/lib/writing-rules";
 import type { WritingRules } from "@/lib/types";
-import { NextResponse } from "next/server";
+import { getUsageStore, readAISetting } from "@/lib/ai/runtime";
 
 /**
  * Single entry point for every AI call of Atelier Roman (server side only).
@@ -142,7 +139,7 @@ const BUDGETS: Record<ProviderName, Record<AIBudgetLevel, Pick<AIBudget, "contex
 };
 
 export function aiBudgetLevel(): AIBudgetLevel {
-  const value = process.env.AI_BUDGET?.trim().toLowerCase();
+  const value = readAISetting("AI_BUDGET")?.trim().toLowerCase();
   return value === "standard" || value === "large" ? value : "eco";
 }
 
@@ -156,23 +153,23 @@ function getGeminiClient(apiKey: string): GoogleGenAI {
 }
 
 function geminiKey(): string {
-  return process.env.GEMINI_API_KEY?.trim() || "";
+  return readAISetting("GEMINI_API_KEY")?.trim() || "";
 }
 
 function groqKey(): string {
-  return process.env.GROQ_API_KEY?.trim() || "";
+  return readAISetting("GROQ_API_KEY")?.trim() || "";
 }
 
 export function geminiModel(): string {
-  return process.env.GEMINI_MODEL?.trim() || DEFAULT_GEMINI_MODEL;
+  return readAISetting("GEMINI_MODEL")?.trim() || DEFAULT_GEMINI_MODEL;
 }
 
 export function groqModel(): string {
-  return process.env.GROQ_MODEL?.trim() || DEFAULT_GROQ_MODEL;
+  return readAISetting("GROQ_MODEL")?.trim() || DEFAULT_GROQ_MODEL;
 }
 
 function getProviderPreference(): ProviderPreference {
-  const value = process.env.AI_PROVIDER?.trim().toLowerCase();
+  const value = readAISetting("AI_PROVIDER")?.trim().toLowerCase();
   return value === "gemini" || value === "groq" || value === "mock" ? value : "auto";
 }
 
@@ -257,11 +254,11 @@ export function getAIHttpStatus(error: unknown): number {
  * Standard JSON error for AI routes: `{ error: AIErrorCode, detail: string }`.
  * Usage: `catch (error) { return aiErrorResponse(error); }`
  */
-export function aiErrorResponse(error: unknown): NextResponse {
+export function aiErrorResponse(error: unknown): Response {
   const code = aiErrorCode(error);
   if (code !== "AI_CANCELLED") console.warn(`[Atelier Roman] AI error ${code}: ${safeErrorDetail(error)}`);
   const retryAfter = error instanceof AIProviderError ? error.retryAfter : undefined;
-  return NextResponse.json(
+  return Response.json(
     { error: code, detail: safeErrorDetail(error), ...(retryAfter ? { retryAfter: Math.ceil(retryAfter) } : {}) },
     { status: getAIHttpStatus(error) },
   );
@@ -309,11 +306,6 @@ export type AIUsage = { date: string; providers: Partial<Record<ProviderName, Us
 let usage: AIUsage | undefined;
 let usageTimer: ReturnType<typeof setTimeout> | undefined;
 
-function usageFile(): string {
-  const base = process.env.ATELIER_DATA_DIR?.trim() || path.join(process.env.APPDATA || path.join(os.homedir(), "AppData", "Roaming"), "AtelierRoman");
-  return path.join(base, "ai-usage.json");
-}
-
 function today(): string {
   const now = new Date();
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
@@ -322,7 +314,7 @@ function today(): string {
 function currentUsage(): AIUsage {
   if (!usage) {
     try {
-      const stored = JSON.parse(readFileSync(usageFile(), "utf8")) as AIUsage;
+      const stored = getUsageStore().load() as AIUsage | undefined;
       if (stored && typeof stored.date === "string" && stored.providers) usage = stored;
     } catch {
       // No usage recorded yet.
@@ -341,10 +333,7 @@ function recordUsage(provider: ProviderName, inputChars: number, outputChars: nu
   entry.outputTokens += Math.round(outputChars / 3.6);
   state.providers[provider] = entry;
   if (usageTimer) clearTimeout(usageTimer);
-  usageTimer = setTimeout(() => {
-    const file = usageFile();
-    void fs.mkdir(path.dirname(file), { recursive: true }).then(() => fs.writeFile(file, JSON.stringify(state), "utf8")).catch(() => undefined);
-  }, 1500);
+  usageTimer = setTimeout(() => getUsageStore().save(state), 1500);
 }
 
 /** Requests and approximate tokens spent today, per provider, plus providers currently on hold. */
@@ -505,7 +494,7 @@ async function* groqStream(request: GenerateRequest, options: AIOptions, outputT
 }
 
 async function* mockStream(text: string): AsyncGenerator<string> {
-  const delay = Number(process.env.AI_MOCK_DELAY_MS || 0);
+  const delay = Number(readAISetting("AI_MOCK_DELAY_MS") || 0);
   const size = 24;
   for (let index = 0; index < text.length; index += size) {
     if (delay > 0) await new Promise((resolve) => setTimeout(resolve, delay));

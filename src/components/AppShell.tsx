@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/AppLink";
 import { usePathname } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import {
@@ -8,6 +8,7 @@ import {
   LoaderCircle, Menu as MenuIcon, PanelLeft, PenLine, Plus, ScrollText, Settings, SpellCheck, Users,
 } from "lucide-react";
 import { useLocale } from "@/components/Providers";
+import { logicalPath } from "@/lib/routes";
 import { useOptionalProject } from "@/components/project/ProjectProvider";
 import { ProgressBar } from "@/components/ui";
 import { formatNumber } from "@/lib/text";
@@ -32,7 +33,8 @@ type NavItem = { href: string; label: string; icon: React.ReactNode; exact?: boo
 type NavGroup = { label?: string; items: NavItem[] };
 
 export function AppShell({ children }: { children: React.ReactNode }) {
-  const pathname = usePathname();
+  // The path as the screens name it (/projects/<id>/…), also in the web version (see src/lib/routes.ts).
+  const pathname = logicalPath(usePathname(), typeof window === "undefined" ? "" : window.location.search);
   const { tr, locale } = useLocale();
   const projectContext = useOptionalProject();
   const [collapsed, setCollapsed] = useState(false);
@@ -56,7 +58,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const shell = useMemo(() => ({ immersive, setImmersive }), [immersive]);
 
   const inProject = pathname.startsWith("/projects/") && !pathname.startsWith("/projects/new");
-  const projectId = inProject ? pathname.split("/")[2] : "";
+  const projectId = inProject ? projectContext?.project.id || pathname.split("/")[2] : "";
   const base = `/projects/${projectId}`;
   const project = projectContext?.project;
   const stats = projectContext?.stats;

@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { useAppRouter } from "@/components/AppLink";
 import { useState } from "react";
 import { useLocale } from "@/components/Providers";
 import { Banner, PageHeader, useConfirm, useToast } from "@/components/ui";
@@ -30,7 +30,7 @@ function importError(code: string, tr: Tr): string {
 
 export default function ImportPage() {
   const { tr } = useLocale();
-  const router = useRouter();
+  const router = useAppRouter();
   const { toast } = useToast();
   const { confirm } = useConfirm();
   const [reading, setReading] = useState(false);

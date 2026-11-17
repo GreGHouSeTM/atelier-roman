@@ -1,4 +1,3 @@
-import { NextResponse } from "next/server";
 import { aiStreamResponse, type AIBudget, type AIMessage } from "@/lib/ai/provider";
 import { bookRules, buildNovelContext } from "@/lib/ai/context";
 import { FREE_DRAFT_ID, findScene } from "@/lib/text";
@@ -92,11 +91,11 @@ export async function POST(request: Request) {
   try {
     body = (await request.json()) as ChatRequest;
   } catch {
-    return NextResponse.json({ error: "AI_BAD_REQUEST" }, { status: 400 });
+    return Response.json({ error: "AI_BAD_REQUEST" }, { status: 400 });
   }
   const project = body.project as Partial<BookProject> | undefined;
   if (!project || !Array.isArray(body.messages) || !body.messages.length) {
-    return NextResponse.json({ error: "AI_BAD_REQUEST" }, { status: 400 });
+    return Response.json({ error: "AI_BAD_REQUEST" }, { status: 400 });
   }
   const locale = body.locale === "en" || body.locale === "ru" ? body.locale : "fr";
 
@@ -104,7 +103,7 @@ export async function POST(request: Request) {
   // Older answers are sent without their proposal blocks (the manuscript already shows what was accepted);
   // older turns are dropped, the novel memory carries the rest.
   const turns = body.messages.slice(-MAX_HISTORY_MESSAGES).filter((message) => String(message.content || "").trim());
-  if (!turns.length || turns[turns.length - 1].role !== "user") return NextResponse.json({ error: "AI_BAD_REQUEST" }, { status: 400 });
+  if (!turns.length || turns[turns.length - 1].role !== "user") return Response.json({ error: "AI_BAD_REQUEST" }, { status: 400 });
   const selection = body.selection?.text?.trim();
 
   const conversation = (budget: AIBudget): AIMessage[] => {

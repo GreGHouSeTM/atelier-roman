@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/AppLink";
 import { ArrowRight, BookOpenCheck, ListTree, PenLine, ScrollText, ShieldCheck, SpellCheck, Sparkles, Users } from "lucide-react";
 import type { NextStep } from "@/components/overview/nextStep";
 import styles from "@/components/overview/Overview.module.css";

@@ -1,4 +1,3 @@
-import { NextResponse } from "next/server";
 import { aiStreamResponse, type AIBudget } from "@/lib/ai/provider";
 import { bookRules, buildNovelContext } from "@/lib/ai/context";
 import { findScene } from "@/lib/text";
@@ -35,11 +34,11 @@ export async function POST(request: Request) {
   try {
     body = (await request.json()) as RequestBody;
   } catch {
-    return NextResponse.json({ error: "AI_BAD_REQUEST" }, { status: 400 });
+    return Response.json({ error: "AI_BAD_REQUEST" }, { status: 400 });
   }
   const project = body.project;
   const found = project ? findScene({ chapters: project.chapters || [] }, body.sceneId) : null;
-  if (!project || !found) return NextResponse.json({ error: "AI_BAD_REQUEST", detail: "project and a known sceneId are required" }, { status: 400 });
+  if (!project || !found) return Response.json({ error: "AI_BAD_REQUEST", detail: "project and a known sceneId are required" }, { status: 400 });
 
   const { chapter, scene } = found;
   const sceneCount = Math.max(1, chapter.scenes.length);

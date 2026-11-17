@@ -1,5 +1,7 @@
 "use client";
 
+import { apiFetch } from "@/lib/api";
+
 /** Browser side of the GitHub updater (see src/lib/updater.ts and /api/update/*). */
 
 export type LiveUpdateStatus = {
@@ -25,7 +27,7 @@ const wait = (milliseconds: number) =>
 
 /** Calls the local server, throwing the server's error code (GITHUB_TOKEN_INVALID…) on failure. */
 async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(url, { cache: "no-store", ...init });
+  const response = await apiFetch(url, { cache: "no-store", ...init });
   const data = (await response.json().catch(() => ({}))) as T & { error?: string };
   if (!response.ok) throw new Error(data.error || "UPDATE_REQUEST_FAILED");
   return data;
@@ -106,7 +108,7 @@ export async function waitForUpdateToFinish(
     if (attempts === 2) onWaiting?.();
 
     try {
-      const response = await fetch("/api/update/check", {
+      const response = await apiFetch("/api/update/check", {
         cache: "no-store",
         headers: { "Cache-Control": "no-cache" },
       });

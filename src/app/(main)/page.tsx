@@ -1,6 +1,7 @@
 "use client";
 
-import Link from "next/link";
+import { apiFetch } from "@/lib/api";
+import Link from "@/components/AppLink";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { HardDriveDownload, Plus, RefreshCw, Search, Sparkles } from "lucide-react";
 import { useLocale } from "@/components/Providers";
@@ -74,7 +75,7 @@ export default function LibraryPage() {
     if (readStorage(SORT_KEY) === "title") setSort("title");
 
     if (!readStorage(AI_HINT_KEY)) {
-      fetch("/api/settings/ai", { cache: "no-store" })
+      apiFetch("/api/settings/ai", { cache: "no-store" })
         .then((response) => (response.ok ? response.json() : null))
         .then((data: { gemini?: { configured?: boolean }; groq?: { configured?: boolean }; mock?: boolean } | null) => {
           if (data && !data.mock && !data.gemini?.configured && !data.groq?.configured) setAiMissing(true);

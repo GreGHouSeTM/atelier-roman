@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/AppLink";
 import { useEffect, useRef, useState } from "react";
 import { MoreHorizontal, Trash2 } from "lucide-react";
 import { useLocale } from "@/components/Providers";

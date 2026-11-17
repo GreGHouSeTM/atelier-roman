@@ -1,3 +1,5 @@
+import { apiFetch } from "@/lib/api";
+import { IS_WEB } from "@/lib/platform";
 import type { BookProject } from "@/lib/types";
 
 /**
@@ -49,7 +51,7 @@ export function subscribeBackupStatus(listener: (status: BackupStatus) => void):
 async function send(project: BookProject) {
   if (lastSentStamp.get(project.id) === project.updatedAt) return;
   try {
-    const response = await fetch("/api/backup", {
+    const response = await apiFetch("/api/backup", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ project }),
@@ -74,7 +76,9 @@ function installUnloadHook() {
       pending.delete(id);
       try {
         const blob = new Blob([JSON.stringify({ project: entry.project })], { type: "application/json" });
-        navigator.sendBeacon("/api/backup", blob);
+        // The web version has no server: its "backup route" writes in the browser, best effort.
+        if (IS_WEB) void apiFetch("/api/backup", { method: "POST", headers: { "Content-Type": "application/json" }, body: blob });
+        else navigator.sendBeacon("/api/backup", blob);
       } catch {
         // Best effort: the project is already safe in IndexedDB.
       }
@@ -119,7 +123,7 @@ export async function backupProjectNow(project: BookProject) {
 }
 
 export async function listDiskBackups(): Promise<BackupListing> {
-  const response = await fetch("/api/backup", { cache: "no-store" });
+  const response = await apiFetch("/api/backup", { cache: "no-store" });
   if (!response.ok) throw new Error("BACKUP_LIST_FAILED");
   return (await response.json()) as BackupListing;
 }
@@ -128,7 +132,7 @@ export async function listDiskBackups(): Promise<BackupListing> {
 export async function readDiskBackup(projectId: string, file?: string): Promise<BookProject> {
   const query = new URLSearchParams({ id: projectId });
   if (file) query.set("file", file);
-  const response = await fetch(`/api/backup?${query.toString()}`, { cache: "no-store" });
+  const response = await apiFetch(`/api/backup?${query.toString()}`, { cache: "no-store" });
   if (!response.ok) throw new Error("BACKUP_READ_FAILED");
   return (await response.json()) as BookProject;
 }

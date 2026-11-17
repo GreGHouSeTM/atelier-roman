@@ -1,5 +1,3 @@
-import { randomUUID } from "node:crypto";
-import { NextResponse } from "next/server";
 import { aiBudget, aiErrorResponse, askAIJson, type AIBudget } from "@/lib/ai/provider";
 import { bookRules, buildNovelContext } from "@/lib/ai/context";
 import { hashText } from "@/lib/text";
@@ -142,7 +140,7 @@ function validateIssues(value: unknown, all: WrittenScene[], bible: string, prev
     if (!sceneIds.length) continue;
 
     const issue: CoherenceIssue = {
-      id: typeof entry.sameAs === "string" && previous?.some((old) => old.id === entry.sameAs) ? entry.sameAs : randomUUID(),
+      id: typeof entry.sameAs === "string" && previous?.some((old) => old.id === entry.sameAs) ? entry.sameAs : crypto.randomUUID(),
       severity: cleanSeverity(entry.severity),
       category: cleanCategory(entry.category, COHERENCE_CATEGORIES, "continuity"),
       title,
@@ -269,9 +267,9 @@ export async function POST(request: Request) {
   try {
     const body = (await request.json()) as Body;
     const project = body.project;
-    if (!project || !Array.isArray(project.chapters)) return NextResponse.json({ error: "AI_BAD_REQUEST", detail: "project missing" }, { status: 400 });
+    if (!project || !Array.isArray(project.chapters)) return Response.json({ error: "AI_BAD_REQUEST", detail: "project missing" }, { status: 400 });
     const all = writtenScenes(project);
-    if (all.length < 2) return NextResponse.json({ error: "AI_BAD_REQUEST", detail: "at least two written scenes are needed" }, { status: 400 });
+    if (all.length < 2) return Response.json({ error: "AI_BAD_REQUEST", detail: "at least two written scenes are needed" }, { status: 400 });
 
     const passes = planPasses(all, aiBudget());
     const requested = Number.isInteger(body.pass) ? [Math.max(0, Math.min(passes.length - 1, Number(body.pass)))] : passes.map((_, index) => index);
@@ -280,7 +278,7 @@ export async function POST(request: Request) {
       issues = mergeCoherenceIssues([...issues, ...(await runPass(project, all, passes, index, body, request.signal))]);
     }
     const response: CoherenceResponse = { issues, sceneCount: all.length, passes: passes.length };
-    return NextResponse.json(response);
+    return Response.json(response);
   } catch (error) {
     return aiErrorResponse(error);
   }

@@ -1,5 +1,6 @@
 "use client";
 
+import { apiFetch } from "@/lib/api";
 import type { BookProject } from "@/lib/types";
 import type { BackupProjectEntry } from "@/lib/backup-client";
 import { exportEnvelope } from "@/lib/import-project";
@@ -64,7 +65,7 @@ export function exportProjects(projects: BookProject[], filename: string) {
  * Called before anything replaces a novel, so the replaced version can always be restored.
  */
 export async function keepCopyOnDisk(project: BookProject): Promise<void> {
-  const response = await fetch("/api/backup", {
+  const response = await apiFetch("/api/backup", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ project, keep: true }),

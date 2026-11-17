@@ -1,5 +1,3 @@
-import { randomUUID } from "node:crypto";
-import { NextResponse } from "next/server";
 import { aiErrorResponse, askAIJson, type AIBudget } from "@/lib/ai/provider";
 import { bookRules, buildNovelContext } from "@/lib/ai/context";
 import type { BookProject, Chapter, Location, PlotThread, Scene, TimelineEvent } from "@/lib/types";
@@ -46,10 +44,10 @@ function normalizeChapter(raw: Record<string, unknown>, number: number): Chapter
   const rawScenes = Array.isArray(raw.scenes) ? (raw.scenes.slice(0, 4) as Array<Record<string, unknown>>) : [];
   const scenes: Scene[] = rawScenes
     .filter((scene) => scene && text(scene.title) && text(scene.summary))
-    .map((scene) => ({ id: randomUUID(), title: text(scene.title, 200), summary: text(scene.summary, 800), objective: text(scene.objective, 400), text: "", status: "planned", wordCount: 0 }));
+    .map((scene) => ({ id: crypto.randomUUID(), title: text(scene.title, 200), summary: text(scene.summary, 800), objective: text(scene.objective, 400), text: "", status: "planned", wordCount: 0 }));
   if (!title || !summary || !scenes.length) return null;
   return {
-    id: randomUUID(), number, title, summary, objective, turningPoint,
+    id: crypto.randomUUID(), number, title, summary, objective, turningPoint,
     wordTarget: Number.isFinite(Number(raw.wordTarget)) && Number(raw.wordTarget) > 0 ? Math.round(Number(raw.wordTarget)) : 2500,
     status: "planned", scenes,
   };
@@ -70,7 +68,7 @@ function normalizeAppendItems(collection: EditorialAppendChange["collection"], i
     return rows.map((item): Location | null => {
       const name = text(item.name, 200);
       if (!name || project.locations.some((location) => comparable(location.name) === comparable(name))) return null;
-      return { id: randomUUID(), name, type: text(item.type, 120), description: text(item.description, 1200), atmosphere: text(item.atmosphere, 600), history: text(item.history, 600), rules: text(item.rules, 600), notes: "" };
+      return { id: crypto.randomUUID(), name, type: text(item.type, 120), description: text(item.description, 1200), atmosphere: text(item.atmosphere, 600), history: text(item.history, 600), rules: text(item.rules, 600), notes: "" };
     }).filter(Boolean) as unknown as Array<Record<string, unknown>>;
   }
   if (collection === "plotThreads") {
@@ -79,7 +77,7 @@ function normalizeAppendItems(collection: EditorialAppendChange["collection"], i
       const description = text(item.description, 1200);
       if (!title || !description || project.plotThreads.some((thread) => comparable(thread.title) === comparable(title))) return null;
       const start = Number(item.startChapter);
-      return { id: randomUUID(), title, description, startChapter: Number.isInteger(start) && start > 0 ? start : null, targetResolution: text(item.targetResolution, 400), status: "open" };
+      return { id: crypto.randomUUID(), title, description, startChapter: Number.isInteger(start) && start > 0 ? start : null, targetResolution: text(item.targetResolution, 400), status: "open" };
     }).filter(Boolean) as unknown as Array<Record<string, unknown>>;
   }
   return rows.map((item): TimelineEvent | null => {
@@ -87,7 +85,7 @@ function normalizeAppendItems(collection: EditorialAppendChange["collection"], i
     const date = text(item.date, 120);
     const description = text(item.description, 800);
     if (!label || !description || project.timelineEvents.some((event) => comparable(event.label) === comparable(label) && event.date === date)) return null;
-    return { id: randomUUID(), label, date, description, chapterId: null, characterIds: [] };
+    return { id: crypto.randomUUID(), label, date, description, chapterId: null, characterIds: [] };
   }).filter(Boolean) as unknown as Array<Record<string, unknown>>;
 }
 
@@ -206,7 +204,7 @@ export async function POST(request: Request) {
     const body = (await request.json()) as Body;
     const project = body.project;
     const observation = body.observation;
-    if (!project || !observation?.title) return NextResponse.json({ error: "AI_BAD_REQUEST", detail: "observation missing" }, { status: 400 });
+    if (!project || !observation?.title) return Response.json({ error: "AI_BAD_REQUEST", detail: "observation missing" }, { status: 400 });
     const locale = body.locale && LANGUAGES[body.locale] ? body.locale : "fr";
     const chapter = project.chapters.find((item) => item.id === observation.chapterId);
 
@@ -245,7 +243,7 @@ Rules:
       mock: () => mockProposal(project, observation) as EditorialProposal,
       validate: (value) => validateProposal(value, project),
     });
-    return NextResponse.json(result);
+    return Response.json(result);
   } catch (error) {
     return aiErrorResponse(error);
   }

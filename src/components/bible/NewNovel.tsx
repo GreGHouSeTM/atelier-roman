@@ -1,7 +1,7 @@
 "use client";
 
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import Link from "@/components/AppLink";
+import { useAppRouter } from "@/components/AppLink";
 import { useEffect, useRef, useState } from "react";
 import { ArrowRight } from "lucide-react";
 import { useLocale } from "@/components/Providers";
@@ -25,7 +25,7 @@ const EMPTY_PROTAGONIST: SetupProtagonist = { firstName: "", lastName: "", age: 
  */
 export function NewNovel() {
   const { tr, locale } = useLocale();
-  const router = useRouter();
+  const router = useAppRouter();
   const labels = briefLabels(tr);
   const { busy, error, run, stop } = useAIRequest();
   const [idea, setIdea] = useState("");

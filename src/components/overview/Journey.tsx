@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/AppLink";
 import { Check, ChevronRight } from "lucide-react";
 import { useLocale } from "@/components/Providers";
 import { formatNumber, type ProjectStats } from "@/lib/text";

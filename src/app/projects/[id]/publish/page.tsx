@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/AppLink";
 import { useMemo, useState } from "react";
 import { BookOpen } from "lucide-react";
 import { useProject } from "@/components/project/ProjectProvider";

@@ -1,4 +1,3 @@
-import { NextResponse } from "next/server";
 import { aiErrorResponse, askAIJson, type AIBudget } from "@/lib/ai/provider";
 import { bibleContextChars, novelSystem } from "@/components/bible/aiPrompt";
 import { CHARACTER_FIELD_GUIDE, LOCATION_FIELD_GUIDE, cleanText } from "@/components/bible/schema";
@@ -51,7 +50,7 @@ export async function POST(request: Request) {
     const entity = body.entity === "location" ? "location" : "character";
     const guide: Record<string, string> = entity === "character" ? CHARACTER_FIELD_GUIDE : LOCATION_FIELD_GUIDE;
     const fieldKey = String(body.fieldKey || "");
-    if (!project || !guide[fieldKey]) return NextResponse.json({ error: "AI_BAD_REQUEST", detail: "project and a valid field are required" }, { status: 400 });
+    if (!project || !guide[fieldKey]) return Response.json({ error: "AI_BAD_REQUEST", detail: "project and a valid field are required" }, { status: 400 });
 
     const draft = { ...(body.draft || {}) } as Record<string, unknown>;
     const current = cleanText(draft[fieldKey], 3000);
@@ -91,7 +90,7 @@ Write in ${project.storyLanguage || "Français"}. Answer with JSON only: {"value
         return { value: clean };
       },
     });
-    return NextResponse.json(result);
+    return Response.json(result);
   } catch (error) {
     return aiErrorResponse(error);
   }

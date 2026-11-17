@@ -1,4 +1,3 @@
-import { NextResponse } from "next/server";
 import { aiBudget, aiErrorResponse, askAIJson, type AIBudget } from "@/lib/ai/provider";
 import { bookRules, buildNovelContext } from "@/lib/ai/context";
 import { resolveAnnotationRange } from "@/lib/text-annotations";
@@ -35,7 +34,7 @@ export async function POST(request: Request) {
     const body = (await request.json()) as Body;
     const project = body.project;
     const requested = Array.isArray(body.notes) ? body.notes : [];
-    if (!project || !requested.length) return NextResponse.json({ error: "AI_BAD_REQUEST", detail: "no notes" }, { status: 400 });
+    if (!project || !requested.length) return Response.json({ error: "AI_BAD_REQUEST", detail: "no notes" }, { status: 400 });
 
     const located: Target[] = [];
     const lost: string[] = [];
@@ -57,7 +56,7 @@ export async function POST(request: Request) {
         after: text.slice(range.end, range.end + AROUND_CHARS),
       });
     }
-    if (!located.length) return NextResponse.json({ error: "AI_BAD_REQUEST", detail: "notes cannot be located" }, { status: 400 });
+    if (!located.length) return Response.json({ error: "AI_BAD_REQUEST", detail: "notes cannot be located" }, { status: 400 });
 
     const budget = aiBudget();
     const room = budget.contextChars - contextShare(budget);
@@ -110,7 +109,7 @@ Return JSON: {"replacements": [{"annotationId": string, "replacement": string, "
         return { fixes, skipped, deferred };
       },
     });
-    return NextResponse.json(result);
+    return Response.json(result);
   } catch (error) {
     return aiErrorResponse(error);
   }

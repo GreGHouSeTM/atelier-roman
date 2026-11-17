@@ -1,5 +1,3 @@
-import { randomUUID } from "node:crypto";
-import { NextResponse } from "next/server";
 import { aiBudget, aiErrorResponse, askAIJson, type AIBudget } from "@/lib/ai/provider";
 import { bookRules, buildNovelContext, excerpt } from "@/lib/ai/context";
 import type { BookProject, Chapter, ReviewObservation, Scene } from "@/lib/types";
@@ -73,7 +71,7 @@ function validateReview(value: unknown, chapter: Chapter): ChapterReviewResponse
       }
     }
     observations.push({
-      id: randomUUID(),
+      id: crypto.randomUUID(),
       severity: cleanSeverity(entry.severity),
       category: cleanCategory(entry.category, CHAPTER_CATEGORIES, "style"),
       title,
@@ -166,14 +164,14 @@ export async function POST(request: Request) {
     const body = (await request.json()) as Body;
     const project = body.project;
     const chapter = project?.chapters?.find((item) => item.id === body.chapterId);
-    if (!project || !chapter) return NextResponse.json({ error: "AI_BAD_REQUEST", detail: "chapter not found" }, { status: 400 });
+    if (!project || !chapter) return Response.json({ error: "AI_BAD_REQUEST", detail: "chapter not found" }, { status: 400 });
     const written = chapter.scenes.filter((scene) => scene.text?.trim());
-    if (!written.length) return NextResponse.json({ error: "AI_BAD_REQUEST", detail: "chapter has no written scene" }, { status: 400 });
+    if (!written.length) return Response.json({ error: "AI_BAD_REQUEST", detail: "chapter has no written scene" }, { status: 400 });
 
     const groups = planGroups(written, aiBudget());
     const wanted = Array.isArray(body.sceneIds) ? written.filter((scene) => body.sceneIds?.includes(scene.id)) : [];
     // Too long for one request: the browser sends the groups one after the other and shows the progress.
-    if (!wanted.length && groups.length > 1) return NextResponse.json({ groups });
+    if (!wanted.length && groups.length > 1) return Response.json({ groups });
     const reviewed = wanted.length ? wanted : written;
     const partial = reviewed.length < written.length;
     const limit = Math.max(3, Math.ceil(MAX_OBSERVATIONS / Math.max(1, groups.length)));
@@ -222,7 +220,7 @@ Rules:
       mock: () => mockReview({ ...chapter, scenes: reviewed }) as ChapterReviewResponse,
       validate: (value) => validateReview(value, chapter),
     });
-    return NextResponse.json(excerpted ? { ...result, excerpted: true } : result);
+    return Response.json(excerpted ? { ...result, excerpted: true } : result);
   } catch (error) {
     return aiErrorResponse(error);
   }

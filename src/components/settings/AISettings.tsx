@@ -1,8 +1,10 @@
 "use client";
 
+import { apiFetch } from "@/lib/api";
 import { useCallback, useEffect, useState } from "react";
 import { ChevronRight, ShieldCheck, Sparkles } from "lucide-react";
 import { useLocale } from "@/components/Providers";
+import { IS_WEB } from "@/lib/platform";
 import { Banner, Segmented, Spinner, useConfirm, useToast } from "@/components/ui";
 import type { AIProviderHealth } from "@/lib/ai/provider";
 import type { AIProviderPreference, AISettingsResponse } from "@/app/api/settings/ai/route";
@@ -35,7 +37,7 @@ export function AISettings() {
 
   const load = useCallback(async () => {
     try {
-      const response = await fetch("/api/settings/ai", { cache: "no-store" });
+      const response = await apiFetch("/api/settings/ai", { cache: "no-store" });
       if (!response.ok) throw new Error("AI_SETTINGS_READ_FAILED");
       const data = (await response.json()) as AISettingsResponse;
       setSettings(data);
@@ -53,7 +55,7 @@ export function AISettings() {
 
   async function save(change: SettingsChange, success: string): Promise<boolean> {
     try {
-      const response = await fetch("/api/settings/ai", {
+      const response = await apiFetch("/api/settings/ai", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(change),
@@ -97,7 +99,7 @@ export function AISettings() {
     setTesting(true);
     setTestError(false);
     try {
-      const response = await fetch("/api/ai/status", { method: "POST", cache: "no-store" });
+      const response = await apiFetch("/api/ai/status", { method: "POST", cache: "no-store" });
       if (!response.ok) throw new Error("AI_HEALTH_CHECK_FAILED");
       setHealth((await response.json()) as Health);
     } catch {
@@ -283,7 +285,11 @@ export function AISettings() {
       </SettingsGroup>
       <p className={styles.note}>
         <ShieldCheck size={14} aria-hidden="true" />
-        <span>{tr(
+        <span>{IS_WEB ? tr(
+          "Vos clés restent dans ce navigateur, sur cet ordinateur, et ne sont jamais affichées en entier. Le texte du roman n'est envoyé au fournisseur choisi que lorsque vous faites appel à l'IA. Sur un ordinateur partagé, supprimez vos clés en partant.",
+          "Your keys stay in this browser, on this computer, and are never shown in full. Your novel's text is only sent to the chosen provider when you call on the AI. On a shared computer, remove your keys when you leave.",
+          "Ключи остаются в этом браузере и никогда не показываются целиком. Текст романа отправляется провайдеру только при обращении к ИИ. На общем компьютере удаляйте ключи, уходя.",
+        ) : tr(
           "Vos clés restent sur cet ordinateur et ne sont jamais affichées en entier. Le texte du roman n'est envoyé au fournisseur choisi que lorsque vous faites appel à l'IA.",
           "Your keys stay on this computer and are never shown in full. Your novel's text is only sent to the chosen provider when you call on the AI.",
           "Ключи остаются на этом компьютере и никогда не показываются целиком. Текст романа отправляется провайдеру только когда вы обращаетесь к ИИ.",

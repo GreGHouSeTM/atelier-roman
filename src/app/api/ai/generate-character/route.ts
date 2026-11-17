@@ -1,4 +1,3 @@
-import { NextResponse } from "next/server";
 import { aiErrorResponse, askAIJson, type AIBudget } from "@/lib/ai/provider";
 import { bibleContextChars, novelSystem } from "@/components/bible/aiPrompt";
 import { getCharacterFullName } from "@/lib/characters";
@@ -66,7 +65,7 @@ export async function POST(request: Request) {
   try {
     const body = (await request.json()) as GenerateCharacterRequest;
     const project = body.project;
-    if (!project) return NextResponse.json({ error: "AI_BAD_REQUEST", detail: "project required" }, { status: 400 });
+    if (!project) return Response.json({ error: "AI_BAD_REQUEST", detail: "project required" }, { status: 400 });
     const description = String(body.description || "").trim().slice(0, 2000);
     const cast = project.characters || [];
     const takenNames = cast.map((item) => getCharacterFullName(item) || item.name).filter(Boolean);
@@ -116,7 +115,7 @@ Write in ${language}. Return JSON only: {"character": {"firstName": string, "las
         return { character };
       },
     });
-    return NextResponse.json(result);
+    return Response.json(result);
   } catch (error) {
     return aiErrorResponse(error);
   }

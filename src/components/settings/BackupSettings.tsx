@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/AppLink";
 import { useCallback, useEffect, useState } from "react";
 import { Copy, Download, FileUp, HardDrive, History } from "lucide-react";
 import { useLocale } from "@/components/Providers";
@@ -15,6 +15,8 @@ import { formatDate, formatNumber, formatRelativeTime, localDateKey } from "@/li
 import type { BookProject } from "@/lib/types";
 import { exportProjects, forgetSetAside, keepCopyOnDisk, snapshotDate } from "@/components/library/library-data";
 import { SettingsBlock, SettingsGroup, SettingsRow, SettingsSection } from "./SettingsLayout";
+import { WebBackupFolder } from "./WebBackupFolder";
+import { IS_WEB } from "@/lib/platform";
 import styles from "./settings.module.css";
 
 type Persistence = "unknown" | "persisted" | "not-persisted" | "unsupported";
@@ -169,7 +171,9 @@ export function BackupSettings() {
       id="backup"
       icon={<HardDrive size={17} />}
       title={tr("Sauvegardes", "Backups", "Резервные копии")}
-      description={tr("Chaque roman est copié automatiquement sur votre disque, avec une version par jour pendant 30 jours.", "Every novel is copied automatically to your disk, with one version per day for 30 days.", "Каждый роман автоматически копируется на диск, по версии в день за 30 дней.")}
+      description={IS_WEB
+        ? tr("Vos romans sont gardés dans ce navigateur. Choisissez un dossier pour qu'ils y soient aussi copiés automatiquement, avec une version par jour pendant 30 jours.", "Your novels are kept in this browser. Choose a folder so they are also copied there automatically, with one version per day for 30 days.", "Романы хранятся в этом браузере. Выберите папку, чтобы они также автоматически копировались туда, по версии в день за 30 дней.")
+        : tr("Chaque roman est copié automatiquement sur votre disque, avec une version par jour pendant 30 jours.", "Every novel is copied automatically to your disk, with one version per day for 30 days.", "Каждый роман автоматически копируется на диск, по версии в день за 30 дней.")}
     >
       {listError && (
         <Banner tone="warning" actions={<button type="button" className="btn btn-sm btn-secondary" onClick={() => void refresh()}>{tr("Réessayer", "Retry", "Повторить")}</button>}>
@@ -177,7 +181,7 @@ export function BackupSettings() {
         </Banner>
       )}
       <SettingsGroup>
-        <SettingsRow
+        {IS_WEB ? <WebBackupFolder onChanged={() => void refresh()} /> : <SettingsRow
           label={tr("Dossier", "Folder", "Папка")}
           description={listing ? <span className={styles.mono}>{listing.directory}</span> : !listError ? <span className={`skeleton ${styles.skeletonPath}`} /> : undefined}
         >
@@ -186,7 +190,7 @@ export function BackupSettings() {
               <Copy size={14} aria-hidden="true" />{tr("Copier le chemin", "Copy path", "Скопировать путь")}
             </button>
           )}
-        </SettingsRow>
+        </SettingsRow>}
         <SettingsRow
           label={tr("Dernière copie", "Last copy", "Последняя копия")}
           description={status.state === "error"

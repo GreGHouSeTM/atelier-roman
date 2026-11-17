@@ -1,7 +1,7 @@
 "use client";
 
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import Link from "@/components/AppLink";
+import { useAppRouter } from "@/components/AppLink";
 import { Copy, Download, FolderOpen, MoreHorizontal, Trash2 } from "lucide-react";
 import { useLocale } from "@/components/Providers";
 import { Menu, ProgressBar } from "@/components/ui";
@@ -19,7 +19,7 @@ export type BookCardProps = {
 
 export function BookCard({ project, onDuplicate, onExport, onDelete }: BookCardProps) {
   const { tr, locale } = useLocale();
-  const router = useRouter();
+  const router = useAppRouter();
   const stats = projectStats(project);
   const href = `/projects/${project.id}`;
   const untitled = tr("Sans titre", "Untitled", "Без названия");

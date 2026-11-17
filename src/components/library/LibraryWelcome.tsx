@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/AppLink";
 import { FileUp, HardDriveDownload, Plus } from "lucide-react";
 import { useLocale } from "@/components/Providers";
 import styles from "./library.module.css";

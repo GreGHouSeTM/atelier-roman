@@ -16,6 +16,22 @@
 
 `START-WINDOWS.bat` fait la même chose dans une fenêtre visible : utile pour lire un message d'erreur.
 
+## Utiliser Atelier Roman sans rien installer (version web)
+
+Sur un ordinateur où vous ne pouvez rien installer (ordinateur professionnel sans droits administrateur), ouvrez simplement :
+
+**<https://greghousetm.github.io/atelier-roman/>**
+
+C'est la même application, entièrement dans le navigateur : aucun programme, aucun serveur. Différences avec la version Windows :
+
+- **Vos romans et vos clés restent dans le navigateur de cet ordinateur.** Rien n'est envoyé ailleurs, sauf le texte transmis à Gemini ou Groq quand vous faites appel à l'IA. Il n'y a pas de synchronisation entre ordinateurs : pour passer un roman d'un ordinateur à l'autre, utilisez **Réglages › Sauvegardes › Tout exporter**, puis **Restaurer depuis un fichier** sur l'autre ordinateur.
+- **Sauvegardes** : avec Chrome ou Edge, choisissez une fois un dossier dans **Réglages › Sauvegardes** (par exemple dans Documents) ; chaque roman y est copié automatiquement, avec une version par jour. Après un redémarrage du navigateur, un clic sur « Autoriser » suffit pour reprendre les copies. Avec un autre navigateur, exportez régulièrement vos romans.
+- **Pas de mise à jour à faire** : la page en ligne est toujours la dernière version.
+- Le pare-feu de certaines entreprises bloque Google ou Groq : dans ce cas l'assistant ne peut pas répondre ; « Tester la connexion » le montre tout de suite.
+- Sur un ordinateur partagé, supprimez vos clés dans les Réglages en partant.
+
+**Mise en ligne (une seule fois, par le propriétaire du dépôt)** : sur GitHub, **Settings › General › Danger Zone › Change visibility → Public** (GitHub Pages est gratuit pour un dépôt public ; le dépôt ne contient aucun roman ni aucune clé), puis **Settings › Pages › Build and deployment › Source : GitHub Actions**. Ensuite, chaque modification fusionnée sur `main` met la version web à jour automatiquement en quelques minutes (workflow `.github/workflows/pages.yml`).
+
 ## Activer l'assistant (clé d'IA gratuite)
 
 Dans l'application : **Réglages › Intelligence artificielle**. Il n'y a aucun fichier à modifier.
@@ -94,7 +110,10 @@ npm run start      # serveur de production (après build)
 npm run app        # build puis start, comme le lanceur Windows
 npm run typecheck  # vérification TypeScript
 npm run test:e2e   # tests de bout en bout (Playwright, IA simulée)
+npm run build:web  # version web : site statique dans out/ (BASE_PATH=/chemin pour un autre préfixe)
 ```
+
+- Version web : `NEXT_PUBLIC_AI_PROVIDER=mock npm run build:web` puis `npx playwright test -c playwright.web.config.ts` (le site est servi par `tests/tools/serve-web.mjs` comme sur GitHub Pages). Dans cette version, les routes de `src/app/api` s'exécutent dans le navigateur via `src/lib/web/router.ts` ; les clés sont dans le `localStorage`, les sauvegardes dans un dossier choisi (File System Access API), et les pages d'un roman sont servies sous `/projects/_/…?p=<id>` (voir `src/lib/routes.ts`).
 
 - `AI_PROVIDER=mock` lance l'application en mode démonstration : l'IA répond avec des exemples, sans clé ni réseau. Les tests l'utilisent.
 - `E2E_PROD=1 npm run test:e2e` teste la version de production (lancez `npm run build` avant). L'intégration continue (`.github/workflows/ci.yml`) fait : typecheck, build, puis tests sur la version de production.

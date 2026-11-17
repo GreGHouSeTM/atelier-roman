@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/AppLink";
 import { useMemo, useState } from "react";
 import { ChevronRight, FileText, ListTree, Plus, Search } from "lucide-react";
 import { useLocale } from "@/components/Providers";

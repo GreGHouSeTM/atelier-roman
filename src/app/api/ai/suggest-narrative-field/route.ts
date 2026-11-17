@@ -1,4 +1,3 @@
-import { NextResponse } from "next/server";
 import { aiErrorResponse, askAIJson, type AIBudget } from "@/lib/ai/provider";
 import { bookRules, buildNovelContext } from "@/lib/ai/context";
 import type { BookProject, Locale } from "@/lib/types";
@@ -48,12 +47,12 @@ export async function POST(request: Request) {
     const entity = body.entity === "scene" ? "scene" : "chapter";
     const fields: Record<string, string> = entity === "chapter" ? CHAPTER_FIELDS : SCENE_FIELDS;
     const fieldKey = body.fieldKey || "";
-    if (!project || !fields[fieldKey]) return NextResponse.json({ error: "AI_BAD_REQUEST", detail: "project and a valid field are required" }, { status: 400 });
+    if (!project || !fields[fieldKey]) return Response.json({ error: "AI_BAD_REQUEST", detail: "project and a valid field are required" }, { status: 400 });
 
     const chapter = (project.chapters || []).find((item) => item.id === body.chapterId);
-    if (!chapter) return NextResponse.json({ error: "AI_BAD_REQUEST", detail: "unknown chapter" }, { status: 400 });
+    if (!chapter) return Response.json({ error: "AI_BAD_REQUEST", detail: "unknown chapter" }, { status: 400 });
     const scene = entity === "scene" ? chapter.scenes.find((item) => item.id === body.sceneId) : undefined;
-    if (entity === "scene" && !scene) return NextResponse.json({ error: "AI_BAD_REQUEST", detail: "unknown scene" }, { status: 400 });
+    if (entity === "scene" && !scene) return Response.json({ error: "AI_BAD_REQUEST", detail: "unknown scene" }, { status: 400 });
 
     const current = String((entity === "scene" ? scene?.[fieldKey as keyof typeof scene] : chapter[fieldKey as keyof typeof chapter]) ?? "").trim();
     const where = entity === "scene"
@@ -87,7 +86,7 @@ ${buildNovelContext(project, { focusSceneId: scene?.id || chapter.scenes[0]?.id,
         return { value: clean.slice(0, 3000) };
       },
     });
-    return NextResponse.json(result);
+    return Response.json(result);
   } catch (error) {
     return aiErrorResponse(error);
   }

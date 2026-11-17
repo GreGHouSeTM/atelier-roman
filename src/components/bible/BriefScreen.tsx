@@ -1,7 +1,7 @@
 "use client";
 
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import Link from "@/components/AppLink";
+import { useAppRouter } from "@/components/AppLink";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronRight, UserRound } from "lucide-react";
 import { useLocale } from "@/components/Providers";
@@ -42,7 +42,7 @@ const SECTION_FIELDS: Record<SectionId, Array<keyof BookProject>> = {
 export function BriefScreen() {
   const { tr, locale } = useLocale();
   const { project, patch, update } = useProject();
-  const router = useRouter();
+  const router = useAppRouter();
   const labels = briefLabels(tr);
   const latest = useRef(project);
   latest.current = project;

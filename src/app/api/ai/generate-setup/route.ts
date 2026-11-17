@@ -1,4 +1,3 @@
-import { NextResponse } from "next/server";
 import { aiErrorResponse, askAIJson, type AIBudget } from "@/lib/ai/provider";
 import { bibleContextChars, clipText, novelSystem, storyChain, withoutStoryTexts } from "@/components/bible/aiPrompt";
 import { BRIEF_AI_FIELDS, BRIEF_FIELD_GUIDE, cleanNumber, cleanText, type BriefAIField } from "@/components/bible/schema";
@@ -85,10 +84,10 @@ export async function POST(request: Request) {
     const project = body.project;
     const idea = String(body.idea || "").trim();
     const instruction = String(body.instruction || "").trim().slice(0, 1000);
-    if (!project && !idea) return NextResponse.json({ error: "AI_BAD_REQUEST", detail: "idea or project required" }, { status: 400 });
+    if (!project && !idea) return Response.json({ error: "AI_BAD_REQUEST", detail: "idea or project required" }, { status: 400 });
 
     const fields = pickFields(body.fields);
-    if (!fields.length) return NextResponse.json({ values: {} });
+    if (!fields.length) return Response.json({ values: {} });
     const storyLanguage = String(project?.storyLanguage || body.storyLanguage || "Français");
     const shape = `{"values": {${fields.map((key) => `"${key}": string`).join(", ")}}${project ? "" : `, "protagonist": {"firstName": string, "lastName": string, "age": string, "profession": string, "role": string}`}}`;
     const guide = fields.map((key) => `- ${key}: ${BRIEF_FIELD_GUIDE[key]}`).join("\n");
@@ -138,7 +137,7 @@ Write every value in ${storyLanguage}. Return JSON only, with exactly this shape
         return { values, protagonist: project ? undefined : cleanProtagonist(raw.protagonist) };
       },
     });
-    return NextResponse.json(result);
+    return Response.json(result);
   } catch (error) {
     return aiErrorResponse(error);
   }

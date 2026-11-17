@@ -1,4 +1,3 @@
-import { NextResponse } from "next/server";
 import { aiErrorResponse, askAIJson, type AIBudget } from "@/lib/ai/provider";
 import { bookRules, buildNovelContext } from "@/lib/ai/context";
 import type { BookProject, Locale } from "@/lib/types";
@@ -75,7 +74,7 @@ export async function POST(request: Request) {
   try {
     const body = (await request.json()) as RequestBody;
     const project = body.project;
-    if (!project) return NextResponse.json({ error: "AI_BAD_REQUEST", detail: "project is required" }, { status: 400 });
+    if (!project) return Response.json({ error: "AI_BAD_REQUEST", detail: "project is required" }, { status: 400 });
 
     const locale: Locale = body.locale === "en" || body.locale === "ru" ? body.locale : "fr";
     const startNumber = Math.max(1, Math.floor(body.startNumber || 1));
@@ -169,7 +168,7 @@ ${buildNovelContext(project, { includeFocusText: false, maxChars: Math.min(budge
         };
       },
     });
-    return NextResponse.json(result);
+    return Response.json(result);
   } catch (error) {
     return aiErrorResponse(error);
   }

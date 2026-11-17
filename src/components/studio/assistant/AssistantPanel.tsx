@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/AppLink";
 import { forwardRef, memo, useEffect, useMemo, useRef } from "react";
 import { ArrowUp, CheckCheck, CircleAlert, Copy, FileText, Quote, RotateCcw, Sparkles, Square, X } from "lucide-react";
 import { useLocale } from "@/components/Providers";

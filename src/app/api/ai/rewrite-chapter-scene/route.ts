@@ -1,4 +1,3 @@
-import { NextResponse } from "next/server";
 import { aiBudget, aiErrorResponse, askAI, type AIBudget } from "@/lib/ai/provider";
 import { bookRules, buildNovelContext } from "@/lib/ai/context";
 import { findScene } from "@/lib/text";
@@ -78,7 +77,7 @@ export async function POST(request: Request) {
     const body = (await request.json()) as RewriteSceneRequest;
     const project = body.project;
     const found = project ? findScene(project, body.sceneId) : null;
-    if (!project || !found || !found.scene.text?.trim()) return NextResponse.json({ error: "AI_BAD_REQUEST", detail: "scene not written" }, { status: 400 });
+    if (!project || !found || !found.scene.text?.trim()) return Response.json({ error: "AI_BAD_REQUEST", detail: "scene not written" }, { status: 400 });
     const { scene, chapter } = found;
 
     const limit = partChars(aiBudget());
@@ -86,7 +85,7 @@ export async function POST(request: Request) {
       ? { start: Math.max(0, body.range.start), end: Math.min(scene.text.length, body.range.end) }
       : null;
     // Too long for one request: the browser sends the parts one after the other and shows the progress.
-    if (!range && scene.text.length > limit) return NextResponse.json({ parts: planParts(scene.text, limit) });
+    if (!range && scene.text.length > limit) return Response.json({ parts: planParts(scene.text, limit) });
     const source = range ? scene.text.slice(range.start, range.end) : scene.text;
     const partial = Boolean(range) && source.length < scene.text.length;
 
@@ -126,8 +125,8 @@ Rules:
       mock: () => mockScene(source),
     });
     const text = cleanProse(answer.replace(/^```[a-z]*\n?|```\s*$/gi, ""), 120_000);
-    if (!text) return NextResponse.json({ error: "AI_EMPTY_RESPONSE" }, { status: 502 });
-    return NextResponse.json({ text });
+    if (!text) return Response.json({ error: "AI_EMPTY_RESPONSE" }, { status: 502 });
+    return Response.json({ text });
   } catch (error) {
     return aiErrorResponse(error);
   }

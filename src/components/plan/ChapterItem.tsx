@@ -1,8 +1,8 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/AppLink";
 import { memo, useEffect, useMemo, useRef } from "react";
-import { useRouter } from "next/navigation";
+import { useAppRouter } from "@/components/AppLink";
 import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { ArrowDown, ArrowUp, ChevronRight, Copy, GripVertical, Lock, LockOpen, MoreHorizontal, Plus, Sparkles, Trash2, Wand2 } from "lucide-react";
@@ -20,7 +20,7 @@ import styles from "@/components/plan/Plan.module.css";
 export const ChapterItem = memo(function ChapterItem({ chapter }: { chapter: Chapter }) {
   const { tr, locale } = useLocale();
   const plan = usePlan();
-  const router = useRouter();
+  const router = useAppRouter();
   const titleRef = useRef<HTMLInputElement>(null);
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging, isOver, active } = useSortable({
     id: `c:${chapter.id}`,

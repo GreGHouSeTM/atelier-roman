@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/AppLink";
 import { cloneElement, isValidElement, useId } from "react";
 import { ArrowLeft, LoaderCircle, Sparkles } from "lucide-react";
 

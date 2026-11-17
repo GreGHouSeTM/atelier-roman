@@ -1,17 +1,17 @@
-"use client";
+import { Suspense } from "react";
+import { IS_WEB } from "@/lib/platform";
+import { WEB_PROJECT_SLUG } from "@/lib/routes";
+import { ProjectLayoutClient } from "./ProjectLayoutClient";
 
-import { useParams } from "next/navigation";
-import { AppShell } from "@/components/AppShell";
-import { ProjectContent, ProjectProvider } from "@/components/project/ProjectProvider";
+/** The web version (a static site) pre-renders one set of novel pages, under /projects/_/. */
+export async function generateStaticParams() {
+  return IS_WEB ? [{ id: WEB_PROJECT_SLUG }] : [];
+}
 
-/** Every screen of a novel shares one live copy of the project and the same sidebar. */
 export default function ProjectLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  const params = useParams<{ id: string }>();
   return (
-    <ProjectProvider projectId={params.id} key={params.id}>
-      <AppShell>
-        <ProjectContent>{children}</ProjectContent>
-      </AppShell>
-    </ProjectProvider>
+    <Suspense>
+      <ProjectLayoutClient>{children}</ProjectLayoutClient>
+    </Suspense>
   );
 }

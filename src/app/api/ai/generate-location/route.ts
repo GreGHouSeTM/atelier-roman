@@ -1,4 +1,3 @@
-import { NextResponse } from "next/server";
 import { aiErrorResponse, askAIJson, type AIBudget } from "@/lib/ai/provider";
 import { bibleContextChars, novelSystem } from "@/components/bible/aiPrompt";
 import { LOCATION_FIELD_GUIDE, LOCATION_TEXT_FIELDS, cleanText, type LocationTextField } from "@/components/bible/schema";
@@ -47,7 +46,7 @@ export async function POST(request: Request) {
   try {
     const body = (await request.json()) as GenerateLocationRequest;
     const project = body.project;
-    if (!project) return NextResponse.json({ error: "AI_BAD_REQUEST", detail: "project required" }, { status: 400 });
+    if (!project) return Response.json({ error: "AI_BAD_REQUEST", detail: "project required" }, { status: 400 });
     const description = String(body.description || "").trim().slice(0, 2000);
     const existing = (project.locations || []).map((item) => item.name).filter(Boolean);
     const taken = new Set(existing.map(comparable));
@@ -87,7 +86,7 @@ Write in ${language}. Return JSON only: {"location": {${LOCATION_TEXT_FIELDS.map
         return { location };
       },
     });
-    return NextResponse.json(result);
+    return Response.json(result);
   } catch (error) {
     return aiErrorResponse(error);
   }

@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/AppLink";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { BookX } from "lucide-react";
 import { useLocale } from "@/components/Providers";

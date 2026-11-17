@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/AppLink";
 import { useState } from "react";
 import { Lock, PenLine } from "lucide-react";
 import { useLocale } from "@/components/Providers";

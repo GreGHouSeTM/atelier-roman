@@ -1,4 +1,3 @@
-import { NextResponse } from "next/server";
 import { aiErrorResponse, askAIJson, type AIBudget } from "@/lib/ai/provider";
 import { bookRules, buildNovelContext } from "@/lib/ai/context";
 import type { BookProject } from "@/lib/types";
@@ -31,7 +30,7 @@ const MOCK: PublishBlurbResponse = {
 export async function POST(request: Request) {
   try {
     const body = (await request.json()) as Partial<PublishBlurbRequest>;
-    if (!body.project || typeof body.project !== "object") return NextResponse.json({ error: "AI_BAD_REQUEST" }, { status: 400 });
+    if (!body.project || typeof body.project !== "object") return Response.json({ error: "AI_BAD_REQUEST" }, { status: 400 });
     const project = body.project;
     const language = project.storyLanguage || "Français";
     const instruction = (body.instruction || "").trim().slice(0, 500);
@@ -70,7 +69,7 @@ Return JSON only: {"description": string, "keywords": string[]}`;
         return { description: description.slice(0, 4000), keywords };
       },
     });
-    return NextResponse.json(result);
+    return Response.json(result);
   } catch (error) {
     return aiErrorResponse(error);
   }
