@@ -12,7 +12,7 @@ import path from "node:path";
  * ATELIER_ENV_FILE overrides the path (used by the end-to-end tests so they never touch a real .env.local).
  */
 
-export const EDITABLE_KEYS = ["GEMINI_API_KEY", "GROQ_API_KEY", "GEMINI_MODEL", "GROQ_MODEL", "AI_PROVIDER"] as const;
+export const EDITABLE_KEYS = ["GEMINI_API_KEY", "GROQ_API_KEY", "GEMINI_MODEL", "GROQ_MODEL", "AI_PROVIDER", "AI_BUDGET"] as const;
 export type EditableKey = (typeof EDITABLE_KEYS)[number];
 
 /** `undefined` leaves the variable alone, `null` removes it, a string sets it. */
