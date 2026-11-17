@@ -44,6 +44,7 @@ ${buildNovelContext(project, { focusSceneId: chapter.scenes[0]?.id, includeFocus
     const result = await askAIJson<{ scenes: SceneIdea[] }>(prompt, {
       system,
       signal: request.signal,
+      writing: project?.writingRules,
       temperature: 0.85,
       mock: () => ({
         scenes: [

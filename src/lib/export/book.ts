@@ -3,7 +3,7 @@ import type { BookProject, PublicationSettings } from "@/lib/types";
 import { bookWords, languageTag, type BookWords } from "./language";
 import { joinWithBreaks, parseText, type Block } from "./markup";
 import { isbnDisplay, normalizeIsbn } from "./metadata";
-import { smartTypography } from "./typography";
+import { smartTypography, type TypographyOptions } from "./typography";
 
 /**
  * collectBook: the finished book as every exporter sees it — ordered, cleaned, typographically
@@ -158,12 +158,12 @@ function freeDraftParts(text: string): Array<{ title: string; body: string }> {
 const PARSE_CACHE = new Map<string, Block[]>();
 const PARSE_CACHE_LIMIT = 4000;
 
-function cachedParse(text: string, lang: string, typography: boolean): Block[] {
+function cachedParse(text: string, lang: string, typography: boolean, typo: TypographyOptions = {}): Block[] {
   if (!text.trim()) return [];
-  const key = `${lang}\u0000${typography ? 1 : 0}\u0000${text}`;
+  const key = `${lang}\u0000${typography ? 1 : 0}${typo.dashes === false ? "d" : ""}${typo.ellipsis === false ? "e" : ""}\u0000${text}`;
   const hit = PARSE_CACHE.get(key);
   if (hit) return hit;
-  const blocks = parseText(text, { lang, typography });
+  const blocks = parseText(text, { lang, typography, typographyOptions: typo });
   if (PARSE_CACHE.size >= PARSE_CACHE_LIMIT) PARSE_CACHE.delete(PARSE_CACHE.keys().next().value as string);
   PARSE_CACHE.set(key, blocks);
   return blocks;
@@ -179,7 +179,9 @@ export function collectBook(project: BookProject, options: CollectOptions = {}):
   const settings = publicationDefaults(publication);
   const lang = languageTag(project.storyLanguage);
   const words = bookWords(lang);
-  const parse = (text: string | undefined) => cachedParse(text || "", lang, settings.typography);
+  // The author's writing rules also hold at export: no em dash or ellipsis character is added if they avoid them.
+  const typo: TypographyOptions = { dashes: !project.writingRules?.avoidEmDash, ellipsis: !project.writingRules?.avoidEllipsisChar };
+  const parse = (text: string | undefined) => cachedParse(text || "", lang, settings.typography, typo);
 
   const author = (publication.author || "").trim();
   const year = (publication.publicationYear || "").trim() || String((options.now || new Date()).getFullYear());
@@ -193,7 +195,7 @@ export function collectBook(project: BookProject, options: CollectOptions = {}):
     isbn,
     isbnDisplay: isbn ? isbnDisplay(publication.isbn || "", isbn) : "",
     identifier: isbn ? `urn:isbn:${isbn}` : `urn:uuid:${bookUuid(project.id)}`,
-    description: settings.typography ? smartTypography((publication.description || "").trim(), lang) : (publication.description || "").trim(),
+    description: settings.typography ? smartTypography((publication.description || "").trim(), lang, typo) : (publication.description || "").trim(),
     keywords: splitKeywords(publication.keywords),
     rights: (publication.rights || "").trim() || defaultRights(year, author, words),
   };
@@ -218,8 +220,8 @@ export function collectBook(project: BookProject, options: CollectOptions = {}):
         id: `draft-${index + 1}`,
         number: sectionNumber,
         eyebrow: head.eyebrow,
-        title: smartTitle(head.title, lang, settings.typography),
-        navLabel: smartTitle(head.navLabel, lang, settings.typography),
+        title: smartTitle(head.title, lang, settings.typography, typo),
+        navLabel: smartTitle(head.navLabel, lang, settings.typography, typo),
         blocks,
         words: countWords(part.body),
         source: { kind: "free-draft" },
@@ -248,8 +250,8 @@ export function collectBook(project: BookProject, options: CollectOptions = {}):
       id: `chapter-${number}`,
       number,
       eyebrow: head.eyebrow,
-      title: smartTitle(head.title, lang, settings.typography),
-      navLabel: smartTitle(head.navLabel, lang, settings.typography),
+      title: smartTitle(head.title, lang, settings.typography, typo),
+      navLabel: smartTitle(head.navLabel, lang, settings.typography, typo),
       blocks,
       words: chapterWords,
       source: { kind: "chapter", chapterId: chapter.id },
@@ -274,9 +276,9 @@ export function collectBook(project: BookProject, options: CollectOptions = {}):
     words,
     meta: {
       ...meta,
-      title: smartTitle(meta.title, lang, settings.typography),
-      subtitle: smartTitle(meta.subtitle, lang, settings.typography),
-      rights: smartTitle(meta.rights, lang, settings.typography),
+      title: smartTitle(meta.title, lang, settings.typography, typo),
+      subtitle: smartTitle(meta.subtitle, lang, settings.typography, typo),
+      rights: smartTitle(meta.rights, lang, settings.typography, typo),
     },
     theme: settings.theme,
     chapterHeading: settings.chapterHeading,
@@ -285,7 +287,7 @@ export function collectBook(project: BookProject, options: CollectOptions = {}):
     front: {
       dedication: parse(publication.dedication),
       epigraph: parse(publication.epigraph),
-      epigraphSource: smartTitle((publication.epigraphSource || "").trim(), lang, settings.typography),
+      epigraphSource: smartTitle((publication.epigraphSource || "").trim(), lang, settings.typography, typo),
     },
     sections,
     back: { acknowledgements: parse(publication.acknowledgements), aboutAuthor: parse(publication.aboutAuthor) },
@@ -298,9 +300,9 @@ export function collectBook(project: BookProject, options: CollectOptions = {}):
 }
 
 /** Typographic polish for one-line strings (titles, labels). */
-function smartTitle(value: string, lang: string, typography: boolean): string {
+function smartTitle(value: string, lang: string, typography: boolean, typo: TypographyOptions = {}): string {
   if (!value || !typography) return value;
-  const blocks = parseText(value, { lang, typography: true });
+  const blocks = parseText(value, { lang, typography: true, typographyOptions: typo });
   const first = blocks[0];
   if (!first || first.type !== "paragraph") return value;
   return first.inlines.map((inline) => ("br" in inline ? " " : inline.text)).join("");

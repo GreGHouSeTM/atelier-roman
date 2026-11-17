@@ -121,6 +121,7 @@ Rules:
 
     const answer = await askAI(prompt, {
       signal: request.signal,
+      writing: project?.writingRules,
       temperature: body.intensity === "light" ? 0.5 : 0.75,
       mock: () => mockScene(source),
     });

@@ -82,6 +82,7 @@ Write in ${project.storyLanguage || "Français"}. Answer with JSON only: {"value
     const result = await askAIJson<SuggestEntityFieldResponse>(prompt, {
       system,
       signal: request.signal,
+      writing: project?.writingRules,
       temperature: 0.85,
       mock: () => ({ value: MOCK[`${entity}.${fieldKey}`] || "" }),
       validate: (value) => {

@@ -101,6 +101,7 @@ Write in ${language}. Return JSON only: {"character": {"firstName": string, "las
     const result = await askAIJson<GenerateCharacterResponse>(prompt, {
       system,
       signal: request.signal,
+      writing: project?.writingRules,
       temperature: 0.9,
       mock: () => {
         const free = MOCK_CAST.find((item) => !taken.has(comparable(`${item.firstName} ${item.lastName}`)));

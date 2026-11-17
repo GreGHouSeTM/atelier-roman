@@ -758,6 +758,7 @@ export function Studio() {
                 highlights={highlights}
                 textSize={textSize}
                 frenchHelpers={frenchBook && frenchHelpers}
+                avoid={{ dashes: project.writingRules?.avoidEmDash, ellipsis: project.writingRules?.avoidEllipsisChar }}
                 placeholder={doc.kind === "scene" ? tr("La scène commence ici…", "The scene begins here…", "Сцена начинается здесь…") : tr("Écrivez librement…", "Write freely…", "Пишите свободно…")}
                 label={tr("Texte du manuscrit", "Manuscript text", "Текст рукописи")}
                 lang={bookLanguageCode(project.storyLanguage)}

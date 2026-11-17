@@ -2,6 +2,8 @@ import { promises as fs, readFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { GoogleGenAI } from "@google/genai";
+import { createProseFilter } from "@/lib/writing-rules";
+import type { WritingRules } from "@/lib/types";
 import { NextResponse } from "next/server";
 
 /**
@@ -65,6 +67,11 @@ export type AIOptions = {
   signal?: AbortSignal;
   /** Text returned when AI_PROVIDER=mock. */
   mock?: string | (() => string);
+  /**
+   * The author's writing rules (`project.writingRules`): the characters they forbid are removed from
+   * the answer as it streams. Pass it on every route that returns prose.
+   */
+  writing?: WritingRules;
 };
 
 export type AIJsonOptions<T> = Omit<AIOptions, "mock"> & {
@@ -623,6 +630,21 @@ async function* generate(build: RequestBuilder, options: AIOptions): AsyncGenera
   throw lastError;
 }
 
+/** Applies the author's writing rules to a stream of answer chunks. */
+async function* filtered(stream: AsyncGenerator<string>, rules: WritingRules | undefined): AsyncGenerator<string> {
+  if (!rules) {
+    yield* stream;
+    return;
+  }
+  const filter = createProseFilter(rules);
+  for await (const chunk of stream) {
+    const out = filter(chunk);
+    if (out) yield out;
+  }
+  const rest = filter("");
+  if (rest) yield rest;
+}
+
 function builder(input: AIPrompt, options: AIOptions, json: boolean): RequestBuilder {
   return (budget) => {
     const resolved = typeof input === "function" ? input(budget) : input;
@@ -639,7 +661,7 @@ function builder(input: AIPrompt, options: AIOptions, json: boolean): RequestBui
 /** Complete text answer. `input` is a prompt, a conversation, or a function of the provider's budget. */
 export async function askAI(input: AIPrompt, options: AIOptions = {}): Promise<string> {
   let text = "";
-  for await (const chunk of generate(builder(input, options, false), options)) text += chunk;
+  for await (const chunk of filtered(generate(builder(input, options, false), options), options.writing)) text += chunk;
   text = text.trim();
   if (!text) throw new AIProviderError("Auto", 502, "EMPTY_AI_RESPONSE");
   return text;
@@ -647,7 +669,7 @@ export async function askAI(input: AIPrompt, options: AIOptions = {}): Promise<s
 
 /** Text answer delivered progressively (chat, long prose). */
 export function streamAI(input: AIPrompt, options: AIOptions = {}): AsyncGenerator<string> {
-  return generate(builder(input, options, false), options);
+  return filtered(generate(builder(input, options, false), options), options.writing);
 }
 
 /**
@@ -776,7 +798,7 @@ export async function askAIJson<T>(input: AIPrompt, options: AIJsonOptions<T> = 
   let lastError: unknown;
   for (let round = 0; round < 2; round += 1) {
     let raw = "";
-    for await (const chunk of generate(builder(input, rest, true), rest)) raw += chunk;
+    for await (const chunk of filtered(generate(builder(input, rest, true), rest), rest.writing)) raw += chunk;
     if (!raw.trim()) {
       lastError = new AIProviderError("Auto", 502, "EMPTY_AI_RESPONSE");
       continue;

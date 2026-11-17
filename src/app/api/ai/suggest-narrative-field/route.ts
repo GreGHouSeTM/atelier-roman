@@ -77,6 +77,7 @@ ${buildNovelContext(project, { focusSceneId: scene?.id || chapter.scenes[0]?.id,
     const result = await askAIJson<{ value: string }>(prompt, {
       system,
       signal: request.signal,
+      writing: project?.writingRules,
       temperature: 0.8,
       mock: () => ({ value: MOCK[`${entity}.${fieldKey}`] || "" }),
       validate: (value) => {

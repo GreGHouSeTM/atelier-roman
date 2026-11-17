@@ -26,6 +26,8 @@ type EditorProps = {
   highlights: Highlight[];
   textSize: TextSize;
   frenchHelpers: boolean;
+  /** Typing helpers never produce what the author asked the AI to avoid (em dash, ellipsis character). */
+  avoid?: { dashes?: boolean; ellipsis?: boolean };
   placeholder: string;
   label: string;
   /** Language of the book (spell checking). */
@@ -44,7 +46,7 @@ type EditorProps = {
  * The mirror sizes the box, so the textarea always grows with the text and never scrolls itself.
  */
 export const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(
-  { text, highlights, textSize, frenchHelpers, placeholder, label, lang, scroller, onChangeText, onSelectionChange, onKeyDown, children },
+  { text, highlights, textSize, frenchHelpers, avoid, placeholder, label, lang, scroller, onChangeText, onSelectionChange, onKeyDown, children },
   forwarded,
 ) {
   const boxRef = useRef<HTMLDivElement>(null);
@@ -121,7 +123,7 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(
     if (!frenchHelpers || native.isComposing || native.inputType !== "insertText" || !native.data) return;
     const caret = element.selectionStart;
     if (caret !== element.selectionEnd) return;
-    const fix = frenchTypography(value, caret, native.data);
+    const fix = frenchTypography(value, caret, native.data, avoid);
     if (!fix) return;
     // Applied as its own edit, right after the keystroke has been rendered, so that one undo restores exactly what was typed.
     queueMicrotask(() => {

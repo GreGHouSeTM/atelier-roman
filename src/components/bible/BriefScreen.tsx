@@ -11,6 +11,7 @@ import { Avatar } from "@/components/bible/Avatar";
 import { Disclosure } from "@/components/bible/Disclosure";
 import { FillEmptyDialog } from "@/components/bible/FillEmptyDialog";
 import { SuggestField, type SuggestAction } from "@/components/bible/SuggestField";
+import { WritingRulesEditor } from "@/components/bible/WritingRulesEditor";
 import { BOOK_LANGUAGES, briefLabels } from "@/components/bible/briefFields";
 import { emptyCharacter } from "@/components/bible/entities";
 import { BRIEF_AI_FIELDS, type BriefAIField } from "@/components/bible/schema";
@@ -240,6 +241,7 @@ export function BriefScreen() {
               {languages.map((language) => <option key={language} value={language}>{language}</option>)}
             </select>
           </Field>
+          <WritingRulesEditor />
         </Disclosure>
 
         <Disclosure

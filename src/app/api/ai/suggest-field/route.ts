@@ -90,6 +90,7 @@ Write in ${language}. Answer with JSON only: {"value": "..."}`;
     const result = await askAIJson<SuggestFieldResponse>(prompt, {
       system,
       signal: request.signal,
+      writing: project?.writingRules,
       temperature: mode === "tighten" ? 0.4 : 0.8,
       mock: () => {
         if (fieldKey === "synopsis") return { value: mode === "tighten" ? MOCK_TIGHT_SYNOPSIS : MOCK_SYNOPSIS };

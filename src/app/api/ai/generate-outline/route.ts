@@ -128,6 +128,7 @@ ${buildNovelContext(project, { includeFocusText: false, maxChars: Math.min(budge
     const result = await askAIJson<OutlineBatch>(prompt, {
       system,
       signal: request.signal,
+      writing: project?.writingRules,
       temperature: 0.8,
       mock: () => mockBatch(startNumber, count, scenesPerChapter, defaultTarget),
       validate: (value) => {

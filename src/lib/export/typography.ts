@@ -97,19 +97,28 @@ function tightGuillemets(text: string): string {
  * Polishes one paragraph (or any run of text; line breaks are kept).
  * `lang` is the BCP 47 code of the book ("fr", "en", "ru"…).
  */
-export function smartTypography(input: string, lang: string): string {
+export type TypographyOptions = {
+  /** Turn hyphens into em dashes (dialogue, incises). Off when the author avoids em dashes. Default true. */
+  dashes?: boolean;
+  /** Turn "..." into the ellipsis character. Off when the author avoids it. Default true. */
+  ellipsis?: boolean;
+};
+
+export function smartTypography(input: string, lang: string, options: TypographyOptions = {}): string {
   if (!input) return input;
   const base = lang.toLowerCase().split("-")[0];
   const style = quoteStyle(lang);
   let text = input;
 
   // Ellipsis.
-  text = text.replace(/\.{3,}/g, "…");
-  // Dialogue: a line opening with a hyphen or en dash becomes an em dash.
-  text = text.replace(/(^|\n)([ \t]*)[-–][ \t]+/g, "$1$2— ");
-  // Double hyphen, and a hyphen standing alone between spaces, become an em dash.
-  text = text.replace(/-{2,3}/g, "—");
-  text = text.replace(/(\S)[ \t]+-[ \t]+(?=\S)/g, "$1 — ");
+  if (options.ellipsis !== false) text = text.replace(/\.{3,}/g, "…");
+  if (options.dashes !== false) {
+    // Dialogue: a line opening with a hyphen or en dash becomes an em dash.
+    text = text.replace(/(^|\n)([ \t]*)[-–][ \t]+/g, "$1$2— ");
+    // Double hyphen, and a hyphen standing alone between spaces, become an em dash.
+    text = text.replace(/-{2,3}/g, "—");
+    text = text.replace(/(\S)[ \t]+-[ \t]+(?=\S)/g, "$1 — ");
+  }
 
   text = convertApostrophes(text, base);
   text = convertDoubleQuotes(text, style);

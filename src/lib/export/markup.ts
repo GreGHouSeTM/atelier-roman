@@ -1,4 +1,4 @@
-import { smartTypography } from "./typography";
+import { smartTypography, type TypographyOptions } from "./typography";
 
 /**
  * The author's plain text → a small document model shared by every output format
@@ -13,7 +13,7 @@ import { smartTypography } from "./typography";
 export type Inline = { text: string; em?: boolean; strong?: boolean } | { br: true };
 export type Block = { type: "paragraph"; inlines: Inline[] } | { type: "break" };
 
-export type ParseOptions = { lang: string; typography: boolean };
+export type ParseOptions = { lang: string; typography: boolean; typographyOptions?: TypographyOptions };
 
 const SCENE_BREAK = /^[ \t]*(?:\*[ \t]*\*[ \t]*\*[ \t*]*|-{3,}|#{3,}|⁂|~{3,}|_{3,})[ \t]*$/;
 
@@ -132,7 +132,7 @@ export function parseText(value: string | undefined | null, options: ParseOption
       continue;
     }
     let text = group.join("\n");
-    if (options.typography) text = smartTypography(text, options.lang);
+    if (options.typography) text = smartTypography(text, options.lang, options.typographyOptions);
     const inlines = parseInlines(text);
     if (!inlineText(inlines).trim()) continue;
     blocks.push({ type: "paragraph", inlines });

@@ -89,6 +89,7 @@ Return JSON: {"replacements": [{"annotationId": string, "replacement": string, "
 
     const result = await askAIJson<PassageFixResponse>(prompt, {
       signal: request.signal,
+      writing: project?.writingRules,
       temperature: 0.6,
       mock: () => ({
         replacements: targets.map((target) => ({ annotationId: target.annotationId, replacement: mockRewrite(target.passage), rationale: "Passage repris selon votre note." })),

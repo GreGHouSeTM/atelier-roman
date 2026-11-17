@@ -303,6 +303,23 @@ export type CoherenceReport = {
   sceneCount?: number;
 };
 
+/**
+ * How the AI must write, so that its text stays close to the author's own hand.
+ * Each "avoid" rule is both given to the AI and enforced on everything it returns.
+ */
+export type WritingRules = {
+  /** No em dash or en dash (— –): typical of machine-written prose. Dialogue lines then open with a hyphen. */
+  avoidEmDash?: boolean;
+  /** No asterisks (* or **) for emphasis. */
+  avoidAsterisk?: boolean;
+  /** Three plain dots instead of the single ellipsis character (…). */
+  avoidEllipsisChar?: boolean;
+  /** No semicolons (;): replaced by a comma when the AI uses one anyway. */
+  avoidSemicolon?: boolean;
+  /** Free-form instructions: words, expressions or habits to avoid ("pas de « soudain »", "pas de listes de trois adjectifs"…). */
+  instructions?: string;
+};
+
 export type BookProject = BookDraft & {
   /** The author's original free-form idea, kept separate from AI-polished pitch/synopsis. */
   originalIdea?: string;
@@ -329,6 +346,8 @@ export type BookProject = BookDraft & {
   goals?: WritingGoals;
   /** Total manuscript word count at the end of each day the author worked (key: YYYY-MM-DD, local time). */
   writingLog?: Record<string, number>;
+  /** How the AI must write (characters and habits to avoid). Edited in the Brief, section "La voix". */
+  writingRules?: WritingRules;
   /** Last narrative-consistency report. */
   coherence?: CoherenceReport;
   /** Last whole-book analysis of the Révision screen (Roman tab). */

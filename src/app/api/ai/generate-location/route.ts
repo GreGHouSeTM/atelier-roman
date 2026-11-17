@@ -74,6 +74,7 @@ Write in ${language}. Return JSON only: {"location": {${LOCATION_TEXT_FIELDS.map
     const result = await askAIJson<GenerateLocationResponse>(prompt, {
       system,
       signal: request.signal,
+      writing: project?.writingRules,
       temperature: 0.85,
       mock: () => {
         const free = MOCK_PLACES.find((item) => !taken.has(comparable(item.name)));

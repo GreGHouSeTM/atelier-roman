@@ -9,7 +9,7 @@ const NARROW_NBSP = " ";
 
 export type TypographyFix = { start: number; end: number; insert: string };
 
-export function frenchTypography(text: string, caret: number, typed: string): TypographyFix | null {
+export function frenchTypography(text: string, caret: number, typed: string, avoid: { dashes?: boolean; ellipsis?: boolean } = {}): TypographyFix | null {
   if (typed.length !== 1 || text[caret - 1] !== typed) return null;
   const before = text[caret - 2];
 
@@ -20,9 +20,9 @@ export function frenchTypography(text: string, caret: number, typed: string): Ty
     return { start: caret - 1, end: caret, insert: `${NBSP}»` };
   }
 
-  if (typed === "-" && before === "-") return { start: caret - 2, end: caret, insert: "—" };
+  if (typed === "-" && before === "-" && !avoid.dashes) return { start: caret - 2, end: caret, insert: "—" };
 
-  if (typed === "." && text.slice(caret - 3, caret) === "...") return { start: caret - 3, end: caret, insert: "…" };
+  if (typed === "." && text.slice(caret - 3, caret) === "..." && !avoid.ellipsis) return { start: caret - 3, end: caret, insert: "…" };
 
   if (typed === ";" || typed === "!" || typed === "?" || typed === ":") {
     const space = typed === ":" ? NBSP : NARROW_NBSP;

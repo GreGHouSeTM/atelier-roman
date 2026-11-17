@@ -59,7 +59,7 @@ ${hasText ? "The CURRENT SCENE section shows an earlier version of this scene: w
 - Pick up seamlessly from the end of the previous written scene (shown in the context) and lead naturally toward what comes next.
 - Publication-quality literary prose: show, don't summarise; concrete sensory detail; dialogue that reveals character.
 - Respect what the written scenes establish (facts, chronology, who knows what) and each character's voice. Do not resolve the central conflict early.
-- Use the typographic conventions of the novel's language (for French: « guillemets », tirets cadratins for dialogue).
+- ${project.writingRules?.avoidEmDash ? "Follow the author's WRITING RULES for punctuation (no em dash: open dialogue lines with a hyphen or use « guillemets »)." : "Use the typographic conventions of the novel's language (for French: « guillemets », tirets cadratins for dialogue, spaces before ; : ! ?)."}
 - Return ONLY the text of the scene: no title, no heading, no notes, no Markdown. Separate paragraphs with a blank line.`;
 
   const system = (budget: AIBudget) => `You are the novelist writing this book with its author. ${bookRules(project)}
@@ -72,6 +72,7 @@ ${buildNovelContext(project, { focusSceneId: scene.id, includeFocusText: hasText
   return aiStreamResponse(prompt, {
     system,
     signal: request.signal,
+    writing: project?.writingRules,
     temperature: 0.85,
     mock: mockScene,
   });

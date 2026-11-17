@@ -135,6 +135,7 @@ Return JSON: {"fixes": [{"sourceId": string, "original": string, "replacement": 
 
     const result = await askAIJson<PassageFixResponse>(prompt, {
       signal: request.signal,
+      writing: project?.writingRules,
       temperature: 0.5,
       mock: () => mockFixes(items, scenes) as PassageFixResponse,
       validate: (value) => validateFixes(value, items, scenes, deferred),

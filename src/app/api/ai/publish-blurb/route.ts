@@ -58,6 +58,7 @@ Return JSON only: {"description": string, "keywords": string[]}`;
       system,
       temperature: 0.75,
       signal: request.signal,
+      writing: project?.writingRules,
       mock: () => MOCK,
       validate(value) {
         const candidate = value as Partial<PublishBlurbResponse>;

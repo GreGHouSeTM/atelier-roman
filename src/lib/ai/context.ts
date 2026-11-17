@@ -1,5 +1,6 @@
 import type { BookProject, Chapter, Character, Scene } from "@/lib/types";
 import { FREE_DRAFT_ID, findScene } from "@/lib/text";
+import { writingRulesPrompt } from "@/lib/writing-rules";
 
 /**
  * The novel's memory, as given to the AI.
@@ -47,6 +48,7 @@ export function bookRules(project: Partial<BookProject>): string {
     project.tense ? `Narrative tense: ${clip(project.tense, 200)}.` : "",
     project.tone ? `Tone: ${clip(project.tone, 300)}.` : "",
     project.styleNotes ? `Author's style notes: ${clip(project.styleNotes, 900)}` : "",
+    writingRulesPrompt(project.writingRules),
   ];
   return rules.filter(Boolean).join(" ");
 }

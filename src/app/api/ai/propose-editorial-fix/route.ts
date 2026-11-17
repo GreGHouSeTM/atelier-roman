@@ -240,6 +240,7 @@ Rules:
 
     const result = await askAIJson<EditorialProposal>(prompt, {
       signal: request.signal,
+      writing: project?.writingRules,
       temperature: 0.4,
       mock: () => mockProposal(project, observation) as EditorialProposal,
       validate: (value) => validateProposal(value, project),

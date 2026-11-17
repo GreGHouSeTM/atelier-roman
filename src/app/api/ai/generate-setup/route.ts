@@ -124,6 +124,7 @@ Write every value in ${storyLanguage}. Return JSON only, with exactly this shape
     const result = await askAIJson<GenerateSetupResponse>(prompt, {
       system,
       signal: request.signal,
+      writing: project?.writingRules,
       temperature: project ? 0.6 : 0.85,
       mock: () => ({
         values: Object.fromEntries(fields.map((key) => [key, MOCK_VALUES[key]])) as SetupValues,
