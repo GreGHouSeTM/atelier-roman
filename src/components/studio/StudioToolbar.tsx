@@ -102,7 +102,7 @@ export function StudioToolbar(props: ToolbarProps) {
       ))}
       <span className={`${styles.words} tabular`} aria-live="off">
         {formatNumber(props.words, locale)} {tr("mots", "words", "слов")}
-        {props.chapterWords !== null && <span className={styles.wordsChapter}> · {tr("chapitre", "chapter", "глава")} {formatNumber(props.chapterWords, locale)}</span>}
+        {props.chapterWords !== null && <span className={styles.wordsChapter}> · {formatNumber(props.chapterWords, locale)} {tr("dans le chapitre", "in the chapter", "в главе")}</span>}
       </span>
       <span className={styles.toolGroup}>
         <button type="button" className="btn btn-ghost btn-icon btn-sm" onClick={props.onPrevious} disabled={!props.hasPrevious} aria-label={tr("Scène précédente", "Previous scene", "Предыдущая сцена")} title={tr("Scène précédente (Alt+↑)", "Previous scene (Alt+↑)", "Предыдущая сцена (Alt+↑)")}><ChevronUp size={16} /></button>
