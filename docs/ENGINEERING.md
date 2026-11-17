@@ -229,5 +229,5 @@ Un espace de travail plein écran (éditeur) n'utilise pas `.page` : il occupe `
   Aides : `tests/e2e/helpers.ts` (`seedProjects`, `readProject`, `hasHorizontalOverflow`) et `tests/e2e/fixture.ts` (`sampleProject()`).
 - Contrôle visuel : `node --experimental-strip-types tests/tools/shot.mts <chemin> <sortie.png> [--port N] [--dark] [--width 390] [--full] [--click "texte"]`.
   Chaque écran est vérifié en clair, en sombre et à 390 px.
-- Les anciens écrans (avant refonte) sont consultables dans l'historique git ; l'ancien CSS et les anciens tests sont archivés dans `docs/legacy/` et `tests/e2e/legacy/`.
+- Les anciens écrans (avant refonte), l'ancien CSS et les anciens tests sont consultables dans l'historique git.
 - Les données existantes des auteurs doivent rester lisibles : on n'enlève ni ne renomme aucun champ de `BookProject` ; les nouveaux champs sont facultatifs.
