@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { CheckCircle2, Languages } from "lucide-react";
 import { useProject } from "@/components/project/ProjectProvider";
 import { useLocale } from "@/components/Providers";
@@ -40,7 +40,17 @@ export function TranslateDialog({ open, onClose }: { open: boolean; onClose: () 
   const running = phase.kind === "running";
 
   const units = useMemo(() => (open ? buildTranslationUnits(project) : []), [open, project]);
-  const batches = useMemo(() => translationBatches(units), [units]);
+  const [batchChars, setBatchChars] = useState<number | undefined>(undefined);
+  useEffect(() => {
+    if (!open) return;
+    let cancelled = false;
+    fetch("/api/ai/translate-text", { cache: "no-store" })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data: { batchChars?: number } | null) => { if (!cancelled && data && typeof data.batchChars === "number") setBatchChars(data.batchChars); })
+      .catch(() => undefined);
+    return () => { cancelled = true; };
+  }, [open]);
+  const batches = useMemo(() => translationBatches(units, batchChars), [units, batchChars]);
   const targetLabel = target === "other" ? other.trim() : TARGETS[target].label;
   const sameLanguage = target !== "other" && target === sourceTag;
   const canStart = !running && units.length > 0 && targetLabel.length >= 2 && !sameLanguage;

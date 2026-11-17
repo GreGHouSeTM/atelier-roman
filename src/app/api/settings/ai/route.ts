@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { geminiModel, groqModel, isMockAI } from "@/lib/ai/provider";
+import { aiBudgetLevel, geminiModel, getAIUsage, groqModel, isMockAI, type AIBudgetLevel, type AIUsage } from "@/lib/ai/provider";
 import { assertLocalRequest } from "@/lib/updater";
 import { envFileOverridden, isSafeEnvValue, readEnvFile, updateEnvFile, type EditableKey, type EnvChanges } from "./env-file";
 
@@ -20,6 +20,10 @@ export type AISettingsResponse = {
   gemini: AIProviderSettings;
   groq: AIProviderSettings;
   provider: AIProviderPreference;
+  /** How much novel material each request carries: "eco" suits the free plans. */
+  budget: AIBudgetLevel;
+  /** Requests and approximate tokens spent today, per provider; `onHold` = seconds before a rate-limited provider is tried again. */
+  usage: AIUsage & { onHold: Partial<Record<"Gemini" | "Groq", number>> };
   /** Demo mode (AI_PROVIDER=mock): the assistant answers with built-in examples and needs no key. */
   mock: boolean;
   /** True when ATELIER_ENV_FILE points the settings to another file than .env.local (tests). */
@@ -27,7 +31,7 @@ export type AISettingsResponse = {
 };
 
 type ProviderInput = { key?: unknown; model?: unknown };
-type AISettingsInput = { gemini?: ProviderInput; groq?: ProviderInput; provider?: unknown };
+type AISettingsInput = { gemini?: ProviderInput; groq?: ProviderInput; provider?: unknown; budget?: unknown };
 
 const NO_STORE = { "Cache-Control": "no-store" };
 
@@ -50,6 +54,8 @@ function snapshot(fileProvider?: string): AISettingsResponse {
     groq: { configured: Boolean(groq), masked: mask(groq), model: groqModel() },
     // In demo mode the running preference is "mock"; show what the file asks for once demo mode is off.
     provider: mock ? (stored === "gemini" || stored === "groq" ? stored : "auto") : providerPreference(),
+    budget: aiBudgetLevel(),
+    usage: getAIUsage(),
     mock,
     customFile: envFileOverridden(),
   };
@@ -112,6 +118,10 @@ export async function POST(request: Request) {
     if (body.provider !== undefined) {
       if (body.provider !== "auto" && body.provider !== "gemini" && body.provider !== "groq") throw new InvalidInput("AI_PROVIDER_INVALID");
       changes.AI_PROVIDER = body.provider;
+    }
+    if (body.budget !== undefined) {
+      if (body.budget !== "eco" && body.budget !== "standard" && body.budget !== "large") throw new InvalidInput("AI_BUDGET_INVALID");
+      changes.AI_BUDGET = body.budget;
     }
 
     await updateEnvFile(changes);

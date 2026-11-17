@@ -65,14 +65,17 @@ export function buildTranslationUnits(project: BookProject): TranslationUnit[] {
   return units;
 }
 
-/** Groups the parts into requests the translate route accepts. */
-export function translationBatches(units: TranslationUnit[]): TranslationTask[][] {
+/**
+ * Groups the parts into requests the translate route accepts. `maxChars` comes from the route
+ * (GET /api/ai/translate-text): large for a generous provider, to spend few requests; small for a tight one.
+ */
+export function translationBatches(units: TranslationUnit[], maxChars = MAX_BATCH_CHARS - 1800): TranslationTask[][] {
   const tasks = units.flatMap((unit, unitIndex) => unit.parts.map((text, partIndex) => ({ id: `u${unitIndex}-p${partIndex}`, text })));
   const batches: TranslationTask[][] = [];
   let batch: TranslationTask[] = [];
   let size = 0;
   for (const task of tasks) {
-    if (batch.length >= MAX_ITEMS_PER_BATCH || size + task.text.length > MAX_BATCH_CHARS - 1800) {
+    if (batch.length >= 24 || size + task.text.length > maxChars) {
       if (batch.length) batches.push(batch);
       batch = [];
       size = 0;

@@ -126,9 +126,13 @@ function replaceNamesInCharacterDetails(character: Character, aliases: Array<[st
   return next;
 }
 
+/** Identifiers (`id`, `chapterId`, `characterIds`…) are never text: renaming must not rewrite them. */
+const IDENTIFIER_KEY = /^id$|Ids?$/;
+
 function replaceNamesInContent<T>(value: T, aliases: Array<[string, string]>, key = ""): { value: T; changed: number } {
+  if (IDENTIFIER_KEY.test(key)) return { value, changed: 0 };
   if (typeof value === "string") {
-    if (key === "id" || key === "firstName" || key === "lastName") return { value, changed: 0 };
+    if (key === "firstName" || key === "lastName") return { value, changed: 0 };
     let result: string = value;
     for (const [oldValue, newValue] of aliases) result = replaceWholeName(result, oldValue, newValue);
     return { value: result as T, changed: result === value ? 0 : 1 };
@@ -174,12 +178,19 @@ function nameHistoryEntry(firstName: string, lastName: string): { firstName: str
   return fullName ? { firstName: first, lastName: last, fullName } : null;
 }
 
-function isProtagonistCharacter(project: BookProject, character: Character, knownNames: string[]): boolean {
+const PROTAGONIST_ROLE = /protagonist|personnage principal|heroine|heros|main character|главн|протагонист/;
+
+/** True when the role written on a sheet means "protagonist" (French, English or Russian). */
+export function hasProtagonistRole(character: Partial<Character>): boolean {
   const role = String(character.role || "")
     .normalize("NFD")
     .replace(/\p{Diacritic}/gu, "")
     .toLowerCase();
-  if (/protagonist|personnage principal|heroine|heros|main character/.test(role)) return true;
+  return PROTAGONIST_ROLE.test(role);
+}
+
+function isProtagonistCharacter(project: BookProject, character: Character, knownNames: string[]): boolean {
+  if (hasProtagonistRole(character)) return true;
 
   const protagonistName = String(project.protagonistName || "").trim().replace(/\s+/g, " ").toLocaleLowerCase();
   return Boolean(protagonistName && knownNames.some((name) => name.toLocaleLowerCase() === protagonistName));
@@ -197,7 +208,7 @@ export function synchronizeCharacterRename(
   project: BookProject,
   previous: Character | undefined,
   updatedCharacter: Character,
-): { project: BookProject; changedReferences: number } {
+): { project: BookProject; changedReferences: number; changedOutsideSheet: number } {
   const initial = normalizeCharacterForEditing(updatedCharacter);
   // Reapply the rename against the immutable saved version at commit time.
   // This updates the character's own descriptive fields even if the live form
@@ -210,7 +221,7 @@ export function synchronizeCharacterRename(
     const index = characters.findIndex((item) => item.id === normalized.id);
     if (index >= 0) characters[index] = normalized;
     else characters.push(normalized);
-    return { project: { ...project, characters }, changedReferences: 0 };
+    return { project: { ...project, characters }, changedReferences: 0, changedOutsideSheet: 0 };
   }
 
   const before = getCharacterNameParts(previous);
@@ -265,6 +276,8 @@ export function synchronizeCharacterRename(
   ).values()].slice(-20);
 
   const rewritten = replaceNamesInContent(project, aliases);
+  const stored = (project.characters || []).find((item) => item.id === normalized.id);
+  const changedInSheet = stored ? replaceNamesInContent(stored, aliases).changed : 0;
   const next = rewritten.value as BookProject;
   const characters = [...(next.characters || [])];
   const index = characters.findIndex((item) => item.id === normalized.id);
@@ -276,5 +289,43 @@ export function synchronizeCharacterRename(
   return {
     project: { ...next, characters, updatedAt: new Date().toISOString() },
     changedReferences: rewritten.changed,
+    changedOutsideSheet: Math.max(0, rewritten.changed - changedInSheet),
+  };
+}
+
+/** The protagonist's sheet: the role says so, or the name matches the brief's legacy protagonist name (current or former names). */
+export function findProtagonist(project: Pick<BookProject, "characters" | "protagonistName">): Character | undefined {
+  const characters = project.characters || [];
+  const byRole = characters.find((character) => hasProtagonistRole(character));
+  if (byRole) return byRole;
+  const wanted = String(project.protagonistName || "").trim().replace(/\s+/g, " ").toLocaleLowerCase();
+  if (!wanted) return undefined;
+  return characters.find((character) => [
+    getCharacterFullName(character),
+    character.name,
+    ...(character.nameHistory || []).map((entry) => entry.fullName),
+  ].some((name) => String(name || "").trim().replace(/\s+/g, " ").toLocaleLowerCase() === wanted));
+}
+
+/**
+ * Renames only the character sheet (its own descriptive fields follow), leaving the manuscript untouched.
+ * The former name goes to `nameHistory`, and the brief's legacy protagonist name follows when it named this character,
+ * so that later lookups and renames still recognise them.
+ */
+export function renameCharacterSheetOnly(project: BookProject, previous: Character, updatedCharacter: Character): BookProject {
+  const before = getCharacterNameParts(previous);
+  const renamed = withUpdatedCharacterName(normalizeCharacterForEditing(updatedCharacter), updatedCharacter.firstName || "", updatedCharacter.lastName || "", previous);
+  const oldFullName = getCharacterFullName(previous);
+  const newFullName = getCharacterFullName(renamed);
+  const oldEntry = nameHistoryEntry(before.firstName, before.lastName);
+  const earlier = [...(previous.nameHistory || []), ...(oldEntry ? [oldEntry] : [])]
+    .filter((entry) => entry.fullName && entry.fullName !== newFullName);
+  const uniqueHistory = [...new Map(earlier.map((entry) => [entry.fullName.toLocaleLowerCase(), entry])).values()].slice(-20);
+  const protagonistName = String(project.protagonistName || "").trim().replace(/\s+/g, " ");
+  const followsBrief = Boolean(protagonistName && oldFullName && protagonistName.toLocaleLowerCase() === oldFullName.toLocaleLowerCase());
+  return {
+    ...project,
+    protagonistName: followsBrief ? newFullName : project.protagonistName,
+    characters: project.characters.map((item) => (item.id === renamed.id ? { ...renamed, nameHistory: uniqueHistory } : item)),
   };
 }

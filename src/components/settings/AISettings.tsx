@@ -16,6 +16,7 @@ type SettingsChange = {
   gemini?: { key?: string | null; model?: string | null };
   groq?: { key?: string | null; model?: string | null };
   provider?: AIProviderPreference;
+  budget?: AISettingsResponse["budget"];
 };
 
 type Health = { providers: AIProviderHealth[]; checkedAt: string };
@@ -189,6 +190,44 @@ export function AISettings() {
                   { value: "groq", label: "Groq" },
                 ]}
               />
+            </SettingsRow>
+            <SettingsRow
+              label={tr("Consommation", "Consumption", "Расход")}
+              description={settings.budget === "eco"
+                ? tr("Économe : chaque demande envoie le strict nécessaire du roman. Recommandé pour les offres gratuites.", "Frugal: each request sends only what it needs from the novel. Recommended for free plans.", "Экономно: каждый запрос отправляет только необходимое. Рекомендуется для бесплатных тарифов.")
+                : settings.budget === "standard"
+                  ? tr("Équilibrée : plus de contexte par demande, donc plus de jetons dépensés.", "Balanced: more context per request, so more tokens spent.", "Сбалансированно: больше контекста в запросе, значит больше токенов.")
+                  : tr("Maximale : pour les offres payantes aux quotas larges.", "Maximum: for paid plans with large quotas.", "Максимум: для платных тарифов с большими квотами.")}
+            >
+              <Segmented<AISettingsResponse["budget"]>
+                label={tr("Consommation", "Consumption", "Расход")}
+                size="sm"
+                value={settings.budget}
+                onChange={(budget) => void save({ budget }, tr("Consommation enregistrée", "Consumption saved", "Расход сохранён"))}
+                options={[
+                  { value: "eco", label: tr("Économe", "Frugal", "Экономно") },
+                  { value: "standard", label: tr("Équilibrée", "Balanced", "Баланс") },
+                  { value: "large", label: tr("Maximale", "Maximum", "Максимум") },
+                ]}
+              />
+            </SettingsRow>
+            <SettingsRow
+              label={tr("Aujourd'hui", "Today", "Сегодня")}
+              description={(["Gemini", "Groq"] as const).map((name) => {
+                const entry = settings.usage.providers[name];
+                const hold = settings.usage.onHold[name];
+                const spent = entry
+                  ? tr(
+                    `${entry.requests} demande${entry.requests > 1 ? "s" : ""}, environ ${(entry.inputTokens + entry.outputTokens).toLocaleString("fr-FR")} jetons`,
+                    `${entry.requests} request${entry.requests > 1 ? "s" : ""}, about ${(entry.inputTokens + entry.outputTokens).toLocaleString("en-US")} tokens`,
+                    `запросов: ${entry.requests}, около ${(entry.inputTokens + entry.outputTokens).toLocaleString("ru-RU")} токенов`,
+                  )
+                  : tr("aucune demande", "no request", "нет запросов");
+                const paused = hold ? tr(` (quota atteint, repris dans ${Math.ceil(hold / 60)} min)`, ` (quota reached, resumes in ${Math.ceil(hold / 60)} min)`, ` (квота исчерпана, возобновится через ${Math.ceil(hold / 60)} мин)`) : "";
+                return `${name} : ${spent}${paused}`;
+              }).join(" · ")}
+            >
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => void load()}>{tr("Actualiser", "Refresh", "Обновить")}</button>
             </SettingsRow>
             <SettingsBlock>
               <div className="row row-between row-wrap">
