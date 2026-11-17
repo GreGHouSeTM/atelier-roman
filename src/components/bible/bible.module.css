@@ -7,6 +7,13 @@
 .fieldTools :global(.btn-ai) { background: transparent; opacity: 0.6; transition: opacity var(--fast) var(--ease), background var(--fast) var(--ease); }
 .fieldBlock:hover .fieldTools :global(.btn-ai), .fieldBlock:focus-within .fieldTools :global(.btn-ai), .fieldTools :global(.btn-ai):focus-visible { opacity: 1; background: var(--ai-soft); }
 .fieldTools :global(.btn-ai):disabled { opacity: 0.35; }
+/* On screens with a pointer, the per-field helpers only appear where the author is working. */
+@media (hover: hover) {
+  .fieldTools :global(.btn-ai) { opacity: 0; }
+  .fieldTools :global(.btn-ai):disabled { opacity: 0; }
+  .fieldBlock:hover .fieldTools :global(.btn-ai):disabled, .fieldBlock:focus-within .fieldTools :global(.btn-ai):disabled { opacity: 0.35; }
+  .fieldTools :global(.btn-ai)[aria-busy="true"], .fieldTools:has(:global(.spin)) :global(.btn-ai) { opacity: 1; }
+}
 .autoField { min-height: 0; resize: none; line-height: 1.55; }
 .serifField { font-family: var(--font-serif); font-size: 16px; line-height: 1.65; letter-spacing: 0; padding: 10px 13px; }
 .aiError { font-size: 12.5px; color: var(--danger); text-wrap: pretty; }

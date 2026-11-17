@@ -59,6 +59,11 @@ textarea.area:focus { background: var(--surface); }
 .fieldLabel { font-size: 12.5px; font-weight: 560; color: var(--text-2); }
 .suggest { display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 8px; border-radius: 999px; font-size: 12px; font-weight: 560; color: var(--ai); opacity: 0.75; transition: opacity var(--fast), background var(--fast); }
 .suggest:hover, .suggest:focus-visible { opacity: 1; background: var(--ai-soft); }
+@media (hover: hover) {
+  .suggest { opacity: 0; }
+  .field:hover .suggest, .field:focus-within .suggest { opacity: 0.75; }
+  .field .suggest:hover, .field .suggest:focus-visible, .suggest:has(:global(.spin)) { opacity: 1; }
+}
 .proposal { display: flex; flex-direction: column; gap: var(--s-2); padding: 10px 12px; border-radius: var(--radius-s); background: var(--ai-soft); border: 1px solid var(--ai-border); font-size: 13.5px; animation: fade-in var(--slow) var(--ease) both; }
 .proposal p { white-space: pre-wrap; text-wrap: pretty; }
 .proposalActions { display: flex; justify-content: flex-end; gap: var(--s-1); }

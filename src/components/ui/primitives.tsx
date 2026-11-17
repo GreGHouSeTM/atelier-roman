@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { cloneElement, isValidElement, useId } from "react";
 import { ArrowLeft, LoaderCircle, Sparkles } from "lucide-react";
 
 /** Spinning loader. Inside a button it replaces the icon while the action runs. */
@@ -69,14 +70,32 @@ export type FieldProps = {
   children: React.ReactNode;
 };
 
-/** Label + control + hint. Wrap exactly one input, select or textarea. */
+/**
+ * Label + control + hint. Wrap exactly one input, select or textarea.
+ * With an `accessory` (a button), the label is tied to the control by id instead of wrapping it,
+ * so that clicking the label text focuses the field and never presses the button.
+ */
 export function Field({ label, hint, error, accessory, full, children }: FieldProps) {
+  const generated = useId();
+  const className = `field${full ? " field-full" : ""}${error ? " field-invalid" : ""}`;
+  const help = error ? <span className="field-error">{error}</span> : hint ? <span className="field-hint">{hint}</span> : null;
+  if (!accessory) {
+    return (
+      <label className={className}>
+        <span className="field-label"><span>{label}</span></span>
+        {children}
+        {help}
+      </label>
+    );
+  }
+  const child = isValidElement<{ id?: string }>(children) ? children : null;
+  const id = child?.props.id || `field-${generated}`;
   return (
-    <label className={`field${full ? " field-full" : ""}${error ? " field-invalid" : ""}`}>
-      <span className="field-label"><span>{label}</span>{accessory}</span>
-      {children}
-      {error ? <span className="field-error">{error}</span> : hint ? <span className="field-hint">{hint}</span> : null}
-    </label>
+    <div className={className}>
+      <span className="field-label"><label htmlFor={id}>{label}</label>{accessory}</span>
+      {child && !child.props.id ? cloneElement(child, { id }) : children}
+      {help}
+    </div>
   );
 }
 

@@ -476,7 +476,7 @@ export function PlanEditor() {
                   <div className={`${styles.dragPreview} ${styles.dragPreviewChapter}`}>
                     <GripVertical size={16} aria-hidden="true" />
                     <span className="tabular faint">{activeChapter.number}</span>
-                    <strong className="truncate">{activeChapter.title || tr("Sans titre", "Untitled", "Без названия")}</strong>
+                    <strong className="truncate">{activeChapter.title || tr(`Chapitre ${activeChapter.number}`, `Chapter ${activeChapter.number}`, `Глава ${activeChapter.number}`)}</strong>
                     <span className="caption">{tr(`${activeChapter.scenes.length} scène${activeChapter.scenes.length > 1 ? "s" : ""}`, `${activeChapter.scenes.length} ${activeChapter.scenes.length === 1 ? "scene" : "scenes"}`, `сцен: ${activeChapter.scenes.length}`)}</span>
                   </div>
                 ) : activeScene ? (

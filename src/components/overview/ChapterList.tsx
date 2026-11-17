@@ -31,7 +31,7 @@ export function ChapterList({ project }: { project: BookProject }) {
           const written = chapter.scenes.filter((scene) => scene.text?.trim()).length;
           const firstScene = chapter.scenes.find((scene) => !scene.text?.trim()) || chapter.scenes[0];
           const ratio = chapter.wordTarget > 0 ? words / chapter.wordTarget : written / Math.max(1, chapter.scenes.length);
-          const name = chapter.title || tr("Sans titre", "Untitled", "Без названия");
+          const name = chapter.title || tr(`Chapitre ${chapter.number}`, `Chapter ${chapter.number}`, `Глава ${chapter.number}`);
           return (
             <li key={chapter.id} className={`list-row ${styles.chapterRow}`}>
               <Link href={`${base}/plan?chapter=${chapter.id}`} className={styles.chapterLink}>

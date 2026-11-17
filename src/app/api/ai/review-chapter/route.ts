@@ -179,12 +179,15 @@ export async function POST(request: Request) {
     const limit = Math.max(3, Math.ceil(MAX_OBSERVATIONS / Math.max(1, groups.length)));
     const locale = body.locale && LANGUAGES[body.locale] ? body.locale : "fr";
 
+    let excerpted = false;
     const prompt = (budget: AIBudget) => {
       const textBudget = budget.contextChars - contextShare(budget);
       const total = reviewed.reduce((sum, scene) => sum + scene.text.length, 0);
       const scenesBlock = reviewed.map((scene) => {
         // A smaller provider took over: each scene keeps its share of the room, cut on clean boundaries.
-        const part = total > textBudget ? excerpt(scene.text, Math.max(600, Math.floor(textBudget * (scene.text.length / total)))).text : scene.text;
+        const cut = total > textBudget ? excerpt(scene.text, Math.max(600, Math.floor(textBudget * (scene.text.length / total)))) : null;
+        if (cut?.partial) excerpted = true;
+        const part = cut ? cut.text : scene.text;
         return `<<<SCENE id="${scene.id}" title="${scene.title.replace(/"/g, "'")}"\n${part}\nSCENE>>>`;
       }).join("\n\n");
       const context = buildNovelContext(project, { focusSceneId: reviewed[0].id, includeFocusText: false, maxChars: Math.max(1500, budget.contextChars - Math.min(total, textBudget)) });
@@ -219,7 +222,7 @@ Rules:
       mock: () => mockReview({ ...chapter, scenes: reviewed }) as ChapterReviewResponse,
       validate: (value) => validateReview(value, chapter),
     });
-    return NextResponse.json(result);
+    return NextResponse.json(excerpted ? { ...result, excerpted: true } : result);
   } catch (error) {
     return aiErrorResponse(error);
   }

@@ -78,7 +78,7 @@ function mockAnswer(project: Partial<BookProject>, body: ChatRequest): string {
     return "Réponse de démonstration : d'après la mémoire du roman, ce passage sert surtout à installer la tension. Je te conseille de resserrer le début.";
   }
   if (/continu|suite|poursui/i.test(question)) {
-    return "Voici une suite possible, dans le même ton.\n\n<ajout>Elle resta immobile un long moment, écoutant le silence reprendre sa place. Puis elle fit un pas.</ajout>";
+    return "Voici une suite possible, dans le même ton.\n\n<ajout>Elle resta immobile — un long moment — à écouter le silence reprendre sa place… Puis elle fit un pas.</ajout>";
   }
   const original = body.selection?.text?.trim() || text.trim().split(/(?<=[.!?…])\s+/)[0] || "";
   if (!original) {

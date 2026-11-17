@@ -116,7 +116,7 @@ export function Navigator({ project, currentId, totalWords, onOpen, onCreateScen
                 <button type="button" className={styles.chapterToggle} aria-expanded={!isCollapsed} onClick={() => toggle(chapter.id)} title={chapter.title}>
                   <ChevronRight size={14} className={styles.chevron} />
                   <span className={styles.chapterNumber}>{chapter.number}</span>
-                  <span className={`${styles.chapterTitle} truncate`}>{chapter.title || tr("Sans titre", "Untitled", "Без названия")}</span>
+                  <span className={`${styles.chapterTitle} truncate`}>{chapter.title || tr(`Chapitre ${chapter.number}`, `Chapter ${chapter.number}`, `Глава ${chapter.number}`)}</span>
                   <span className={`${styles.count} tabular`}>{chapterWordCount(chapter) ? formatNumber(chapterWordCount(chapter), locale) : ""}</span>
                 </button>
                 <button

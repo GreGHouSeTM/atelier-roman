@@ -86,6 +86,7 @@ export function ChapterTab({ chapterId, onChapterChange }: { chapterId: string |
         assessment: parts.map((part) => part.assessment).filter(Boolean).join(" "),
         strengths: [...new Set(parts.flatMap((part) => part.strengths))].slice(0, 4),
         observations,
+        ...(parts.some((part) => part.excerpted) ? { partialRead: true } : {}),
       };
       update((latest) => ({ ...latest, chapters: latest.chapters.map((item) => (item.id === target.id ? { ...item, review: next } : item)) }));
       setFilter("open");
@@ -178,7 +179,7 @@ export function ChapterTab({ chapterId, onChapterChange }: { chapterId: string |
         <div className={styles.tabHeadMain}>
           <select className={`select ${styles.picker}`} value={chapter?.id || ""} onChange={(event) => { setSelected([]); onChapterChange(event.target.value); }} aria-label={tr("Chapitre à réviser", "Chapter to revise", "Глава для редактуры")}>
             {project.chapters.map((item) => (
-              <option key={item.id} value={item.id}>{`${item.number}. ${item.title || tr("Sans titre", "Untitled", "Без названия")} — ${chapterStateLabel(tr, chapterTracking(item))}`}</option>
+              <option key={item.id} value={item.id}>{`${item.number}. ${item.title || tr(`Chapitre ${item.number}`, `Chapter ${item.number}`, `Глава ${item.number}`)} — ${chapterStateLabel(tr, chapterTracking(item))}`}</option>
             ))}
           </select>
           {review && <span className={styles.meta}>{tr("Analysé le", "Analysed on", "Анализ от")} {formatDate(review.analyzedAt, locale)}</span>}
@@ -219,6 +220,16 @@ export function ChapterTab({ chapterId, onChapterChange }: { chapterId: string |
           {review && tracking?.outdated && (
             <Banner tone="warning" icon={<CircleAlert size={17} />} title={tr("Analyse dépassée", "Analysis out of date", "Анализ устарел")}>
               {tr("Le texte du chapitre a changé depuis cette analyse. Les observations peuvent ne plus correspondre : relancez l’analyse quand vous le souhaitez.", "The chapter text changed since this analysis. Observations may no longer match: run the analysis again when you wish.", "Текст главы изменился после анализа. Замечания могут не совпадать: запустите анализ снова, когда захотите.")}
+            </Banner>
+          )}
+
+          {review?.partialRead && (
+            <Banner tone="info" title={tr("Lecture partielle", "Partial read", "Частичное чтение")}>
+              {tr(
+                "Certaines scènes étaient trop longues pour le quota de l’IA : seuls leur début et leur fin ont été lus. Les observations ne couvrent pas leur milieu. Pour une lecture complète, choisissez la consommation « Équilibrée » dans les Réglages ou utilisez Gemini.",
+                "Some scenes were too long for the AI quota: only their opening and end were read. The observations do not cover their middle. For a full read, choose the “Balanced” consumption in Settings or use Gemini.",
+                "Некоторые сцены оказались слишком длинными для квоты ИИ: прочитаны только начало и конец. Для полного чтения выберите «Баланс» в настройках или используйте Gemini.",
+              )}
             </Banner>
           )}
 

@@ -155,7 +155,7 @@ test("asking to continue proposes an addition at the end of the scene", async ({
   const card = page.getByRole("article", { name: "Ajout à la fin de la scène" });
   await expect(card).toBeVisible();
   await card.getByRole("button", { name: "Accepter", exact: true }).click();
-  await expect.poll(() => sceneText(page, "scene-3")).toBe(`${original}\n\nElle resta immobile un long moment, écoutant le silence reprendre sa place. Puis elle fit un pas.`);
+  await expect.poll(() => sceneText(page, "scene-3")).toBe(`${original}\n\nElle resta immobile — un long moment — à écouter le silence reprendre sa place… Puis elle fit un pas.`);
 });
 
 test("an edited proposal is applied as edited", async ({ page }) => {

@@ -165,6 +165,8 @@ export function mockRewrite(passage: string): string {
 
 /** Request and answer shapes of the review routes. */
 export type ChapterReviewResponse = {
+  /** True when some scene text was cut to fit the AI quota (only its opening and end were read). */
+  excerpted?: boolean;
   assessment: string;
   strengths: string[];
   observations: ReviewObservation[];

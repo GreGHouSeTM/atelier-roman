@@ -41,7 +41,7 @@ export function MoveSceneDialog({ chapters, sceneId, onMove, onClose }: {
               >
                 <span className={`${styles.moveNumber} tabular`}>{chapter.number}</span>
                 <span className="list-row-main">
-                  <strong className="truncate">{chapter.title || tr("Sans titre", "Untitled", "Без названия")}</strong>
+                  <strong className="truncate">{chapter.title || tr(`Chapitre ${chapter.number}`, `Chapter ${chapter.number}`, `Глава ${chapter.number}`)}</strong>
                   <span>{tr(`${chapter.scenes.length} scène${chapter.scenes.length > 1 ? "s" : ""}`, `${chapter.scenes.length} ${chapter.scenes.length === 1 ? "scene" : "scenes"}`, `сцен: ${chapter.scenes.length}`)}</span>
                 </span>
                 {current && <Check size={15} className="faint" aria-label={tr("Chapitre actuel", "Current chapter", "Текущая глава")} />}

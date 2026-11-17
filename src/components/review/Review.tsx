@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { useLocale } from "@/components/Providers";
 import { useProject } from "@/components/project/ProjectProvider";
 import { PageHeader, Segmented } from "@/components/ui";
@@ -39,6 +40,16 @@ export function Review() {
     else params.delete("chapter");
     window.history.replaceState(null, "", `?${params.toString()}`);
   }, []);
+
+  // A link to another tab or chapter (from a card, the sidebar, another screen) while this screen is open.
+  const search = useSearchParams();
+  const linkedTab = search.get("tab");
+  const linkedChapter = search.get("chapter");
+  useEffect(() => {
+    if (linkedTab && TABS.includes(linkedTab as ReviewTab)) setTabState(linkedTab as ReviewTab);
+    if (linkedChapter && project.chapters.some((chapter) => chapter.id === linkedChapter)) setChapterState(linkedChapter);
+    // Only the link matters here, not later edits of the novel.
+  }, [linkedTab, linkedChapter]);
 
   const setTab = (next: ReviewTab) => { setTabState(next); writeUrl(next, chapterId); };
   const openChapter = (id: string) => { setChapterState(id); setTabState("chapter"); writeUrl("chapter", id); };
@@ -85,7 +96,7 @@ export function Review() {
                   onClick={() => openChapter(chapter.id)}
                 >
                   <span className={styles.pillDot} data-state={tracking.state} aria-hidden="true" />
-                  <span className={styles.pillName}>{chapter.number}. {chapter.title || tr("Sans titre", "Untitled", "Без названия")}</span>
+                  <span className={styles.pillName}>{chapter.number}. {chapter.title || tr(`Chapitre ${chapter.number}`, `Chapter ${chapter.number}`, `Глава ${chapter.number}`)}</span>
                   <span className={styles.pillState}>{state}</span>
                 </button>
               );

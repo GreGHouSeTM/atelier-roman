@@ -126,6 +126,8 @@ export type ChapterReview = {
   assessment: string;
   strengths: string[];
   observations: ReviewObservation[];
+  /** Some scenes were too long for the AI quota and were read only in part (opening and end). */
+  partialRead?: boolean;
 };
 
 /** Last whole-book analysis (structure, pacing, arcs, threads, promises, synopsis). */

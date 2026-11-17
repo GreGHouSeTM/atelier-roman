@@ -63,7 +63,6 @@ export function CharactersScreen() {
     const oldName = getCharacterFullName(previous);
     const newName = getCharacterFullName(updated);
     const dryRun = synchronizeCharacterRename(snapshot, previous, updated);
-    const undo = { label: tr("Annuler", "Undo", "Отменить"), onClick: () => update(() => snapshot) };
 
     if (!oldName || dryRun.changedOutsideSheet === 0) {
       update((current) => synchronizeCharacterRename(current, current.characters.find((item) => item.id === id) || previous, updated).project);
@@ -81,10 +80,17 @@ export function CharactersScreen() {
       confirmLabel: count === 1 ? tr("Mettre à jour 1 texte", "Update 1 text", "Обновить 1 текст") : tr(`Mettre à jour ${count} textes`, `Update ${count} texts`, `Обновить тексты (${count})`),
       cancelLabel: tr("La fiche seulement", "The sheet only", "Только карточку"),
     });
+    // Undo reverses the rename itself, so edits made since are kept.
+    const sheetNow = (current: typeof snapshot) => current.characters.find((item) => item.id === id) || updated;
+    const reverted = { firstName: previous.firstName, lastName: previous.lastName, name: previous.name };
+    // The name history is put back as it was: an undone rename leaves no trace.
+    const keepHistory = (project: typeof snapshot) => ({ ...project, characters: project.characters.map((item) => (item.id === id ? { ...item, nameHistory: previous.nameHistory } : item)) });
     if (accepted) {
       update((current) => synchronizeCharacterRename(current, previous, current.characters.find((item) => item.id === id) || updated).project);
+      const undo = { label: tr("Annuler", "Undo", "Отменить"), onClick: () => update((current) => keepHistory(synchronizeCharacterRename(current, sheetNow(current), { ...sheetNow(current), ...reverted }).project)) };
       toast(count === 1 ? tr("1 texte mis à jour", "1 text updated", "Обновлён 1 текст") : tr(`${count} textes mis à jour`, `${count} texts updated`, `Обновлено текстов: ${count}`), { tone: "success", action: undo });
     } else {
+      const undo = { label: tr("Annuler", "Undo", "Отменить"), onClick: () => update((current) => keepHistory(renameCharacterSheetOnly(current, sheetNow(current), { ...sheetNow(current), ...reverted }))) };
       toast(tr("Seule la fiche a été renommée", "Only the sheet was renamed", "Переименована только карточка"), { action: undo });
     }
   }
