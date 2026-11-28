@@ -68,7 +68,7 @@ export function AISettings() {
       const data = (await response.json().catch(() => ({}))) as AISettingsResponse & { error?: string };
       if (!response.ok) throw new Error(data.error || "AI_SETTINGS_WRITE_FAILED");
       setSettings(data);
-      setModels({ gemini: data.gemini.model, groq: data.groq.model });
+      setModels({ gemini: data.gemini.model, groq: data.groq.model, mistral: data.mistral.model, openrouter: data.openrouter.model, nvidia: data.nvidia.model });
       setHealth(null);
       toast(success, { tone: "success" });
       return true;
@@ -186,11 +186,38 @@ export function AISettings() {
               onSave={(key) => save({ groq: { key } }, tr("Clé Groq enregistrée", "Groq key saved", "Ключ Groq сохранён"))}
               onRemove={() => void removeKey("groq")}
             />
+            <AIKeyRow
+              name="Mistral"
+              role={tr("Modèles de rédaction et de raisonnement de Mistral AI.", "Mistral AI writing and reasoning models.", "Модели Mistral AI для письма и рассуждений.")}
+              helpUrl="https://console.mistral.ai/api-keys/"
+              helpLabel={tr("Obtenir une clé Mistral", "Get a Mistral key", "Получить ключ Mistral")}
+              settings={settings.mistral}
+              onSave={(key) => save({ mistral: { key } }, tr("Clé Mistral enregistrée", "Mistral key saved", "Ключ Mistral сохранён"))}
+              onRemove={() => void removeKey("mistral")}
+            />
+            <AIKeyRow
+              name="OpenRouter"
+              role={tr("Une clé pour sélectionner de nombreux modèles de différents fournisseurs.", "One key to choose from many models by different providers.", "Один ключ для выбора множества моделей разных поставщиков.")}
+              helpUrl="https://openrouter.ai/keys"
+              helpLabel={tr("Obtenir une clé OpenRouter", "Get an OpenRouter key", "Получить ключ OpenRouter")}
+              settings={settings.openrouter}
+              onSave={(key) => save({ openrouter: { key } }, tr("Clé OpenRouter enregistrée", "OpenRouter key saved", "Ключ OpenRouter сохранён"))}
+              onRemove={() => void removeKey("openrouter")}
+            />
+            <AIKeyRow
+              name="NVIDIA NIM"
+              role={tr("Accès aux modèles hébergés par NVIDIA via son API NIM.", "Access NVIDIA-hosted models through the NIM API.", "Доступ к моделям NVIDIA через API NIM.")}
+              helpUrl="https://build.nvidia.com/"
+              helpLabel={tr("Obtenir une clé NVIDIA", "Get an NVIDIA key", "Получить ключ NVIDIA")}
+              settings={settings.nvidia}
+              onSave={(key) => save({ nvidia: { key } }, tr("Clé NVIDIA NIM enregistrée", "NVIDIA NIM key saved", "Ключ NVIDIA NIM сохранён"))}
+              onRemove={() => void removeKey("nvidia")}
+            />
             <SettingsRow
               label={tr("Fournisseur", "Provider", "Провайдер")}
               description={settings.provider === "auto"
-                ? tr("Gemini d'abord, Groq en secours.", "Gemini first, Groq as a fallback.", "Сначала Gemini, Groq в резерве.")
-                : tr(`Uniquement ${settings.provider === "gemini" ? "Gemini" : "Groq"}.`, `${settings.provider === "gemini" ? "Gemini" : "Groq"} only.`, `Только ${settings.provider === "gemini" ? "Gemini" : "Groq"}.`)}
+                ? tr("Utilise les fournisseurs configurés dans l'ordre de secours.", "Uses configured providers in fallback order.", "Использует настроенных поставщиков в порядке резервирования.")
+                : tr("Uniquement " + ({ gemini: "Gemini", groq: "Groq", mistral: "Mistral", openrouter: "OpenRouter", nvidia: "NVIDIA NIM" } as const)[settings.provider] + ".", ({ gemini: "Gemini", groq: "Groq", mistral: "Mistral", openrouter: "OpenRouter", nvidia: "NVIDIA NIM" } as const)[settings.provider] + " only.", "Только " + ({ gemini: "Gemini", groq: "Groq", mistral: "Mistral", openrouter: "OpenRouter", nvidia: "NVIDIA NIM" } as const)[settings.provider] + ".")}
             >
               <Segmented<AIProviderPreference>
                 label={tr("Fournisseur", "Provider", "Провайдер")}
@@ -201,6 +228,9 @@ export function AISettings() {
                   { value: "auto", label: tr("Automatique", "Automatic", "Авто") },
                   { value: "gemini", label: "Gemini" },
                   { value: "groq", label: "Groq" },
+                  { value: "mistral", label: "Mistral" },
+                  { value: "openrouter", label: "OpenRouter" },
+                  { value: "nvidia", label: "NVIDIA NIM" },
                 ]}
               />
             </SettingsRow>
@@ -226,7 +256,7 @@ export function AISettings() {
             </SettingsRow>
             <SettingsRow
               label={tr("Aujourd'hui", "Today", "Сегодня")}
-              description={(["Gemini", "Groq"] as const).map((name) => {
+              description={(["Gemini", "Groq", "Mistral", "OpenRouter", "NVIDIA NIM"] as const).map((name) => {
                 const entry = settings.usage.providers[name];
                 const hold = settings.usage.onHold[name];
                 const spent = entry
@@ -282,6 +312,18 @@ export function AISettings() {
                   <label className="field">
                     <span className="field-label">{tr("Modèle Groq", "Groq model", "Модель Groq")}</span>
                     <input className="input" value={models.groq} spellCheck={false} onChange={(event) => setModels((current) => ({ ...current, groq: event.target.value }))} onBlur={() => saveModel("groq")} />
+                  </label>
+                  <label className="field">
+                    <span className="field-label">{tr("Modèle Mistral", "Mistral model", "Модель Mistral")}</span>
+                    <input className="input" value={models.mistral} spellCheck={false} onChange={(event) => setModels((current) => ({ ...current, mistral: event.target.value }))} onBlur={() => saveModel("mistral")} />
+                  </label>
+                  <label className="field">
+                    <span className="field-label">{tr("Modèle OpenRouter", "OpenRouter model", "Модель OpenRouter")}</span>
+                    <input className="input" value={models.openrouter} spellCheck={false} onChange={(event) => setModels((current) => ({ ...current, openrouter: event.target.value }))} onBlur={() => saveModel("openrouter")} />
+                  </label>
+                  <label className="field">
+                    <span className="field-label">{tr("Modèle NVIDIA NIM", "NVIDIA NIM model", "Модель NVIDIA NIM")}</span>
+                    <input className="input" value={models.nvidia} spellCheck={false} onChange={(event) => setModels((current) => ({ ...current, nvidia: event.target.value }))} onBlur={() => saveModel("nvidia")} />
                   </label>
                 </div>
               </div>
