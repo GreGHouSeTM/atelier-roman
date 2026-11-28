@@ -1064,9 +1064,13 @@ async function testProvider(provider: ProviderName): Promise<AIProviderHealth> {
 /** Sends a tiny real request to each provider. Keys never leave the server. */
 export async function testAIProviders(): Promise<AIProviderHealth[]> {
   if (isMockAI()) {
-    return (["Gemini", "Groq", "Mistral", "OpenRouter", "NVIDIA NIM"] as ProviderName[]).map((provider) => ({
-      provider, status: provider === "Gemini" ? "valid" : "missing", latencyMs: provider === "Gemini" ? 1 : undefined,
-      model: "mock", keyConfigured: provider === "Gemini",
+    const providers: ProviderName[] = ["Gemini", "Groq", "Mistral", "OpenRouter", "NVIDIA NIM"];
+    return providers.map((provider): AIProviderHealth => ({
+      provider,
+      status: provider === "Gemini" ? "valid" : "missing",
+      latencyMs: provider === "Gemini" ? 1 : undefined,
+      model: "mock",
+      keyConfigured: provider === "Gemini",
     }));
   }
   return Promise.all((["Gemini", "Groq", "Mistral", "OpenRouter", "NVIDIA NIM"] as ProviderName[]).map(testProvider));
