@@ -14,9 +14,14 @@ import styles from "./settings.module.css";
 
 const MEMORY_KEY = "atelier-roman-auto-memory";
 
+type ProviderId = "gemini" | "groq" | "mistral" | "openrouter" | "nvidia";
+
 type SettingsChange = {
   gemini?: { key?: string | null; model?: string | null };
   groq?: { key?: string | null; model?: string | null };
+  mistral?: { key?: string | null; model?: string | null };
+  openrouter?: { key?: string | null; model?: string | null };
+  nvidia?: { key?: string | null; model?: string | null };
   provider?: AIProviderPreference;
   budget?: AISettingsResponse["budget"];
 };
@@ -33,7 +38,7 @@ export function AISettings() {
   const [testing, setTesting] = useState(false);
   const [testError, setTestError] = useState(false);
   const [memory, setMemory] = useState(true);
-  const [models, setModels] = useState({ gemini: "", groq: "" });
+  const [models, setModels] = useState({ gemini: "", groq: "", mistral: "", openrouter: "", nvidia: "" });
 
   const load = useCallback(async () => {
     try {
@@ -41,7 +46,7 @@ export function AISettings() {
       if (!response.ok) throw new Error("AI_SETTINGS_READ_FAILED");
       const data = (await response.json()) as AISettingsResponse;
       setSettings(data);
-      setModels({ gemini: data.gemini.model, groq: data.groq.model });
+      setModels({ gemini: data.gemini.model, groq: data.groq.model, mistral: data.mistral.model, openrouter: data.openrouter.model, nvidia: data.nvidia.model });
       setLoadError(false);
     } catch {
       setLoadError(true);
@@ -81,20 +86,26 @@ export function AISettings() {
     }
   }
 
-  async function removeKey(provider: "gemini" | "groq") {
-    const name = provider === "gemini" ? "Gemini" : "Groq";
-    const other = provider === "gemini" ? settings?.groq : settings?.gemini;
+  async function removeKey(provider: ProviderId) {
+    const names: Record<ProviderId, string> = {
+      gemini: "Gemini", groq: "Groq", mistral: "Mistral", openrouter: "OpenRouter", nvidia: "NVIDIA NIM",
+    };
+    const name = names[provider];
+    const otherConfigured = Object.entries(settings || {}).some(([id, value]) =>
+      ["gemini", "groq", "mistral", "openrouter", "nvidia"].includes(id)
+      && id !== provider
+      && Boolean((value as AISettingsResponse["gemini"]).configured),
+    );
     const ok = await confirm({
-      title: tr(`Supprimer la clé ${name} ?`, `Remove the ${name} key?`, `Удалить ключ ${name}?`),
-      description: other?.configured
-        ? tr(`L'assistant utilisera alors uniquement ${provider === "gemini" ? "Groq" : "Gemini"}.`, `The assistant will then only use ${provider === "gemini" ? "Groq" : "Gemini"}.`, `Ассистент будет использовать только ${provider === "gemini" ? "Groq" : "Gemini"}.`)
-        : tr("Sans clé, l'assistant et les outils d'IA ne fonctionneront plus jusqu'à ce que vous en ajoutiez une.", "Without a key, the assistant and AI tools stop working until you add one.", "Без ключа ассистент и инструменты ИИ не будут работать, пока вы не добавите ключ."),
+      title: tr("Supprimer la clé " + name + " ?", "Remove the " + name + " key?", "Удалить ключ " + name + "?"),
+      description: otherConfigured
+        ? tr("Les autres fournisseurs configurés resteront disponibles.", "Other configured providers will remain available.", "Другие настроенные провайдеры останутся доступны.")
+        : tr("Ajoutez une clé pour réactiver les outils IA.", "Add a key to enable AI tools again.", "Добавьте ключ, чтобы снова включить ИИ."),
       confirmLabel: tr("Supprimer la clé", "Remove key", "Удалить ключ"),
       destructive: true,
     });
-    if (ok) await save({ [provider]: { key: null } }, tr(`Clé ${name} supprimée`, `${name} key removed`, `Ключ ${name} удалён`));
+    if (ok) await save({ [provider]: { key: null } }, tr("Clé " + name + " supprimée", name + " key removed", "Ключ " + name + " удалён"));
   }
-
   async function testConnection() {
     setTesting(true);
     setTestError(false);
@@ -114,7 +125,7 @@ export function AISettings() {
     try { window.localStorage.setItem(MEMORY_KEY, enabled ? "on" : "off"); } catch { /* ignore */ }
   }
 
-  function saveModel(provider: "gemini" | "groq") {
+  function saveModel(provider: ProviderId) {
     const value = models[provider].trim();
     if (!settings || value === settings[provider].model) return;
     void save({ [provider]: { model: value || null } }, tr("Modèle enregistré", "Model saved", "Модель сохранена"));
@@ -141,7 +152,7 @@ export function AISettings() {
       tone="ai"
       icon={<Sparkles size={17} />}
       title={tr("Intelligence artificielle", "Artificial intelligence", "Искусственный интеллект")}
-      description={tr("Une clé Gemini ou Groq suffit pour activer l'assistant. Les deux sont gratuites.", "A Gemini or Groq key is enough to turn on the assistant. Both are free.", "Достаточно ключа Gemini или Groq, чтобы включить ассистента. Оба бесплатны.")}
+      description={tr("Configurez un ou plusieurs fournisseurs IA et choisissez celui utilisé par défaut.", "Configure one or more AI providers and choose which one is used by default.", "Настройте одного или нескольких поставщиков ИИ и выберите используемого по умолчанию.")}
     >
       {settings?.mock && (
         <Banner tone="ai" icon={<Sparkles size={16} />} title={tr("Mode démonstration", "Demo mode", "Демонстрационный режим")}>
