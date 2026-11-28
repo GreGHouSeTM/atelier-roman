@@ -8,7 +8,7 @@ import type { AIProviderSettings } from "@/app/api/settings/ai/route";
 import styles from "./settings.module.css";
 
 export type AIKeyRowProps = {
-  name: "Gemini" | "Groq";
+  name: "Gemini" | "Groq" | "Mistral" | "OpenRouter" | "NVIDIA NIM";
   /** Short description of the provider's role. */
   role: string;
   helpUrl: string;
