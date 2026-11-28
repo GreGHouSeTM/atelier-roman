@@ -62,6 +62,25 @@ test("AI keys are kept in this browser and never shown in clear", async ({ page 
   expect(stored.GEMINI_API_KEY).toBe("AIzaTestKey1234567890abcd");
 });
 
+test("Mistral, OpenRouter and NVIDIA NIM keys can be configured in web settings", async ({ page }) => {
+  await page.goto(`${BASE}/settings/`);
+
+  const providers = [
+    { placeholder: "Collez ici votre clé Mistral", key: "MISTRAL_API_KEY", value: "MistralTestKey1234567890", suffix: "7890" },
+    { placeholder: "Collez ici votre clé OpenRouter", key: "OPENROUTER_API_KEY", value: "OpenRouterTestKey1234567890", suffix: "7890" },
+    { placeholder: "Collez ici votre clé NVIDIA NIM", key: "NVIDIA_NIM_API_KEY", value: "NvidiaNimTestKey1234567890", suffix: "7890" },
+  ];
+
+  for (const provider of providers) {
+    await page.getByPlaceholder(provider.placeholder).fill(provider.value);
+    await page.getByPlaceholder(provider.placeholder).press("Enter");
+    await expect(page.getByText("••••" + provider.suffix).last()).toBeVisible();
+  }
+
+  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("atelier-roman-ai-settings") || "{}"));
+  for (const provider of providers) expect(stored[provider.key]).toBe(provider.value);
+});
+
 test("the backups section asks for a folder, and the library says novels are only in the browser", async ({ page }) => {
   await page.goto(`${BASE}/`);
   await expect(page.getByText(/choisissez un dossier de sauvegarde/)).toBeVisible();
