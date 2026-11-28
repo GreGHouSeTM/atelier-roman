@@ -1,9 +1,11 @@
 Option Explicit
-Dim shell, fso, folder, command
+' Atelier Roman : demarrage par double-clic.
+' Lance START-WINDOWS.bat dans une fenetre reduite (visible dans la barre des taches) :
+' le navigateur s'ouvre tout seul quand l'application est prete, et en cas de probleme
+' le message reste lisible dans cette fenetre.
+Dim shell, fso, folder
 Set shell = CreateObject("WScript.Shell")
 Set fso = CreateObject("Scripting.FileSystemObject")
 folder = fso.GetParentFolderName(WScript.ScriptFullName)
 shell.CurrentDirectory = folder
-command = "cmd.exe /c """ & folder & "\START-WINDOWS.bat"""
-' Lance le serveur sans afficher la fenetre de commande.
-shell.Run command, 0, False
+shell.Run "cmd.exe /d /c """ & folder & "\START-WINDOWS.bat""", 7, False

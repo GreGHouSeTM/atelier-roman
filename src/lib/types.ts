@@ -49,10 +49,28 @@ export type SceneRevision = {
   preserveNotes: string;
   intensity: "light" | "deep" | "bold";
   length: "shorter" | "similar" | "longer";
-  action: "rewrite" | "restore" | "annotation";
+  /**
+   * What produced this version: a chapter revision ("rewrite"), an annotation-driven rewrite, a restore,
+   * an accepted assistant proposal, automatic drafting ("generation") or a manual snapshot.
+   */
+  action: "rewrite" | "restore" | "annotation" | "assistant" | "generation" | "manual";
   appliedAnnotationIds?: string[];
   /** Annotation anchor/status snapshot for the originalText version. */
   annotationState?: Array<{ id: string; start: number; end: number; status: "open" | "applied" | "orphaned" }>;
+};
+
+/**
+ * Novel memory for one written scene. `sourceHash` is `hashText(scene.text)` at the time the digest
+ * was produced: when it no longer matches, the memory is stale and gets refreshed in the background.
+ */
+export type SceneMemory = {
+  summary: string;
+  /** Short factual statements the text establishes (who knows what, injuries, dates, objects, promises…). */
+  facts: string[];
+  sourceHash: string;
+  /** Length of the text the digest describes: tells a light retouch from a real rewrite. */
+  sourceLength?: number;
+  updatedAt: string;
 };
 
 export type Scene = {
@@ -67,6 +85,56 @@ export type Scene = {
   revisionHistory?: SceneRevision[];
   /** Author comments anchored to exact text passages in this scene. */
   annotations?: SceneAnnotation[];
+  /** Novel memory: a factual digest of what the written text establishes, kept in sync automatically. */
+  memory?: SceneMemory;
+};
+
+/**
+ * One observation of the Révision screen: an editor's remark on a chapter (Chapitre tab)
+ * or on the whole book (Roman tab). Every observation can be turned into a reviewable correction.
+ */
+export type ReviewObservation = {
+  id: string;
+  /** high = important, medium = à améliorer, low = détail. */
+  severity: "high" | "medium" | "low";
+  /**
+   * Chapter review: rhythm, dialogue, show, clarity, pov, repetition, continuity, style.
+   * Book review: structure, pacing, arc, thread, promise, synopsis.
+   */
+  category: string;
+  title: string;
+  /** What does not work and why, for the reader. */
+  explanation: string;
+  /** A concrete direction for the correction. */
+  suggestion?: string;
+  /** Scene the observation is anchored to (chapter review). */
+  sceneId?: string;
+  /** Chapter concerned (book review). */
+  chapterId?: string;
+  /** Exact passage of the scene text, verified when the analysis was received. */
+  quote?: string;
+  /** ouverte / corrigée / ignorée. */
+  status: "open" | "corrected" | "ignored";
+};
+
+/** Last editorial diagnosis of a chapter, kept until the next analysis. */
+export type ChapterReview = {
+  analyzedAt: string;
+  /** hashText of the chapter text when it was analysed: a different hash means the analysis is out of date. */
+  textHash: string;
+  /** Short editorial assessment, strengths first. */
+  assessment: string;
+  strengths: string[];
+  observations: ReviewObservation[];
+  /** Some scenes were too long for the AI quota and were read only in part (opening and end). */
+  partialRead?: boolean;
+};
+
+/** Last whole-book analysis (structure, pacing, arcs, threads, promises, synopsis). */
+export type BookReview = {
+  analyzedAt: string;
+  assessment: string;
+  observations: ReviewObservation[];
 };
 
 export type Chapter = {
@@ -81,6 +149,8 @@ export type Chapter = {
   wordTarget: number;
   status: SceneStatus;
   scenes: Scene[];
+  /** Last editorial diagnosis of this chapter (Révision › Chapitre). */
+  review?: ChapterReview;
 };
 
 export type Character = {
@@ -160,6 +230,98 @@ export type EditorialHistoryEntry = {
   operations: EditorialUndoOperation[];
 };
 
+export type CoverSettings = {
+  /** "generated" draws a typographic cover from the title; "image" uses the author's own picture. */
+  mode: "generated" | "image";
+  /** Data URL (JPEG/PNG) of the uploaded cover, already resized for e-readers. */
+  imageDataUrl?: string;
+  /** Identifier of the generated-cover template. */
+  template?: string;
+  /** Identifier of the generated-cover colour palette. */
+  palette?: string;
+};
+
+/** Everything needed to turn the manuscript into a finished book. Edited on the Publish page. */
+export type PublicationSettings = {
+  author?: string;
+  publisher?: string;
+  isbn?: string;
+  /** Back-cover copy, also written to the EPUB metadata description. */
+  description?: string;
+  keywords?: string;
+  /** Rights line, e.g. "© 2026 Jeanne Martin. Tous droits réservés." */
+  rights?: string;
+  publicationYear?: string;
+  dedication?: string;
+  epigraph?: string;
+  epigraphSource?: string;
+  acknowledgements?: string;
+  aboutAuthor?: string;
+  cover?: CoverSettings;
+  /** Whether the free draft (project.manuscript) is exported in addition to the chapters. */
+  includeFreeDraft?: boolean;
+  /** How chapter headings are rendered: "Chapitre 1" + title, title only, or number only. */
+  chapterHeading?: "number-title" | "title" | "number";
+  /** Typographic theme identifier of the e-book. */
+  theme?: string;
+  /** Apply typographic polish (non-breaking spaces, quotes, dashes) at export time. */
+  smartTypography?: boolean;
+  /** Show a human-readable table of contents page after the front matter (default true). */
+  tableOfContents?: boolean;
+  print?: { paper?: string; font?: string; fontSize?: string; lineHeight?: string };
+};
+
+export type WritingGoals = {
+  /** Words the author wants to write per day. 0 or undefined disables the daily goal. */
+  dailyWords?: number;
+  /** ISO date (YYYY-MM-DD) by which the first draft should be finished. */
+  deadline?: string;
+};
+
+export type CoherenceIssue = {
+  id: string;
+  severity: "high" | "medium" | "low";
+  category: "character" | "timeline" | "plot" | "world" | "continuity" | "style";
+  title: string;
+  /** What contradicts what, in plain language. */
+  explanation: string;
+  /** Scenes involved in the contradiction. */
+  sceneIds: string[];
+  /** Short verbatim quotes that evidence the problem (best effort). */
+  evidence?: string[];
+  /** A concrete way to resolve it. */
+  suggestion: string;
+  status: "open" | "resolved" | "ignored";
+  /** Evidence side by side: verified quotes, each from a scene (or from the bible when sceneId is absent). */
+  quotes?: Array<{ sceneId?: string; quote: string }>;
+  /** Stable key (category, scenes, evidence) used to keep resolved / ignored states across checks. */
+  signature?: string;
+};
+
+export type CoherenceReport = {
+  checkedAt: string;
+  issues: CoherenceIssue[];
+  /** Number of written scenes that were compared. */
+  sceneCount?: number;
+};
+
+/**
+ * How the AI must write, so that its text stays close to the author's own hand.
+ * Each "avoid" rule is both given to the AI and enforced on everything it returns.
+ */
+export type WritingRules = {
+  /** No em dash or en dash (— –): typical of machine-written prose. Dialogue lines then open with a hyphen. */
+  avoidEmDash?: boolean;
+  /** No asterisks (* or **) for emphasis. */
+  avoidAsterisk?: boolean;
+  /** Three plain dots instead of the single ellipsis character (…). */
+  avoidEllipsisChar?: boolean;
+  /** No semicolons (;): replaced by a comma when the AI uses one anyway. */
+  avoidSemicolon?: boolean;
+  /** Free-form instructions: words, expressions or habits to avoid ("pas de « soudain »", "pas de listes de trois adjectifs"…). */
+  instructions?: string;
+};
+
 export type BookProject = BookDraft & {
   /** The author's original free-form idea, kept separate from AI-polished pitch/synopsis. */
   originalIdea?: string;
@@ -181,6 +343,17 @@ export type BookProject = BookDraft & {
   timelineEvents: TimelineEvent[];
   /** Reversible applications made by the editorial correction workspace. */
   editorialHistory?: EditorialHistoryEntry[];
+  /** Book production settings (metadata, cover, front/back matter, layout). */
+  publication?: PublicationSettings;
+  goals?: WritingGoals;
+  /** Total manuscript word count at the end of each day the author worked (key: YYYY-MM-DD, local time). */
+  writingLog?: Record<string, number>;
+  /** How the AI must write (characters and habits to avoid). Edited in the Brief, section "La voix". */
+  writingRules?: WritingRules;
+  /** Last narrative-consistency report. */
+  coherence?: CoherenceReport;
+  /** Last whole-book analysis of the Révision screen (Roman tab). */
+  bookReview?: BookReview;
 };
 
 export const EMPTY_DRAFT: BookDraft = {

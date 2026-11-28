@@ -1,183 +1,122 @@
 # Atelier Roman
 
-**De l'idée au livre terminé.** Atelier Roman est un studio local-first de création littéraire assistée par IA. Il démarre comme une application web exécutée sur le PC de l'auteur, avec une interface en français, anglais et russe. L'architecture est préparée pour une future synchronisation cloud, qui n'est pas encore activée.
+**De l'idée au livre terminé.** Atelier Roman est un atelier d'écriture de romans qui fonctionne sur votre ordinateur, dans votre navigateur. Il vous accompagne en cinq étapes, avec une IA (Gemini ou Groq) qui joue le rôle de partenaire éditorial : elle connaît tout votre roman, propose, et **ne modifie jamais votre texte sans votre accord**.
 
-## Direction d'expérience — version 0.2.8
+- Vos romans restent sur votre ordinateur. Ils sont enregistrés automatiquement, et copiés chaque jour dans un dossier de sauvegarde.
+- Interface en français, anglais et russe. La langue de chaque livre est indépendante de celle de l'interface.
+- Sans clé d'IA, tout fonctionne sauf l'assistant et les outils d'IA.
 
-Atelier Roman suit désormais une règle d'interface progressive : les tâches quotidiennes restent visibles, les options avancées sont accessibles sans encombrer les écrans, et chaque information narrative a une place de référence unique. Le synopsis est le résumé complet de l'histoire ; le pitch est une présentation courte ; l'idée d'origine reste une note libre facultative.
+## Installer sous Windows 10 ou 11
 
-La navigation d'un projet distingue cinq espaces principaux (Vue d'ensemble, Écriture, Plan, Personnages, Univers) et les outils complémentaires (Brief, Génération, Révision, Analyse, Publication). Les menus secondaires restent fermés tant que l'auteur ne les ouvre pas.
+1. **Installez Node.js 22 LTS** depuis <https://nodejs.org/> (bouton « LTS », options par défaut).
+2. **Récupérez Atelier Roman** : téléchargez l'archive ZIP du dépôt et extrayez-la, par exemple dans `Documents\Atelier Roman\Application`. Évitez un dossier synchronisé en permanence (OneDrive) pour le dossier de l'application.
+3. **Double-cliquez sur `START-ATELIER.vbs`.** La première fois, Atelier Roman installe ses composants puis prépare l'application : comptez quelques minutes. Une fenêtre réduite apparaît dans la barre des tâches ; le navigateur s'ouvre tout seul sur <http://127.0.0.1:3000> quand tout est prêt.
+4. Pour les fois suivantes, le démarrage prend quelques secondes. Vous pouvez créer un raccourci vers `START-ATELIER.vbs` sur le Bureau.
+5. **Pour quitter**, double-cliquez sur `STOP-ATELIER.vbs` (ou fermez la fenêtre d'Atelier Roman). Rien n'est perdu : tout est déjà enregistré.
 
-Les principes de conception sont documentés dans `docs/PRODUCT-EXPERIENCE.md`.
+`START-WINDOWS.bat` fait la même chose dans une fenêtre visible : utile pour lire un message d'erreur.
 
-## Version 0.2.8 — expérience unifiée
+## Utiliser Atelier Roman sans rien installer (version web)
 
-- Navigation de projet recentrée sur les espaces de travail fréquents ; les outils secondaires restent accessibles dans un menu fermé par défaut.
-- Brief du roman progressif : synopsis au premier plan, idée d'origine et pitch facultatifs, paramètres avancés repliés.
-- Un seul point d'édition pour le synopsis ; état d'analyse éditoriale explicite quand aucun point n'est détecté.
-- Hiérarchie visuelle harmonisée sur bibliothèque, création, atelier, studio, plan, génération, fiches, révision, analyse et publication.
-- Contrôles clavier et affichage mobile renforcés ; tests E2E ajoutés pour la navigation et le brief.
-- Principes et critères d'acceptation : `docs/PRODUCT-EXPERIENCE.md`.
+Sur un ordinateur où vous ne pouvez rien installer (ordinateur professionnel sans droits administrateur), ouvrez simplement :
 
-## Ce qui est déjà implémenté
+**<https://greghousetm.github.io/atelier-roman/>**
 
-### Création
-- Bibliothèque de projets et sauvegarde/restauration JSON.
-- **Mode Simple** pour démarrer avec les paramètres essentiels.
-- **Mode Avancé** pour accéder à tous les paramètres littéraires.
-- Proposition IA individuelle pour chaque champ affiché.
-- Action globale pour compléter les champs vides sans écraser les choix de l'auteur.
-- La langue de l'interface est indépendante de la langue du roman.
+C'est la même application, entièrement dans le navigateur : aucun programme, aucun serveur. Différences avec la version Windows :
 
-### Construction du roman
-- Génération IA d'un plan de chapitres par lots, avec sauvegarde de chaque lot.
-- Fiches de personnages et de lieux.
-- Proposition IA pour chaque champ de personnage et de lieu, plus complétion globale des fiches.
-- Ajout, modification, suppression et déplacement des chapitres et scènes.
-- Proposition IA champ par champ pour les titres, résumés, objectifs et points de bascule des chapitres/scènes.
-- Projet organisé en chapitres et scènes plutôt qu'en un seul bloc de texte.
+- **Vos romans et vos clés restent dans le navigateur de cet ordinateur.** Rien n'est envoyé ailleurs, sauf le texte transmis à Gemini ou Groq quand vous faites appel à l'IA. Il n'y a pas de synchronisation entre ordinateurs : pour passer un roman d'un ordinateur à l'autre, utilisez **Réglages › Sauvegardes › Tout exporter**, puis **Restaurer depuis un fichier** sur l'autre ordinateur.
+- **Sauvegardes** : avec Chrome ou Edge, choisissez une fois un dossier dans **Réglages › Sauvegardes** (par exemple dans Documents) ; chaque roman y est copié automatiquement, avec une version par jour. Après un redémarrage du navigateur, un clic sur « Autoriser » suffit pour reprendre les copies. Avec un autre navigateur, exportez régulièrement vos romans.
+- **Pas de mise à jour à faire** : la page en ligne est toujours la dernière version.
+- Le pare-feu de certaines entreprises bloque Google ou Groq : dans ce cas l'assistant ne peut pas répondre ; « Tester la connexion » le montre tout de suite.
+- Sur un ordinateur partagé, supprimez vos clés dans les Réglages en partant.
 
-### Rédaction
-- Studio d'écriture avec sélection du manuscrit libre ou d'une scène.
-- Vue livre avec rendu typographique sur papier.
-- Sauvegarde automatique locale du Studio.
-- Continuation IA depuis le document sélectionné.
-- Réécriture IA d’un passage sélectionné, avec comparaison original/proposition et remplacement strictement limité à la sélection.
-- Génération scène par scène, sur un chapitre ou sur tout le plan.
-- Sauvegarde après chaque scène générée ; les scènes déjà rédigées sont ignorées lors de la reprise.
+**Mise en ligne (une seule fois, par le propriétaire du dépôt)** : sur GitHub, **Settings › General › Danger Zone › Change visibility → Public** (GitHub Pages est gratuit pour un dépôt public ; le dépôt ne contient aucun roman ni aucune clé), puis **Settings › Pages › Build and deployment › Source : GitHub Actions**. Ensuite, chaque modification fusionnée sur `main` met la version web à jour automatiquement en quelques minutes (workflow `.github/workflows/pages.yml`).
 
-### Analyse et publication
-- Tableau de bord structurel et analyse IA du plan.
-- Espace de corrections éditoriales : préparation des propositions sur plusieurs observations, sélection des changements, détection des conflits de cible et application groupée.
-- Historique réversible des corrections éditoriales, avec protection des champs retouchés manuellement après application.
-- Import d'un roman rédigé dans un outil d'IA externe depuis un fichier JSON structuré Atelier Roman, ou import d'un manuscrit libre TXT/Markdown.
-- Gestionnaire de mises à jour Windows intégré à la bibliothèque : vérification GitHub et installation en un clic après configuration initiale.
-- Export EPUB 3 généré localement.
-- Préparation d'un PDF paginé via la fenêtre d'impression du navigateur (choisir « Enregistrer au format PDF »).
-- Export TXT et Markdown.
-- Conversion MOBI déclenchable depuis l'application si Calibre est installé sur le PC.
+## Activer l'assistant (clé d'IA gratuite)
 
-## Importer un roman rédigé avec une IA externe
+Dans l'application : **Réglages › Intelligence artificielle**. Il n'y a aucun fichier à modifier.
 
-Atelier Roman ne nécessite pas d'API Gemini ou Groq pour importer un contenu déjà rédigé par ChatGPT ou un autre outil.
+- **Gemini** (recommandé) : créez une clé sur [Google AI Studio](https://aistudio.google.com/apikey), puis collez-la dans le champ « Clé Gemini ».
+- **Groq** (secours, très rapide) : créez une clé sur la [console Groq](https://console.groq.com/keys).
+- Une seule clé suffit. Avec les deux, Atelier Roman utilise Gemini et bascule sur Groq si Gemini est saturé.
+- **Tester la connexion** vérifie chaque clé et affiche le temps de réponse.
 
-- Dans la bibliothèque, choisir **Importer un contenu IA**.
-- Télécharger le modèle JSON fourni par l'application.
-- Demander à l'IA de le remplir en conservant strictement le format `atelier-roman-import`, version `1`.
-- Importer le fichier JSON, vérifier l'aperçu, puis créer le projet.
+Les clés restent sur votre ordinateur (dans le fichier `.env.local` du dossier de l'application) et ne sont jamais réaffichées en entier. Le texte du roman n'est envoyé au fournisseur que lorsque vous faites appel à l'IA ; consultez ses conditions avant d'y soumettre un manuscrit confidentiel.
 
-Le format structuré peut renseigner les champs du projet, les personnages, les lieux, les fils narratifs, la chronologie, les chapitres, les scènes et le texte intégral des scènes. Les identifiants sont recréés à l'import et les références de chronologie sont remappées.
+## Le parcours en cinq étapes
 
-Un fichier TXT ou Markdown classique est aussi accepté : son contenu est placé dans le manuscrit libre. Un texte brut ne peut pas remplir de façon fiable les fiches et les chapitres sans structure explicite. L'import crée toujours un nouveau projet et n'écrase pas les romans existants. Taille maximale actuelle : 25 Mo.
+1. **Préparer** — le *brief* (idée, pitch, synopsis, intentions), les *personnages* et l'*univers*. L'IA peut proposer chaque champ ; elle ne remplace jamais ce que vous avez écrit sans que vous le demandiez.
+2. **Construire** — le *plan* en chapitres et scènes, que l'IA peut générer à partir du brief. Elle peut aussi rédiger un premier jet des scènes, une par une.
+3. **Écrire** — le *manuscrit*, avec l'assistant à droite : il propose des modifications, que vous acceptez ou refusez. Chaque remplacement est gardé dans l'historique de la scène et peut être annulé.
+4. **Réviser** — diagnostic d'un chapitre, analyse du roman entier, cohérence (dates, personnages, fils d'intrigue).
+5. **Publier** — le *livre* : métadonnées, couverture, aperçu, puis export EPUB 3 (et Word, PDF par impression, Markdown, texte).
 
-## Mises à jour intégrées (Windows)
+La *mémoire du roman* (un résumé de chaque scène écrite, tenu à jour en arrière-plan) permet à l'assistant de se souvenir de toute l'histoire. Elle peut être désactivée dans les Réglages.
 
-Le gestionnaire est accessible depuis la bibliothèque. Comme le dépôt GitHub est privé, il faut configurer une seule fois un jeton d'accès personnel GitHub à granularité fine :
+## Importer un texte existant
 
-1. Ouvrir le lien de création proposé dans l'application.
-2. Limiter l'accès au dépôt `GreGHouSeTM/atelier-roman`.
-3. Accorder uniquement **Contents: Read-only** (la lecture des métadonnées du dépôt est gérée par GitHub).
-4. Coller le jeton dans l'application et enregistrer.
+**Importer** (barre latérale) accepte :
 
-Le jeton est chiffré avec Windows DPAPI, lié au compte Windows courant, et conservé dans `%APPDATA%\\AtelierRoman\\update-config.json`, en dehors du dossier du programme et de `.env.local`. Il n'est pas renvoyé à l'interface.
+- **Word (.docx)**, **texte (.txt)** et **Markdown (.md)**. Les chapitres sont reconnus automatiquement (« Chapitre 12 », « CHAPITRE XII », « Chapter 3 », « Глава 4 », titres Markdown `#`, styles de titre de Word, numéros seuls sur leur ligne) et les séparateurs `***`, `* * *` ou `---` découpent les scènes. L'italique de Word devient `*…*`. Sans titre de chapitre, vous choisissez entre un chapitre unique et le brouillon libre.
+- **Fichier Atelier Roman (.json)** : un roman exporté, une sauvegarde complète ou une copie de sauvegarde.
+- **Le format structuré `atelier-roman-import`** (version 1), pour un roman préparé avec une IA externe : brief, personnages, lieux, fils narratifs, chronologie, chapitres et scènes. Les identifiants sont recréés et les références remappées.
 
-Ensuite, **Vérifier les mises à jour** puis **Installer** suffisent. Le programme ferme son serveur local, prépare et vérifie l'archive, conserve `.env.local`, `node_modules` et les données IndexedDB du navigateur, remplace les fichiers, réinstalle les dépendances si elles ont changé et redémarre l'application. Une copie temporaire des anciens fichiers est conservée le temps de l'installation afin de pouvoir revenir à la version précédente en cas d'échec.
+Un aperçu (titre modifiable, langue détectée, nombre de chapitres, de scènes et de mots, premières lignes) est toujours affiché avant la création. Un roman existant n'est jamais remplacé sans votre choix explicite : *Remplacer*, *Importer comme copie* ou *Ignorer*. Taille maximale : 25 Mo. Les formats .doc, .odt, .rtf et .pdf ne sont pas lus : enregistrez d'abord le document en .docx.
 
-**Première installation de cette fonction :** une version antérieure d'Atelier Roman ne peut pas se mettre à jour elle-même. Il faut installer manuellement une dernière fois la version qui contient ce gestionnaire. Les mises à jour suivantes pourront être faites depuis la bibliothèque. Cette fonction est actuellement réservée à Windows.
+## Sauvegardes et restauration
 
-## Ce qui reste à développer
+- Les romans sont enregistrés dans le navigateur à chaque modification, puis **copiés sur le disque** quelques secondes plus tard, dans `Documents\Atelier Roman\Sauvegardes` : une copie « la plus récente » et **une copie par jour pendant 30 jours** pour chaque roman. Ce dossier est en dehors de l'application : une mise à jour ou une réinstallation n'y touche pas. Vous pouvez le choisir avec `ATELIER_BACKUP_DIR` dans `.env.local`.
+- Si le navigateur perd ses données, la **Bibliothèque** signale les romans retrouvés dans les sauvegardes et propose de les restaurer. Un roman déjà présent n'est jamais écrasé.
+- **Réglages › Sauvegardes** liste chaque roman sauvegardé et ses versions quotidiennes. Restaurer une version se fait *comme copie* (rien d'autre ne change) ou *à la place* de la version actuelle, après confirmation ; la version remplacée est d'abord gardée dans les sauvegardes.
+- Supprimer un roman de la bibliothèque laisse sa copie sur le disque.
+- **Tout exporter (.json)** crée un fichier unique à garder ailleurs (clé USB, autre ordinateur) ; il se réimporte depuis *Importer*.
+- Les sauvegardes utilisent le navigateur de ce PC. Si vous changez de navigateur, restaurez vos romans depuis la Bibliothèque ou importez votre export.
 
-Cette version est un premier incrément fonctionnel, pas encore la version finale du produit. Les briques suivantes restent à construire ou à approfondir : éditeur riche Tiptap (la sélection/réécriture actuelle est opérationnelle dans le textarea, Tiptap permettra les annotations et la mise en forme), mémoire narrative persistante avancée, suivi des fils d'intrigue et de la chronologie, gestion complète des tomes/sagas, file de génération exécutée côté serveur après fermeture de l'onglet, historique/branches de versions, contrôle approfondi de cohérence, couverture, export DOCX, validation EPUBCheck et synchronisation cloud.
+## Mises à jour
 
-Le MOBI est un format ancien ; l'EPUB est le format numérique principal. La conversion MOBI requiert Calibre installé localement. Le PDF utilise pour l'instant l'impression du navigateur et non un moteur PDF serveur.
+**Réglages › Mises à jour**, puis *Rechercher une mise à jour* et *Installer*. Atelier Roman s'arrête quelques minutes, installe la nouvelle version, la prépare et redémarre ; la page se recharge seule. Vos romans, vos sauvegardes et vos clés d'IA sont conservés. En cas d'échec, l'ancienne version est remise en place.
 
-## Prérequis Windows
+Le dépôt du code étant privé, il faut une seule fois un **jeton GitHub** (*fine-grained personal access token*) :
 
-- Windows 10 ou 11.
-- Node.js 22 ou plus récent (Node 22 LTS recommandé).
-- npm fourni avec Node.
-- Une clé API Gemini (recommandée) et éventuellement Groq pour le secours IA.
-- Calibre uniquement si l'export MOBI est nécessaire.
+1. Sur GitHub : *Settings › Developer settings › Fine-grained tokens › Generate new token* (le lien est dans les Réglages).
+2. *Repository access* : uniquement `GreGHouSeTM/atelier-roman`. *Permissions* : **Contents : Read-only**.
+3. Collez le jeton dans *Accès GitHub*. Il est chiffré par Windows pour votre compte (`%APPDATA%\AtelierRoman\update-config.json`), hors du dossier de l'application, et n'est jamais réaffiché.
 
-## Démarrer l'application
+**Première mise à jour depuis la version 0.2.13 ou antérieure.** C'est l'ancienne version qui installe la nouvelle : elle n'attend que 6 minutes le redémarrage, alors que la nouvelle version doit être préparée une première fois (installation des composants puis préparation, plusieurs minutes sur un PC lent). Si cette installation annonce un échec (l'ancienne version est alors remise en place) ou si rien ne répond après 15 minutes, ne la relancez pas : faites cette mise à jour à la main, comme décrit ci-dessous ; la nouvelle version se prépare alors sans limite de temps à son premier lancement. Les mises à jour suivantes n'ont plus cette limite.
 
-1. Extraire le dossier `atelier-roman` à l'endroit souhaité.
-2. Ouvrir le dossier dans PowerShell ou Windows Terminal.
-3. Installer les dépendances :
+Sans jeton, mettez à jour à la main : arrêtez Atelier Roman, remplacez les fichiers du dossier de l'application par ceux de la nouvelle archive (en gardant `.env.local`), puis relancez `START-ATELIER.vbs` ; la nouvelle version est préparée automatiquement.
 
-   ```powershell
-   npm install
-   ```
+## En cas de problème
 
-4. Copier `.env.example` vers `.env.local` si ce fichier n'existe pas déjà.
-5. Ouvrir `.env.local` et configurer les fournisseurs. Configuration recommandée (Gemini prioritaire, Groq en secours) :
+| Symptôme | Que faire |
+| --- | --- |
+| Rien ne s'ouvre après le double-clic | Ouvrez la fenêtre « Atelier Roman » dans la barre des tâches, ou lancez `START-WINDOWS.bat` pour lire le message. |
+| « Node.js est introuvable » | Installez Node.js 22 LTS, puis relancez. |
+| « L'installation des composants a échoué » | Vérifiez la connexion Internet (nécessaire au premier lancement et après une mise à jour), puis relancez. |
+| « La préparation de la version de production a échoué » | Atelier Roman démarre quand même, en mode développement (plus lent). Signalez le message affiché. |
+| L'assistant répond « clé manquante » ou « clé refusée » | Réglages › Intelligence artificielle › Tester la connexion. |
+| Mes romans ont disparu du navigateur | Ouvrez la Bibliothèque : elle propose de les restaurer depuis les sauvegardes. Sinon, Réglages › Sauvegardes. |
+| Une mise à jour ne se termine pas | Ne la relancez pas. Lisez `%APPDATA%\AtelierRoman\Logs\update-latest.log`, puis relancez `START-WINDOWS.bat`. |
+| Le port 3000 est occupé | Une autre copie d'Atelier Roman tourne peut-être : `STOP-ATELIER.vbs`, puis relancez. |
 
-   ```env
-   AI_PROVIDER=auto
-   GEMINI_API_KEY=COLLER_LA_CLE_GEMINI_ICI
-   GEMINI_MODEL=gemini-3.8-flash
-   GROQ_API_KEY=COLLER_LA_CLE_GROQ_ICI
-   GROQ_MODEL=openai/gpt-oss-120b
-   ```
+## Pour les développeurs
 
-   Ou laisser `AI_PROVIDER=auto`, renseigner les clés des deux fournisseurs et laisser Atelier Roman utiliser Gemini en priorité, puis Groq en secours si Gemini refuse la clé, le modèle ou la requête, ou si le service est temporairement indisponible. Pour forcer Gemini, utiliser `AI_PROVIDER=gemini`.
+Prérequis : Node.js 22+. Installation : `npm install`.
 
-   **Important :** les clés Gemini doivent provenir de [Google AI Studio](https://aistudio.google.com/apikey). Après chaque modification de `.env.local`, arrête complètement le serveur Atelier Roman (`STOP-ATELIER.vbs` ou `Ctrl+C`), puis relance-le. Le panneau `API IA` de l’application envoie un vrai court appel de test et affiche le motif technique si un fournisseur le refuse.
-
-6. Démarrer :
-
-   ```powershell
-   npm run dev
-   ```
-
-7. Ouvrir <http://127.0.0.1:3000>.
-
-Tu peux aussi lancer `START-WINDOWS.bat`, qui installe les dépendances si nécessaire et démarre l'application.
-
-### Ouvrir l'application sans fenêtre de commande
-
-- Double-clique sur `START-ATELIER.vbs` : le serveur démarre discrètement et le navigateur s'ouvre automatiquement.
-- Pour arrêter le serveur, double-clique sur `STOP-ATELIER.vbs`.
-- Tu peux créer un raccourci vers `START-ATELIER.vbs` sur le Bureau Windows.
-
-Ce lanceur évite la fenêtre noire, mais Atelier Roman reste une application locale ouverte dans ton navigateur. Ce n'est pas encore un exécutable Windows autonome (.exe) ; un paquet Desktop Electron/Tauri serait une étape distincte.
-
-Le gestionnaire de mises à jour intégré est disponible dans la bibliothèque à partir de la version 0.2.0. Il ne remplace pas `.env.local` et ne touche pas à IndexedDB.
-
-## Configuration MOBI facultative
-
-Installe Calibre depuis <https://calibre-ebook.com/download>. Si `ebook-convert.exe` n'est pas disponible dans le `PATH`, ajoute son chemin complet dans `.env.local` :
-
-```env
-CALIBRE_EBOOK_CONVERT="C:\\Program Files\\Calibre2\\ebook-convert.exe"
+```bash
+npm run dev        # serveur de développement sur http://127.0.0.1:3000
+npm run build      # compilation de production
+npm run start      # serveur de production (après build)
+npm run app        # build puis start, comme le lanceur Windows
+npm run typecheck  # vérification TypeScript
+npm run test:e2e   # tests de bout en bout (Playwright, IA simulée)
+npm run build:web  # version web : site statique dans out/ (BASE_PATH=/chemin pour un autre préfixe)
 ```
 
-## Clés API et confidentialité
+- Version web : `NEXT_PUBLIC_AI_PROVIDER=mock npm run build:web` puis `npx playwright test -c playwright.web.config.ts` (le site est servi par `tests/tools/serve-web.mjs` comme sur GitHub Pages). Dans cette version, les routes de `src/app/api` s'exécutent dans le navigateur via `src/lib/web/router.ts` ; les clés sont dans le `localStorage`, les sauvegardes dans un dossier choisi (File System Access API), et les pages d'un roman sont servies sous `/projects/_/…?p=<id>` (voir `src/lib/routes.ts`).
 
-Les clés Gemini et Groq sont lues uniquement côté serveur. Ne jamais les placer dans une variable `NEXT_PUBLIC_*`, dans un fichier du dépôt ou dans GitHub. Le fichier `.env.local` est ignoré par Git.
+- `AI_PROVIDER=mock` lance l'application en mode démonstration : l'IA répond avec des exemples, sans clé ni réseau. Les tests l'utilisent.
+- `E2E_PROD=1 npm run test:e2e` teste la version de production (lancez `npm run build` avant). L'intégration continue (`.github/workflows/ci.yml`) fait : typecheck, build, puis tests sur la version de production.
+- `ATELIER_ENV_FILE=/chemin/env` fait écrire les réglages d'IA dans un autre fichier que `.env.local` (utilisé par les tests).
 
-Les projets sont stockés dans IndexedDB du navigateur utilisé sur ce PC. Ils ne sont pas envoyés à GitHub. **La suppression des données du navigateur peut supprimer les projets : exporte régulièrement la sauvegarde JSON depuis la bibliothèque.** Lors d'une demande IA, le contexte nécessaire est transmis au fournisseur réellement utilisé (Gemini ou Groq). Le mode automatique peut transmettre la même demande au second fournisseur si le premier renvoie une erreur temporaire ou une limite de requêtes. Vérifie les conditions de conservation et de traitement du fournisseur choisi avant d'envoyer un manuscrit confidentiel.
-
-Le dépôt doit rester privé. Les manuscrits, exports et sauvegardes sont exclus de Git.
-
-## Scripts
-
-```powershell
-npm run dev       # serveur local de développement
-npm run build     # compilation de production
-npm run start     # serveur local de production
-npm run typecheck # vérification TypeScript
-```
-
-## Architecture en bref
-
-```text
-src/
-  app/                 Pages Next.js et routes API
-  components/          Navigation, onglets et composants partagés
-  lib/                 Types, traductions, stockage et adaptateur IA
-  app/api/ai/          Routes de génération et d'analyse
-  app/api/export/      Conversion MOBI via Calibre
-```
-
-La persistance et le fournisseur IA sont isolés dans `src/lib/storage.ts` et `src/lib/gemini.ts`. Le module IA peut utiliser Gemini ou Groq sans changer les prompts des fonctions de génération.
+Documentation : [architecture](docs/ARCHITECTURE.md), [guide d'ingénierie et de design](docs/ENGINEERING.md), [feuille de route](docs/ROADMAP.md).

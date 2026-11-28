@@ -1,0 +1,22 @@
+.panel { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+.scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: var(--s-3); display: flex; flex-direction: column; gap: var(--s-2); }
+.footer { flex: none; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--s-2); padding: var(--s-3); border-top: 1px solid var(--border); }
+
+.note {
+  display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: var(--radius-m);
+  background: var(--surface); box-shadow: var(--shadow-1); transition: box-shadow var(--fast) var(--ease);
+}
+.note[data-active] { box-shadow: 0 0 0 1.5px var(--mark-strong), var(--shadow-1); }
+.note[data-status="applied"] { background: var(--surface-2); box-shadow: none; border: 1px solid var(--border); }
+.note[data-status="applied"] .quote, .note[data-status="applied"] .text { color: var(--text-3); }
+.noteTop { display: flex; align-items: flex-start; gap: 8px; }
+.check { width: 16px; height: 16px; margin: 3px 0 0; accent-color: var(--ai); flex: none; cursor: pointer; }
+.quote {
+  flex: 1 1 auto; min-width: 0; text-align: left; padding: 0 0 0 8px; border-left: 2px solid var(--mark-strong);
+  font-family: var(--font-serif); font-style: italic; font-size: 13.5px; line-height: 1.5; color: var(--text-2);
+}
+.quote:not(:disabled):hover { color: var(--text); }
+.note[data-status="orphaned"] .quote { border-left-color: var(--warning); text-decoration: line-through; text-decoration-color: var(--text-3); }
+.text { font-size: 13.5px; line-height: 1.5; color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; }
+.row { display: flex; align-items: center; gap: var(--s-1); flex-wrap: wrap; min-height: 26px; }
+.editor { display: flex; flex-direction: column; gap: var(--s-2); }

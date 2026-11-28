@@ -1,15 +1,22 @@
+# Dependencies and builds
 node_modules/
 .next/
 out/
+*.tsbuildinfo
+next-env.d.ts
+
+# Local configuration (AI keys): never committed
 .env
 .env.local
 .env.*.local
+
+# Logs and test output
 *.log
-.DS_Store
 coverage/
 playwright-report/
 test-results/
 
+# Local data that must never reach the repository
 data/
 backups/
 exports/
@@ -17,4 +24,7 @@ exports/
 *.sqlite3
 *.db
 
-*.tsbuildinfo
+# Tools
+.DS_Store
+.claude/
+AGENTS.md
