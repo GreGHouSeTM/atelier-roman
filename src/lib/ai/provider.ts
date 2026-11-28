@@ -733,7 +733,7 @@ async function* generate(build: RequestBuilder, options: AIOptions): AsyncGenera
 
   const configured = providerOrder();
   if (!configured.length) {
-    throw new AIProviderError("Auto", 503, "AI_KEYS_MISSING: configure GEMINI_API_KEY or GROQ_API_KEY");
+    throw new AIProviderError("Auto", 503, "AI_KEYS_MISSING: configure at least one supported provider API key");
   }
   const providers = configured.filter((provider) => cooldownRemaining(provider) === 0);
   if (!providers.length) {
