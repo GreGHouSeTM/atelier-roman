@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { aiBudgetLevel, geminiModel, getAIUsage, groqModel, isMockAI, type AIBudgetLevel, type AIUsage } from "@/lib/ai/provider";
+import { aiBudgetLevel, geminiModel, getAIUsage, groqModel, mistralModel, openRouterModel, nvidiaNimModel, isMockAI, type AIBudgetLevel, type AIUsage, type ProviderName } from "@/lib/ai/provider";
 import { assertLocalRequest } from "@/lib/updater";
 import { envFileOverridden, isSafeEnvValue, readEnvFile, updateEnvFile, type EditableKey, type EnvChanges } from "./env-file";
 
@@ -7,23 +7,26 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 /**
- * AI settings of this computer: the Gemini / Groq keys, their models and the provider preference.
+ * AI settings of this computer: provider keys, model choices and the provider preference.
  * GET never returns a key, only whether it is configured and its last four characters.
  * POST writes .env.local (see env-file.ts) and updates process.env so the change applies immediately.
  */
 
-export type AIProviderPreference = "auto" | "gemini" | "groq";
+export type AIProviderPreference = "auto" | "gemini" | "groq" | "mistral" | "openrouter" | "nvidia";
 
 export type AIProviderSettings = { configured: boolean; masked: string; model: string };
 
 export type AISettingsResponse = {
   gemini: AIProviderSettings;
   groq: AIProviderSettings;
+  mistral: AIProviderSettings;
+  openrouter: AIProviderSettings;
+  nvidia: AIProviderSettings;
   provider: AIProviderPreference;
   /** How much novel material each request carries: "eco" suits the free plans. */
   budget: AIBudgetLevel;
   /** Requests and approximate tokens spent today, per provider; `onHold` = seconds before a rate-limited provider is tried again. */
-  usage: AIUsage & { onHold: Partial<Record<"Gemini" | "Groq", number>> };
+  usage: AIUsage & { onHold: Partial<Record<ProviderName, number>> };
   /** Demo mode (AI_PROVIDER=mock): the assistant answers with built-in examples and needs no key. */
   mock: boolean;
   /** True when ATELIER_ENV_FILE points the settings to another file than .env.local (tests). */
@@ -31,7 +34,7 @@ export type AISettingsResponse = {
 };
 
 type ProviderInput = { key?: unknown; model?: unknown };
-type AISettingsInput = { gemini?: ProviderInput; groq?: ProviderInput; provider?: unknown; budget?: unknown };
+type AISettingsInput = { gemini?: ProviderInput; groq?: ProviderInput; mistral?: ProviderInput; openrouter?: ProviderInput; nvidia?: ProviderInput; provider?: unknown; budget?: unknown };
 
 const NO_STORE = { "Cache-Control": "no-store" };
 
@@ -41,19 +44,25 @@ function mask(key: string): string {
 
 function providerPreference(): AIProviderPreference {
   const value = process.env.AI_PROVIDER?.trim().toLowerCase();
-  return value === "gemini" || value === "groq" ? value : "auto";
+  return value === "gemini" || value === "groq" || value === "mistral" || value === "openrouter" || value === "nvidia" ? value : "auto";
 }
 
 function snapshot(fileProvider?: string): AISettingsResponse {
   const gemini = process.env.GEMINI_API_KEY?.trim() || "";
   const groq = process.env.GROQ_API_KEY?.trim() || "";
+  const mistral = process.env.MISTRAL_API_KEY?.trim() || "";
+  const openrouter = process.env.OPENROUTER_API_KEY?.trim() || "";
+  const nvidia = process.env.NVIDIA_NIM_API_KEY?.trim() || "";
   const mock = isMockAI();
   const stored = fileProvider?.trim().toLowerCase();
   return {
     gemini: { configured: Boolean(gemini), masked: mask(gemini), model: geminiModel() },
     groq: { configured: Boolean(groq), masked: mask(groq), model: groqModel() },
+    mistral: { configured: Boolean(mistral), masked: mask(mistral), model: mistralModel() },
+    openrouter: { configured: Boolean(openrouter), masked: mask(openrouter), model: openRouterModel() },
+    nvidia: { configured: Boolean(nvidia), masked: mask(nvidia), model: nvidiaNimModel() },
     // In demo mode the running preference is "mock"; show what the file asks for once demo mode is off.
-    provider: mock ? (stored === "gemini" || stored === "groq" ? stored : "auto") : providerPreference(),
+    provider: mock ? (["gemini", "groq", "mistral", "openrouter", "nvidia"].includes(stored || "") ? stored as AIProviderPreference : "auto") : providerPreference(),
     budget: aiBudgetLevel(),
     usage: getAIUsage(),
     mock,
@@ -113,10 +122,16 @@ export async function POST(request: Request) {
     const changes: EnvChanges = {};
     readKey(body.gemini, "GEMINI_API_KEY", changes);
     readKey(body.groq, "GROQ_API_KEY", changes);
+    readKey(body.mistral, "MISTRAL_API_KEY", changes);
+    readKey(body.openrouter, "OPENROUTER_API_KEY", changes);
+    readKey(body.nvidia, "NVIDIA_NIM_API_KEY", changes);
     readModel(body.gemini, "GEMINI_MODEL", changes);
     readModel(body.groq, "GROQ_MODEL", changes);
+    readModel(body.mistral, "MISTRAL_MODEL", changes);
+    readModel(body.openrouter, "OPENROUTER_MODEL", changes);
+    readModel(body.nvidia, "NVIDIA_NIM_MODEL", changes);
     if (body.provider !== undefined) {
-      if (body.provider !== "auto" && body.provider !== "gemini" && body.provider !== "groq") throw new InvalidInput("AI_PROVIDER_INVALID");
+      if (body.provider !== "auto" && body.provider !== "gemini" && body.provider !== "groq" && body.provider !== "mistral" && body.provider !== "openrouter" && body.provider !== "nvidia") throw new InvalidInput("AI_PROVIDER_INVALID");
       changes.AI_PROVIDER = body.provider;
     }
     if (body.budget !== undefined) {

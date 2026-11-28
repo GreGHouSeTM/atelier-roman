@@ -1,8 +1,8 @@
 {
   "name": "atelier-roman",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "private": true,
-  "description": "Atelier d'écriture de romans, local et privé : de l'idée au livre EPUB, avec un partenaire éditorial IA (Gemini ou Groq).",
+  "description": "Atelier d'écriture de romans, local et privé : de l'idée au livre EPUB, avec un partenaire éditorial IA (Gemini, Groq, Mistral, OpenRouter ou NVIDIA NIM).",
   "engines": {
     "node": ">=22.0.0"
   },

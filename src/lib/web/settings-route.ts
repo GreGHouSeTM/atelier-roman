@@ -1,4 +1,4 @@
-import { aiBudgetLevel, geminiModel, getAIUsage, groqModel, isMockAI } from "@/lib/ai/provider";
+import { aiBudgetLevel, geminiModel, getAIUsage, groqModel, mistralModel, openRouterModel, nvidiaNimModel, isMockAI } from "@/lib/ai/provider";
 import type { AISettingsResponse } from "@/app/api/settings/ai/route";
 import { readWebAISettings, writeWebAISettings, type WebAISettings } from "@/lib/web/ai-runtime";
 
@@ -13,10 +13,16 @@ function snapshot(): AISettingsResponse {
   const settings = readWebAISettings();
   const gemini = settings.GEMINI_API_KEY?.trim() || "";
   const groq = settings.GROQ_API_KEY?.trim() || "";
-  const provider = settings.AI_PROVIDER === "gemini" || settings.AI_PROVIDER === "groq" ? settings.AI_PROVIDER : "auto";
+  const mistral = settings.MISTRAL_API_KEY?.trim() || "";
+  const openrouter = settings.OPENROUTER_API_KEY?.trim() || "";
+  const nvidia = settings.NVIDIA_NIM_API_KEY?.trim() || "";
+  const provider = ["gemini", "groq", "mistral", "openrouter", "nvidia"].includes(settings.AI_PROVIDER || "") ? settings.AI_PROVIDER as AISettingsResponse["provider"] : "auto";
   return {
     gemini: { configured: Boolean(gemini), masked: mask(gemini), model: geminiModel() },
     groq: { configured: Boolean(groq), masked: mask(groq), model: groqModel() },
+    mistral: { configured: Boolean(mistral), masked: mask(mistral), model: mistralModel() },
+    openrouter: { configured: Boolean(openrouter), masked: mask(openrouter), model: openRouterModel() },
+    nvidia: { configured: Boolean(nvidia), masked: mask(nvidia), model: nvidiaNimModel() },
     provider,
     budget: aiBudgetLevel(),
     usage: getAIUsage(),
@@ -30,7 +36,7 @@ export async function GET() {
 }
 
 type ProviderInput = { key?: unknown; model?: unknown };
-type Input = { gemini?: ProviderInput; groq?: ProviderInput; provider?: unknown; budget?: unknown };
+type Input = { gemini?: ProviderInput; groq?: ProviderInput; mistral?: ProviderInput; openrouter?: ProviderInput; nvidia?: ProviderInput; provider?: unknown; budget?: unknown };
 
 function apply(settings: WebAISettings, name: keyof WebAISettings, value: unknown, check: (value: string) => boolean): string | null {
   if (value === undefined) return null;
@@ -52,9 +58,15 @@ export async function POST(request: Request) {
   const errors = [
     apply(settings, "GEMINI_API_KEY", body.gemini?.key, isKey),
     apply(settings, "GROQ_API_KEY", body.groq?.key, isKey),
+    apply(settings, "MISTRAL_API_KEY", body.mistral?.key, isKey),
+    apply(settings, "OPENROUTER_API_KEY", body.openrouter?.key, isKey),
+    apply(settings, "NVIDIA_NIM_API_KEY", body.nvidia?.key, isKey),
     apply(settings, "GEMINI_MODEL", body.gemini?.model, isModel),
     apply(settings, "GROQ_MODEL", body.groq?.model, isModel),
-    apply(settings, "AI_PROVIDER", body.provider, (value) => ["auto", "gemini", "groq"].includes(value)),
+    apply(settings, "MISTRAL_MODEL", body.mistral?.model, isModel),
+    apply(settings, "OPENROUTER_MODEL", body.openrouter?.model, isModel),
+    apply(settings, "NVIDIA_NIM_MODEL", body.nvidia?.model, isModel),
+    apply(settings, "AI_PROVIDER", body.provider, (value) => ["auto", "gemini", "groq", "mistral", "openrouter", "nvidia"].includes(value)),
     apply(settings, "AI_BUDGET", body.budget, (value) => ["eco", "standard", "large"].includes(value)),
   ].filter(Boolean);
   if (errors.length) return Response.json({ error: errors[0] }, { status: 400 });

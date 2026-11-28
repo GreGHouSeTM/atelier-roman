@@ -7,7 +7,7 @@
  * The engine never imports Node-only modules itself, so the same code runs in both places.
  */
 
-export type AISettingName = "GEMINI_API_KEY" | "GROQ_API_KEY" | "GEMINI_MODEL" | "GROQ_MODEL" | "AI_PROVIDER" | "AI_BUDGET" | "AI_MOCK_DELAY_MS";
+export type AISettingName = "GEMINI_API_KEY" | "GROQ_API_KEY" | "MISTRAL_API_KEY" | "OPENROUTER_API_KEY" | "NVIDIA_NIM_API_KEY" | "GEMINI_MODEL" | "GROQ_MODEL" | "MISTRAL_MODEL" | "OPENROUTER_MODEL" | "NVIDIA_NIM_MODEL" | "AI_PROVIDER" | "AI_BUDGET" | "AI_MOCK_DELAY_MS";
 
 export type UsageStore = {
   load(): unknown;

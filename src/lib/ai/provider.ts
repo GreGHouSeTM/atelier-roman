@@ -25,8 +25,8 @@ import { getUsageStore, readAISetting } from "@/lib/ai/runtime";
  * - Requests and approximate tokens are counted per day (`getAIUsage`) so the author can see what is spent.
  */
 
-export type ProviderName = "Gemini" | "Groq";
-type ProviderPreference = "auto" | "gemini" | "groq" | "mock";
+export type ProviderName = "Gemini" | "Groq" | "Mistral" | "OpenRouter" | "NVIDIA NIM";
+type ProviderPreference = "auto" | "gemini" | "groq" | "mistral" | "openrouter" | "nvidia" | "mock";
 
 export type AIMessage = { role: "user" | "assistant"; content: string };
 
@@ -117,6 +117,9 @@ type GenerateRequest = {
 
 const DEFAULT_GEMINI_MODEL = "gemini-3.8-flash";
 const DEFAULT_GROQ_MODEL = "openai/gpt-oss-120b";
+const DEFAULT_MISTRAL_MODEL = "mistral-large-latest";
+const DEFAULT_OPENROUTER_MODEL = "openai/gpt-oss-120b";
+const DEFAULT_NVIDIA_NIM_MODEL = "deepseek-ai/deepseek-v4-flash";
 const DEFAULT_IDLE_TIMEOUT_MS = 60_000;
 const DEFAULT_TIMEOUT_MS = 240_000;
 
@@ -135,6 +138,21 @@ const BUDGETS: Record<ProviderName, Record<AIBudgetLevel, Pick<AIBudget, "contex
     eco: { contextChars: 8_000, historyChars: 2_000, outputTokens: 2_000 },
     standard: { contextChars: 11_000, historyChars: 3_000, outputTokens: 2_400 },
     large: { contextChars: 28_000, historyChars: 8_000, outputTokens: 4_000 },
+  },
+  Mistral: {
+    eco: { contextChars: 16_000, historyChars: 4_000, outputTokens: 3_000 },
+    standard: { contextChars: 40_000, historyChars: 10_000, outputTokens: 6_000 },
+    large: { contextChars: 100_000, historyChars: 24_000, outputTokens: 10_000 },
+  },
+  OpenRouter: {
+    eco: { contextChars: 12_000, historyChars: 3_000, outputTokens: 2_500 },
+    standard: { contextChars: 32_000, historyChars: 8_000, outputTokens: 5_000 },
+    large: { contextChars: 80_000, historyChars: 20_000, outputTokens: 8_000 },
+  },
+  "NVIDIA NIM": {
+    eco: { contextChars: 12_000, historyChars: 3_000, outputTokens: 2_500 },
+    standard: { contextChars: 32_000, historyChars: 8_000, outputTokens: 5_000 },
+    large: { contextChars: 80_000, historyChars: 20_000, outputTokens: 8_000 },
   },
 };
 
@@ -160,6 +178,18 @@ function groqKey(): string {
   return readAISetting("GROQ_API_KEY")?.trim() || "";
 }
 
+function mistralKey(): string {
+  return readAISetting("MISTRAL_API_KEY")?.trim() || "";
+}
+
+function openRouterKey(): string {
+  return readAISetting("OPENROUTER_API_KEY")?.trim() || "";
+}
+
+function nvidiaNimKey(): string {
+  return readAISetting("NVIDIA_NIM_API_KEY")?.trim() || "";
+}
+
 export function geminiModel(): string {
   return readAISetting("GEMINI_MODEL")?.trim() || DEFAULT_GEMINI_MODEL;
 }
@@ -168,9 +198,41 @@ export function groqModel(): string {
   return readAISetting("GROQ_MODEL")?.trim() || DEFAULT_GROQ_MODEL;
 }
 
+export function mistralModel(): string {
+  return readAISetting("MISTRAL_MODEL")?.trim() || DEFAULT_MISTRAL_MODEL;
+}
+
+export function openRouterModel(): string {
+  return readAISetting("OPENROUTER_MODEL")?.trim() || DEFAULT_OPENROUTER_MODEL;
+}
+
+export function nvidiaNimModel(): string {
+  return readAISetting("NVIDIA_NIM_MODEL")?.trim() || DEFAULT_NVIDIA_NIM_MODEL;
+}
+
+function providerKey(provider: ProviderName): string {
+  switch (provider) {
+    case "Gemini": return geminiKey();
+    case "Groq": return groqKey();
+    case "Mistral": return mistralKey();
+    case "OpenRouter": return openRouterKey();
+    case "NVIDIA NIM": return nvidiaNimKey();
+  }
+}
+
+function providerModel(provider: ProviderName): string {
+  switch (provider) {
+    case "Gemini": return geminiModel();
+    case "Groq": return groqModel();
+    case "Mistral": return mistralModel();
+    case "OpenRouter": return openRouterModel();
+    case "NVIDIA NIM": return nvidiaNimModel();
+  }
+}
+
 function getProviderPreference(): ProviderPreference {
   const value = readAISetting("AI_PROVIDER")?.trim().toLowerCase();
-  return value === "gemini" || value === "groq" || value === "mock" ? value : "auto";
+  return value === "gemini" || value === "groq" || value === "mistral" || value === "openrouter" || value === "nvidia" || value === "mock" ? value : "auto";
 }
 
 export function isMockAI(): boolean {
@@ -191,6 +253,7 @@ function safeErrorDetail(error: unknown): string {
   return getErrorMessage(error)
     .replace(/AIza[0-9A-Za-z_-]{20,}/g, "[clé masquée]")
     .replace(/gsk_[0-9A-Za-z]{20,}/g, "[clé masquée]")
+    .replace(/nvapi-[0-9A-Za-z_-]{20,}/g, "[clé masquée]")
     .replace(/Bearer\s+[^\s"']+/gi, "Bearer [masqué]")
     .replace(/([?&](?:key|api_key)=)[^&\s]+/gi, "$1[masqué]")
     .replace(/\s+/g, " ")
@@ -339,7 +402,7 @@ function recordUsage(provider: ProviderName, inputChars: number, outputChars: nu
 /** Requests and approximate tokens spent today, per provider, plus providers currently on hold. */
 export function getAIUsage(): AIUsage & { level: AIBudgetLevel; onHold: Partial<Record<ProviderName, number>> } {
   const onHold: Partial<Record<ProviderName, number>> = {};
-  for (const provider of ["Gemini", "Groq"] as const) {
+  for (const provider of ["Gemini", "Groq", "Mistral", "OpenRouter", "NVIDIA NIM"] as const) {
     const remaining = cooldownRemaining(provider);
     if (remaining > 0) onHold[provider] = Math.ceil(remaining);
   }
@@ -493,6 +556,124 @@ async function* groqStream(request: GenerateRequest, options: AIOptions, outputT
   }
 }
 
+
+// Shared OpenAI-compatible transport used by Mistral, OpenRouter and NVIDIA NIM.
+// Keep this dependency-free: the same provider engine runs in the Windows app and in the browser build.
+const OPENAI_ENDPOINTS: Partial<Record<ProviderName, string>> = {
+  Mistral: "https://api.mistral.ai/openai/v1/chat/completions",
+  OpenRouter: "https://openrouter.ai/api/v1/chat/completions",
+  "NVIDIA NIM": "https://integrate.api.nvidia.com/v1/chat/completions",
+};
+
+async function* openAICompatibleStream(
+  provider: "Mistral" | "OpenRouter" | "NVIDIA NIM",
+  request: GenerateRequest,
+  options: AIOptions,
+  outputTokens?: number,
+): AsyncGenerator<string> {
+  const apiKey = providerKey(provider);
+  if (!apiKey) throw new AIProviderError(provider, 503, provider.toUpperCase().replace(/\s+/g, "_") + "_API_KEY_MISSING");
+  const model = providerModel(provider);
+  const endpoint = OPENAI_ENDPOINTS[provider];
+  if (!endpoint) throw new AIProviderError(provider, 503, "AI_PROVIDER_UNSUPPORTED");
+  const attempt = attemptController(options);
+
+  try {
+    const messages = [
+      ...(request.system ? [{ role: "system", content: request.system }] : []),
+      ...request.messages.map((message) => ({ role: message.role, content: message.content })),
+    ];
+    const headers: Record<string, string> = {
+      "Content-Type": "application/json",
+      Authorization: "Bearer " + apiKey,
+      Accept: "text/event-stream",
+    };
+    if (provider === "OpenRouter") {
+      headers["HTTP-Referer"] = "https://greghousetm.github.io/atelier-roman/";
+      headers["X-Title"] = "Atelier Roman";
+    }
+
+    const call = (jsonMode: boolean) => fetch(endpoint, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        model,
+        messages,
+        stream: true,
+        ...(jsonMode ? { response_format: { type: "json_object" } } : {}),
+        ...(typeof request.temperature === "number" ? { temperature: request.temperature } : {}),
+        ...(request.maxOutputTokens || outputTokens ? { max_tokens: request.maxOutputTokens || outputTokens } : {}),
+      }),
+      cache: "no-store",
+      signal: attempt.signal,
+    });
+
+    let response = await call(request.json);
+    // Hosted models do not all implement response_format; plain text is still parsed by extractJson.
+    if (request.json && response.status === 400) response = await call(false);
+    if (!response.ok || !response.body) {
+      const payload = (await response.json().catch(() => null)) as { error?: { message?: string } | string; message?: string } | null;
+      const detail = typeof payload?.error === "string" ? payload.error
+        : payload?.error?.message || payload?.message || "HTTP " + response.status;
+      const tooLarge = response.status === 413 || /request too large|payload too large|context length|maximum context/i.test(detail);
+      const retryAfter = Number(response.headers.get("retry-after")) || parseRetryAfter(detail);
+      throw new AIProviderError(provider, tooLarge ? 413 : response.status || 502, detail, response.status === 429 && !tooLarge ? retryAfter : undefined);
+    }
+
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      attempt.touch();
+      buffer += decoder.decode(value, { stream: true });
+      let lineEnd = buffer.indexOf("\n");
+      while (lineEnd >= 0) {
+        const line = buffer.slice(0, lineEnd).trim();
+        buffer = buffer.slice(lineEnd + 1);
+        lineEnd = buffer.indexOf("\n");
+        if (!line.startsWith("data:")) continue;
+        const data = line.slice(5).trim();
+        if (!data || data === "[DONE]") continue;
+        try {
+          const event = JSON.parse(data) as {
+            choices?: Array<{ delta?: { content?: string | Array<{ type?: string; text?: string }> | null } }>;
+            error?: { message?: string } | string;
+          };
+          const detail = typeof event.error === "string" ? event.error : event.error?.message;
+          if (detail) throw new AIProviderError(provider, 502, detail);
+          const content = event.choices?.[0]?.delta?.content;
+          const text = typeof content === "string"
+            ? content
+            : Array.isArray(content) ? content.map((part) => part.text || "").join("") : "";
+          if (text) yield text;
+        } catch (error) {
+          if (error instanceof AIProviderError) throw error;
+          // Ignore keep-alive or partial lines.
+        }
+      }
+    }
+    buffer += decoder.decode();
+    if (buffer.trim().startsWith("data:")) {
+      const data = buffer.trim().slice(5).trim();
+      if (data && data !== "[DONE]") {
+        try {
+          const event = JSON.parse(data) as { choices?: Array<{ delta?: { content?: string | null } }> };
+          const text = event.choices?.[0]?.delta?.content;
+          if (text) yield text;
+        } catch { /* The stream already delivered all complete events. */ }
+      }
+    }
+  } catch (error) {
+    if (attempt.reason() === "cancelled") throw new AIProviderError(provider, 499, "AI_CANCELLED");
+    if (attempt.reason() === "timeout") throw new AIProviderError(provider, 504, "AI_TIMEOUT");
+    throw asProviderError(provider, error);
+  } finally {
+    attempt.dispose();
+  }
+}
+
 async function* mockStream(text: string): AsyncGenerator<string> {
   const delay = Number(readAISetting("AI_MOCK_DELAY_MS") || 0);
   const size = 24;
@@ -504,12 +685,19 @@ async function* mockStream(text: string): AsyncGenerator<string> {
 
 function providerOrder(): ProviderName[] {
   const preference = getProviderPreference();
-  if (preference === "gemini") return ["Gemini"];
-  if (preference === "groq") return ["Groq"];
-  const order: ProviderName[] = [];
-  if (geminiKey()) order.push("Gemini");
-  if (groqKey()) order.push("Groq");
-  return order;
+  const selected: Partial<Record<ProviderPreference, ProviderName>> = {
+    gemini: "Gemini",
+    groq: "Groq",
+    mistral: "Mistral",
+    openrouter: "OpenRouter",
+    nvidia: "NVIDIA NIM",
+  };
+  if (preference !== "auto" && preference !== "mock") {
+    const provider = selected[preference];
+    return provider ? [provider] : [];
+  }
+  return (["Gemini", "Groq", "Mistral", "OpenRouter", "NVIDIA NIM"] as ProviderName[])
+    .filter((provider) => Boolean(providerKey(provider)));
 }
 
 /** Budget of the provider that will answer first (or of `provider`). Use it when a route must size its own batches. */
@@ -545,7 +733,7 @@ async function* generate(build: RequestBuilder, options: AIOptions): AsyncGenera
 
   const configured = providerOrder();
   if (!configured.length) {
-    throw new AIProviderError("Auto", 503, "AI_KEYS_MISSING: configure GEMINI_API_KEY or GROQ_API_KEY");
+    throw new AIProviderError("Auto", 503, "AI_KEYS_MISSING: configure at least one supported provider API key");
   }
   const providers = configured.filter((provider) => cooldownRemaining(provider) === 0);
   if (!providers.length) {
@@ -565,7 +753,11 @@ async function* generate(build: RequestBuilder, options: AIOptions): AsyncGenera
       const request = build(budget);
       let produced = 0;
       try {
-        const stream = provider === "Gemini" ? geminiStream(request, options) : groqStream(request, options, budget.outputTokens);
+        const stream = provider === "Gemini"
+          ? geminiStream(request, options)
+          : provider === "Groq"
+            ? groqStream(request, options, budget.outputTokens)
+            : openAICompatibleStream(provider, request, options, budget.outputTokens);
         for await (const chunk of stream) {
           produced += chunk.length;
           yield chunk;
@@ -842,15 +1034,19 @@ export type AIProviderHealth = {
 };
 
 async function testProvider(provider: ProviderName): Promise<AIProviderHealth> {
-  const model = provider === "Gemini" ? geminiModel() : groqModel();
-  const keyConfigured = Boolean(provider === "Gemini" ? geminiKey() : groqKey());
+  const model = providerModel(provider);
+  const keyConfigured = Boolean(providerKey(provider));
   if (!keyConfigured) return { provider, status: "missing", model, keyConfigured: false };
   const startedAt = Date.now();
   try {
     const request: GenerateRequest = { messages: [{ role: "user", content: "Reply with OK only." }], json: false };
     const options: AIOptions = { timeoutMs: 15_000, idleTimeoutMs: 15_000 };
     let text = "";
-    for await (const chunk of provider === "Gemini" ? geminiStream(request, options) : groqStream(request, options, 64)) text += chunk;
+    for await (const chunk of provider === "Gemini"
+      ? geminiStream(request, options)
+      : provider === "Groq"
+        ? groqStream(request, options, 64)
+        : openAICompatibleStream(provider, request, options, 64)) text += chunk;
     recordUsage(provider, 20, text.length);
     if (!text.trim()) throw new AIProviderError(provider, 502, "EMPTY_AI_RESPONSE");
     return { provider, status: "valid", latencyMs: Date.now() - startedAt, model, keyConfigured: true };
@@ -868,15 +1064,19 @@ async function testProvider(provider: ProviderName): Promise<AIProviderHealth> {
 /** Sends a tiny real request to each provider. Keys never leave the server. */
 export async function testAIProviders(): Promise<AIProviderHealth[]> {
   if (isMockAI()) {
-    return [
-      { provider: "Gemini", status: "valid", latencyMs: 1, model: "mock", keyConfigured: true },
-      { provider: "Groq", status: "missing", model: "mock", keyConfigured: false },
-    ];
+    const providers: ProviderName[] = ["Gemini", "Groq", "Mistral", "OpenRouter", "NVIDIA NIM"];
+    return providers.map((provider): AIProviderHealth => ({
+      provider,
+      status: provider === "Gemini" ? "valid" : "missing",
+      latencyMs: provider === "Gemini" ? 1 : undefined,
+      model: "mock",
+      keyConfigured: provider === "Gemini",
+    }));
   }
-  return Promise.all([testProvider("Gemini"), testProvider("Groq")]);
+  return Promise.all((["Gemini", "Groq", "Mistral", "OpenRouter", "NVIDIA NIM"] as ProviderName[]).map(testProvider));
 }
 
 /** Whether at least one provider can be called (used to show a friendly setup hint). */
 export function aiConfigured(): boolean {
-  return isMockAI() || Boolean(geminiKey() || groqKey());
+  return isMockAI() || (["Gemini", "Groq", "Mistral", "OpenRouter", "NVIDIA NIM"] as ProviderName[]).some((provider) => Boolean(providerKey(provider)));
 }

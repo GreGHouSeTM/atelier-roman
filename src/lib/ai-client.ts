@@ -109,9 +109,9 @@ export async function streamAI(
 
 const MESSAGES: Record<string, [string, string, string]> = {
   AI_KEYS_MISSING: [
-    "Aucune clé d'IA n'est configurée. Ajoutez une clé Gemini ou Groq dans les Réglages pour activer l'assistant.",
-    "No AI key is configured. Add a Gemini or Groq key in Settings to enable the assistant.",
-    "Ключ ИИ не настроен. Добавьте ключ Gemini или Groq в настройках, чтобы включить помощника.",
+    "Aucune clé d'IA n'est configurée. Ajoutez une clé chez l'un des fournisseurs proposés dans les Réglages.",
+    "No AI key is configured. Add a key for one of the providers listed in Settings.",
+    "Ключ ИИ не настроен. Добавьте ключ одного из поставщиков в настройках.",
   ],
   AI_KEY_INVALID: [
     "La clé d'IA a été refusée. Vérifiez-la dans les Réglages.",
