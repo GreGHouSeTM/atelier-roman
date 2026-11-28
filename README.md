@@ -1,6 +1,6 @@
 # Atelier Roman
 
-**De l'idée au livre terminé.** Atelier Roman est un atelier d'écriture de romans qui fonctionne sur votre ordinateur, dans votre navigateur. Il vous accompagne en cinq étapes, avec une IA (Gemini ou Groq) qui joue le rôle de partenaire éditorial : elle connaît tout votre roman, propose, et **ne modifie jamais votre texte sans votre accord**.
+**De l'idée au livre terminé.** Atelier Roman est un atelier d'écriture de romans qui fonctionne sur votre ordinateur, dans votre navigateur. Il vous accompagne en cinq étapes, avec une IA (Gemini, Groq, Mistral, OpenRouter ou NVIDIA NIM) qui joue le rôle de partenaire éditorial : elle connaît tout votre roman, propose, et **ne modifie jamais votre texte sans votre accord**.
 
 - Vos romans restent sur votre ordinateur. Ils sont enregistrés automatiquement, et copiés chaque jour dans un dossier de sauvegarde.
 - Interface en français, anglais et russe. La langue de chaque livre est indépendante de celle de l'interface.
@@ -24,10 +24,10 @@ Sur un ordinateur où vous ne pouvez rien installer (ordinateur professionnel sa
 
 C'est la même application, entièrement dans le navigateur : aucun programme, aucun serveur. Différences avec la version Windows :
 
-- **Vos romans et vos clés restent dans le navigateur de cet ordinateur.** Rien n'est envoyé ailleurs, sauf le texte transmis à Gemini ou Groq quand vous faites appel à l'IA. Il n'y a pas de synchronisation entre ordinateurs : pour passer un roman d'un ordinateur à l'autre, utilisez **Réglages › Sauvegardes › Tout exporter**, puis **Restaurer depuis un fichier** sur l'autre ordinateur.
+- **Vos romans et vos clés restent dans le navigateur de cet ordinateur.** Rien n'est envoyé ailleurs, sauf le texte transmis au fournisseur IA choisi quand vous faites appel à l'IA. Il n'y a pas de synchronisation entre ordinateurs : pour passer un roman d'un ordinateur à l'autre, utilisez **Réglages › Sauvegardes › Tout exporter**, puis **Restaurer depuis un fichier** sur l'autre ordinateur.
 - **Sauvegardes** : avec Chrome ou Edge, choisissez une fois un dossier dans **Réglages › Sauvegardes** (par exemple dans Documents) ; chaque roman y est copié automatiquement, avec une version par jour. Après un redémarrage du navigateur, un clic sur « Autoriser » suffit pour reprendre les copies. Avec un autre navigateur, exportez régulièrement vos romans.
 - **Pas de mise à jour à faire** : la page en ligne est toujours la dernière version.
-- Le pare-feu de certaines entreprises bloque Google ou Groq : dans ce cas l'assistant ne peut pas répondre ; « Tester la connexion » le montre tout de suite.
+- Le pare-feu de certaines entreprises peut bloquer un fournisseur IA : dans ce cas l'assistant ne peut pas répondre ; « Tester la connexion » le montre tout de suite.
 - Sur un ordinateur partagé, supprimez vos clés dans les Réglages en partant.
 
 **Mise en ligne (une seule fois, par le propriétaire du dépôt)** : sur GitHub, **Settings › General › Danger Zone › Change visibility → Public** (GitHub Pages est gratuit pour un dépôt public ; le dépôt ne contient aucun roman ni aucune clé), puis **Settings › Pages › Build and deployment › Source : GitHub Actions**. Ensuite, chaque modification fusionnée sur `main` met la version web à jour automatiquement en quelques minutes (workflow `.github/workflows/pages.yml`).
@@ -38,7 +38,11 @@ Dans l'application : **Réglages › Intelligence artificielle**. Il n'y a aucun
 
 - **Gemini** (recommandé) : créez une clé sur [Google AI Studio](https://aistudio.google.com/apikey), puis collez-la dans le champ « Clé Gemini ».
 - **Groq** (secours, très rapide) : créez une clé sur la [console Groq](https://console.groq.com/keys).
-- Une seule clé suffit. Avec les deux, Atelier Roman utilise Gemini et bascule sur Groq si Gemini est saturé.
+- **Mistral** : [créez une clé API Mistral](https://console.mistral.ai/api-keys/).
+- **OpenRouter** : [créez une clé OpenRouter](https://openrouter.ai/keys). Dans les réglages avancés, indiquez l'identifiant exact du modèle affiché dans son catalogue.
+- **NVIDIA NIM** : [créez une clé NVIDIA](https://build.nvidia.com/). Dans les réglages avancés, indiquez l'identifiant exact du modèle disponible dans le catalogue NIM.
+
+- Une seule clé suffit. En mode automatique, Atelier Roman essaie les fournisseurs configurés dans cet ordre : Gemini, Groq, Mistral, OpenRouter, NVIDIA NIM. Vous pouvez imposer un fournisseur dans les Réglages.
 - **Tester la connexion** vérifie chaque clé et affiche le temps de réponse.
 
 Les clés restent sur votre ordinateur (dans le fichier `.env.local` du dossier de l'application) et ne sont jamais réaffichées en entier. Le texte du roman n'est envoyé au fournisseur que lorsque vous faites appel à l'IA ; consultez ses conditions avant d'y soumettre un manuscrit confidentiel.
