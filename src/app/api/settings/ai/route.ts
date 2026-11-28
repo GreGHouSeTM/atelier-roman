@@ -7,7 +7,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 /**
- * AI settings of this computer: the Gemini / Groq keys, their models and the provider preference.
+ * AI settings of this computer: provider keys, model choices and the provider preference.
  * GET never returns a key, only whether it is configured and its last four characters.
  * POST writes .env.local (see env-file.ts) and updates process.env so the change applies immediately.
  */
