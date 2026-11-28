@@ -32,7 +32,7 @@ C'est la même application, entièrement dans le navigateur : aucun programme, a
 
 **Mise en ligne (une seule fois, par le propriétaire du dépôt)** : sur GitHub, **Settings › General › Danger Zone › Change visibility → Public** (GitHub Pages est gratuit pour un dépôt public ; le dépôt ne contient aucun roman ni aucune clé), puis **Settings › Pages › Build and deployment › Source : GitHub Actions**. Ensuite, chaque modification fusionnée sur `main` met la version web à jour automatiquement en quelques minutes (workflow `.github/workflows/pages.yml`).
 
-## Activer l'assistant (clé d'IA gratuite)
+## Activer l'assistant (clé d'IA)
 
 Dans l'application : **Réglages › Intelligence artificielle**. Il n'y a aucun fichier à modifier.
 
