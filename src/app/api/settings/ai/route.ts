@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { aiBudgetLevel, geminiModel, getAIUsage, groqModel, mistralModel, openRouterModel, nvidiaNimModel, isMockAI, type AIBudgetLevel, type AIUsage } from "@/lib/ai/provider";
+import { aiBudgetLevel, geminiModel, getAIUsage, groqModel, mistralModel, openRouterModel, nvidiaNimModel, isMockAI, type AIBudgetLevel, type AIUsage, type ProviderName } from "@/lib/ai/provider";
 import { assertLocalRequest } from "@/lib/updater";
 import { envFileOverridden, isSafeEnvValue, readEnvFile, updateEnvFile, type EditableKey, type EnvChanges } from "./env-file";
 
@@ -26,7 +26,7 @@ export type AISettingsResponse = {
   /** How much novel material each request carries: "eco" suits the free plans. */
   budget: AIBudgetLevel;
   /** Requests and approximate tokens spent today, per provider; `onHold` = seconds before a rate-limited provider is tried again. */
-  usage: AIUsage & { onHold: Partial<Record<"Gemini" | "Groq", number>> };
+  usage: AIUsage & { onHold: Partial<Record<ProviderName, number>> };
   /** Demo mode (AI_PROVIDER=mock): the assistant answers with built-in examples and needs no key. */
   mock: boolean;
   /** True when ATELIER_ENV_FILE points the settings to another file than .env.local (tests). */
