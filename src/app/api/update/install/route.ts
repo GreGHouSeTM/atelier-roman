@@ -83,7 +83,7 @@ function makeInstallScript(root: string, stage: string, tempDirectory: string, l
     "  Stop-AtelierServer",
     "  Write-UpdateLog 'Previous server stopped. Creating a rollback copy...'",
     "  New-Item -ItemType Directory -Path $backup -Force | Out-Null",
-    "  Get-ChildItem -LiteralPath $root -Force | Where-Object { $preserve -notcontains $_.Name -and $_.Name -ne '.next' } | ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $backup -Recurse -Force }",
+    "  Get-ChildItem -LiteralPath $root -Force | Where-Object { $preserve -notcontains $_.Name -and $_.Name -notlike '.next*' } | ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $backup -Recurse -Force }",
     "  if (-not (Test-Path -LiteralPath (Join-Path $backup 'package.json'))) { throw 'UPDATE_BACKUP_FAILED' }",
     "  $backupReady = $true",
     "  $oldPackage = Get-Content -LiteralPath (Join-Path $backup 'package.json') -Raw | ConvertFrom-Json",
@@ -251,8 +251,17 @@ export async function POST(request: Request) {
     ].join("\r\n");
     await fs.writeFile(bootstrapPath, bootstrapScript, "utf8");
 
-    const commandProcessor = process.env.ComSpec || "cmd.exe";
-    const child = spawn(commandProcessor, ["/d", "/c", "call " + batchQuote(bootstrapPath)], {
+    const powershellPath = path.join(process.env.SystemRoot || "C:\\Windows", "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
+    await fs.appendFile(bootstrapLog, "Launching Windows PowerShell directly: " + new Date().toISOString() + "\\r\\n", "utf8");
+    const child = spawn(powershellPath, [
+      "-NoLogo",
+      "-NoProfile",
+      "-NonInteractive",
+      "-ExecutionPolicy",
+      "Bypass",
+      "-File",
+      scriptPath,
+    ], {
       detached: true,
       stdio: "ignore",
       windowsHide: true,
