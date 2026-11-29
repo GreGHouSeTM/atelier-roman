@@ -38,7 +38,8 @@ async function readError(response: Response): Promise<AIRequestError> {
     : response.status === 413 ? "AI_REQUEST_TOO_LARGE"
     : response.status === 429 ? "AI_RATE_LIMITED"
     : response.status === 504 ? "AI_TIMEOUT"
-    : response.status === 401 || response.status === 403 ? "AI_KEY_INVALID"
+    : response.status === 401 ? "AI_KEY_INVALID"
+    : response.status === 403 ? "AI_ACCESS_DENIED"
     : raw || "AI_ERROR";
   return new AIRequestError(code, data.detail || raw, response.status, typeof data.retryAfter === "number" ? data.retryAfter : undefined);
 }
@@ -114,9 +115,14 @@ const MESSAGES: Record<string, [string, string, string]> = {
     "Ключ ИИ не настроен. Добавьте ключ одного из поставщиков в настройках.",
   ],
   AI_KEY_INVALID: [
-    "La clé d'IA a été refusée. Vérifiez-la dans les Réglages.",
-    "The AI key was rejected. Check it in Settings.",
-    "Ключ ИИ отклонён. Проверьте его в настройках.",
+    "La clé d'IA a été refusée (HTTP 401). Vérifiez-la dans les Réglages.",
+    "The AI key was rejected (HTTP 401). Check it in Settings.",
+    "Ключ ИИ отклонён (HTTP 401). Проверьте его в настройках.",
+  ],
+  AI_ACCESS_DENIED: [
+    "Le fournisseur refuse l’accès (HTTP 403). La clé peut être valide : vérifiez les permissions du compte, l’accès au modèle et les endpoints disponibles.",
+    "The provider denied access (HTTP 403). The key may be valid: check account permissions, model access and available endpoints.",
+    "Провайдер отказал в доступе (HTTP 403). Ключ может быть действительным: проверьте права аккаунта, доступ к модели и endpoint.",
   ],
   AI_RATE_LIMITED: [
     "Le quota de l'IA est atteint pour le moment. Réessayez dans une minute.",
