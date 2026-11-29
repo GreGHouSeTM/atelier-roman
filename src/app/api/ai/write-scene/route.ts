@@ -58,6 +58,9 @@ ${hasText ? "The CURRENT SCENE section shows an earlier version of this scene: w
 - Pick up seamlessly from the end of the previous written scene (shown in the context) and lead naturally toward what comes next.
 - Publication-quality literary prose: show, don't summarise; concrete sensory detail; dialogue that reveals character.
 - Respect what the written scenes establish (facts, chronology, who knows what) and each character's voice. Do not resolve the central conflict early.
+- STRICT REVEAL CONTROL: never disclose a character's secret, hidden identity, true motive, culprit, future event or explanation before the outline and the current scene explicitly make that information available to the reader. A fact known to the author is not automatically known to the reader or viewpoint character. Preserve deliberate ambiguity and dramatic irony exactly as planned.
+- Do not use the opening paragraph to summarize the chapter, explain the premise, reveal the scene's conclusion, announce a secret, or foreshadow with explicit spoilers. Begin inside the present moment with a concrete action, dialogue, sensory perception or immediate tension.
+- Treat the scene summary and objective as boundaries, not permission to reveal later plot points. Only reveal what belongs to this scene's chronological position.
 - ${project.writingRules?.avoidEmDash ? "Follow the author's WRITING RULES for punctuation (no em dash: open dialogue lines with a hyphen or use « guillemets »)." : "Use the typographic conventions of the novel's language (for French: « guillemets », tirets cadratins for dialogue, spaces before ; : ! ?)."}
 - Return ONLY the text of the scene: no title, no heading, no notes, no Markdown. Separate paragraphs with a blank line.`;
 
