@@ -84,6 +84,7 @@ export type AIJsonOptions<T> = Omit<AIOptions, "mock"> & {
 export type AIErrorCode =
   | "AI_KEYS_MISSING"
   | "AI_KEY_INVALID"
+  | "AI_ACCESS_DENIED"
   | "AI_RATE_LIMITED"
   | "AI_REQUEST_TOO_LARGE"
   | "AI_TIMEOUT"
@@ -297,7 +298,8 @@ export function aiErrorCode(error: unknown): AIErrorCode {
   if (/AI_INVALID_JSON/.test(message)) return "AI_INVALID_JSON";
   if (/EMPTY_AI_RESPONSE|AI_EMPTY_RESPONSE/.test(message) && !/AI_ALL_PROVIDERS_FAILED/.test(message)) return "AI_EMPTY_RESPONSE";
   const status = getErrorStatus(error);
-  if (status === 401 || status === 403) return "AI_KEY_INVALID";
+  if (status === 401) return "AI_KEY_INVALID";
+  if (status === 403) return /subscription tier|not available in your|endpoint access|permission.*model|model.*permission/i.test(message) ? "AI_ACCESS_DENIED" : "AI_ACCESS_DENIED";
   if (status === 413) return "AI_REQUEST_TOO_LARGE";
   if (status === 429) return "AI_RATE_LIMITED";
   if (status === 504 || status === 408) return "AI_TIMEOUT";
@@ -1022,7 +1024,7 @@ export async function askAIJson<T>(input: AIPrompt, options: AIJsonOptions<T> = 
   throw lastError ?? new AIProviderError("Auto", 502, "AI_INVALID_JSON");
 }
 
-export type AIProviderHealthStatus = "valid" | "missing" | "invalid" | "limited" | "unavailable" | "configuration" | "error";
+export type AIProviderHealthStatus = "valid" | "missing" | "invalid" | "limited" | "restricted" | "unavailable" | "configuration" | "error";
 
 export type AIProviderHealth = {
   provider: ProviderName;
@@ -1053,7 +1055,8 @@ async function testProvider(provider: ProviderName): Promise<AIProviderHealth> {
   } catch (error) {
     const status = getErrorStatus(error);
     let health: AIProviderHealthStatus = "error";
-    if (status === 401 || status === 403) health = "invalid";
+    if (status === 401) health = "invalid";
+    else if (status === 403) health = /subscription tier|not available in your|endpoint access|permission.*model|model.*permission/i.test(safeErrorDetail(error)) ? "restricted" : "error";
     else if (status === 429) health = "limited";
     else if (status === 400 || status === 404 || status === 422) health = "configuration";
     else if (status >= 500) health = "unavailable";
@@ -1062,9 +1065,9 @@ async function testProvider(provider: ProviderName): Promise<AIProviderHealth> {
 }
 
 /** Sends a tiny real request to each provider. Keys never leave the server. */
-export async function testAIProviders(): Promise<AIProviderHealth[]> {
+export async function testAIProviders(selected?: ProviderName[]): Promise<AIProviderHealth[]> {
   if (isMockAI()) {
-    const providers: ProviderName[] = ["Gemini", "Groq", "Mistral", "OpenRouter", "NVIDIA NIM"];
+    const providers: ProviderName[] = selected || ["Gemini", "Groq", "Mistral", "OpenRouter", "NVIDIA NIM"];
     return providers.map((provider): AIProviderHealth => ({
       provider,
       status: provider === "Gemini" ? "valid" : "missing",
@@ -1073,7 +1076,7 @@ export async function testAIProviders(): Promise<AIProviderHealth[]> {
       keyConfigured: provider === "Gemini",
     }));
   }
-  return Promise.all((["Gemini", "Groq", "Mistral", "OpenRouter", "NVIDIA NIM"] as ProviderName[]).map(testProvider));
+  return Promise.all((selected || ["Gemini", "Groq", "Mistral", "OpenRouter", "NVIDIA NIM"] as ProviderName[]).map(testProvider));
 }
 
 /** Whether at least one provider can be called (used to show a friendly setup hint). */
