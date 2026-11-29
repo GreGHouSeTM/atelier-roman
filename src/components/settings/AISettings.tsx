@@ -264,9 +264,9 @@ export function AISettings() {
                 const hold = settings.usage.onHold[name];
                 const spent = entry
                   ? tr(
-                    `${entry.requests} demande${entry.requests > 1 ? "s" : ""}, environ ${(entry.inputTokens + entry.outputTokens).toLocaleString("fr-FR")} jetons`,
-                    `${entry.requests} request${entry.requests > 1 ? "s" : ""}, about ${(entry.inputTokens + entry.outputTokens).toLocaleString("en-US")} tokens`,
-                    `запросов: ${entry.requests}, около ${(entry.inputTokens + entry.outputTokens).toLocaleString("ru-RU")} токенов`,
+                    `${entry.attempts ?? entry.requests} tentative${(entry.attempts ?? entry.requests) > 1 ? "s" : ""} (${entry.requests} réussie${entry.requests > 1 ? "s" : ""}, ${entry.failed ?? 0} échec${(entry.failed ?? 0) > 1 ? "s" : ""}), environ ${(entry.inputTokens + entry.outputTokens).toLocaleString("fr-FR")} jetons`,
+                    `${entry.attempts ?? entry.requests} attempt${(entry.attempts ?? entry.requests) > 1 ? "s" : ""} (${entry.requests} succeeded, ${entry.failed ?? 0} failed), about ${(entry.inputTokens + entry.outputTokens).toLocaleString("en-US")} tokens`,
+                    `попыток: ${entry.attempts ?? entry.requests} (${entry.requests} успешных, ${entry.failed ?? 0} ошибок), около ${(entry.inputTokens + entry.outputTokens).toLocaleString("ru-RU")} токенов`,
                   )
                   : tr("aucune demande", "no request", "нет запросов");
                 const paused = hold ? tr(` (quota atteint, repris dans ${Math.ceil(hold / 60)} min)`, ` (quota reached, resumes in ${Math.ceil(hold / 60)} min)`, ` (квота исчерпана, возобновится через ${Math.ceil(hold / 60)} мин)`) : "";
