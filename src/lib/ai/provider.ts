@@ -365,7 +365,7 @@ function cooldownRemaining(provider: ProviderName): number {
   return Math.max(0, (cooldownUntil[provider] ?? 0) - Date.now()) / 1000;
 }
 
-type UsageEntry = { requests: number; inputTokens: number; outputTokens: number };
+type UsageEntry = { requests: number; attempts?: number; failed?: number; inputTokens: number; outputTokens: number };
 export type AIUsage = { date: string; providers: Partial<Record<ProviderName, UsageEntry>> };
 
 let usage: AIUsage | undefined;
@@ -394,8 +394,20 @@ function recordUsage(provider: ProviderName, inputChars: number, outputChars: nu
   const state = currentUsage();
   const entry = state.providers[provider] || { requests: 0, inputTokens: 0, outputTokens: 0 };
   entry.requests += 1;
+  entry.attempts = (entry.attempts ?? entry.requests - 1) + 1;
   entry.inputTokens += Math.round(inputChars / 3.6);
   entry.outputTokens += Math.round(outputChars / 3.6);
+  state.providers[provider] = entry;
+  if (usageTimer) clearTimeout(usageTimer);
+  usageTimer = setTimeout(() => getUsageStore().save(state), 1500);
+}
+
+function recordFailedUsage(provider: ProviderName, inputChars: number) {
+  const state = currentUsage();
+  const entry = state.providers[provider] || { requests: 0, attempts: 0, failed: 0, inputTokens: 0, outputTokens: 0 };
+  entry.attempts = (entry.attempts ?? entry.requests) + 1;
+  entry.failed = (entry.failed ?? 0) + 1;
+  entry.inputTokens += Math.round(inputChars / 3.6);
   state.providers[provider] = entry;
   if (usageTimer) clearTimeout(usageTimer);
   usageTimer = setTimeout(() => getUsageStore().save(state), 1500);
@@ -750,7 +762,7 @@ async function* generate(build: RequestBuilder, options: AIOptions): AsyncGenera
     let scale = 1;
     let waited = false;
     let retried = false;
-    for (let tries = 0; tries < 4; tries += 1) {
+    for (let tries = 0; tries < 3; tries += 1) {
       const budget = scaledBudget(aiBudget(provider), scale);
       const request = build(budget);
       let produced = 0;
@@ -769,6 +781,8 @@ async function* generate(build: RequestBuilder, options: AIOptions): AsyncGenera
         return;
       } catch (error) {
         if (produced) recordUsage(provider, requestSize(request), produced);
+        else if (aiErrorCode(error) !== "AI_CANCELLED") recordFailedUsage(provider, requestSize(request));
+        console.warn(`[Atelier Roman] AI attempt failed ${provider} model=${providerModel(provider)} status=${getErrorStatus(error)} detail=${safeErrorDetail(error)}`);
         if (produced || aiErrorCode(error) === "AI_CANCELLED") throw error;
         lastError = error;
         failures.push(`${provider}: ${getErrorMessage(error)}`);
@@ -781,7 +795,7 @@ async function* generate(build: RequestBuilder, options: AIOptions): AsyncGenera
         if (status === 429) {
           const message = getErrorMessage(error);
           const delay = error instanceof AIProviderError ? error.retryAfter : parseRetryAfter(message);
-          if (delay !== undefined && delay <= 20 && !waited) {
+          if (delay !== undefined && delay <= 3 && !waited) {
             waited = true;
             await wait((delay + 1) * 1000, options.signal);
             continue;
@@ -1060,6 +1074,7 @@ async function testProvider(provider: ProviderName): Promise<AIProviderHealth> {
     else if (status === 429) health = "limited";
     else if (status === 400 || status === 404 || status === 422) health = "configuration";
     else if (status >= 500) health = "unavailable";
+    recordFailedUsage(provider, 20);
     return { provider, status: health, model, keyConfigured: true, detail: `HTTP ${status} · ${safeErrorDetail(error)}` };
   }
 }
