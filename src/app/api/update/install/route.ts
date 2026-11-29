@@ -225,7 +225,6 @@ export async function POST(request: Request) {
     await fs.mkdir(logDirectory, { recursive: true });
     await fs.writeFile(logPath, "Atelier Roman update request: " + new Date().toISOString() + "\r\nTarget commit: " + status.latestSha + "\r\n", "utf8");
     const scriptPath = path.join(tempDirectory, "apply-update.ps1");
-    const bootstrapPath = path.join(tempDirectory, "run-update.cmd");
     const bootstrapLog = path.join(logDirectory, "bootstrap-latest.log");
     const powershellOutputLog = path.join(logDirectory, "powershell-output-latest.log");
     const powershellErrorLog = path.join(logDirectory, "powershell-error-latest.log");
@@ -234,43 +233,33 @@ export async function POST(request: Request) {
     await fs.writeFile(powershellErrorLog, "PowerShell installer errors\r\n", "utf8");
     await fs.writeFile(bootstrapLog, "Windows update bootstrap created: " + new Date().toISOString() + "\r\n", "utf8");
 
-    const batchQuote = (value: string) => '"' + value.replace(/"/g, '""') + '"';
-    const bootstrapScript = [
-      "@echo off",
-      "setlocal",
-      "echo Bootstrap entered at %DATE% %TIME%>> " + batchQuote(bootstrapLog),
-      'set "PS_EXE=%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe"',
-      'if not exist "%PS_EXE%" (echo WINDOWS_POWERSHELL_NOT_FOUND>> ' + batchQuote(powershellErrorLog) + ' & exit /b 9009)',
-      "echo Launching Windows PowerShell...>> " + batchQuote(bootstrapLog),
-      batchQuote("%PS_EXE%") + " -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File " + batchQuote(scriptPath)
-        + " 1>> " + batchQuote(powershellOutputLog) + " 2>> " + batchQuote(powershellErrorLog),
-      'set "PS_EXIT=%ERRORLEVEL%"',
-      "echo PowerShell exit code: %PS_EXIT%>> " + batchQuote(bootstrapLog),
-      "echo Bootstrap finished at %DATE% %TIME%>> " + batchQuote(bootstrapLog),
-      "exit /b %PS_EXIT%",
-    ].join("\r\n");
-    await fs.writeFile(bootstrapPath, bootstrapScript, "utf8");
-
     const powershellPath = path.join(process.env.SystemRoot || "C:\\Windows", "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
     await fs.appendFile(bootstrapLog, "Launching Windows PowerShell directly: " + new Date().toISOString() + "\\r\\n", "utf8");
-    const child = spawn(powershellPath, [
-      "-NoLogo",
-      "-NoProfile",
-      "-NonInteractive",
-      "-ExecutionPolicy",
-      "Bypass",
-      "-File",
-      scriptPath,
-    ], {
-      detached: true,
-      stdio: "ignore",
-      windowsHide: true,
-    });
+    const outputHandle = await fs.open(powershellOutputLog, "a");
+    const errorHandle = await fs.open(powershellErrorLog, "a");
+    let child;
+    try {
+      child = spawn(powershellPath, [
+        "-NoLogo",
+        "-NoProfile",
+        "-NonInteractive",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        scriptPath,
+      ], {
+        detached: true,
+        stdio: ["ignore", outputHandle.fd, errorHandle.fd],
+        windowsHide: true,
+      });
 
-    await new Promise<void>((resolve, reject) => {
-      child.once("spawn", () => resolve());
-      child.once("error", (error) => reject(error));
-    });
+      await new Promise<void>((resolve, reject) => {
+        child.once("spawn", () => resolve());
+        child.once("error", (error) => reject(error));
+      });
+    } finally {
+      await Promise.all([outputHandle.close(), errorHandle.close()]);
+    }
     child.unref();
 
     return NextResponse.json({
