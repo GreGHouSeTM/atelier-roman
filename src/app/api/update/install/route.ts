@@ -27,7 +27,107 @@ function safeArchivePath(value: string): boolean {
     && !normalized.split("/").some((part) => part.toLowerCase() === ".env.local");
 }
 
-function makeInstallScript(root: string, stage: string, tempDirectory: string, latestSha: string): string {
+
+type CompareFile = { filename: string; status?: string; previous_filename?: string; };
+type CompareResponse = { files?: CompareFile[]; too_large?: boolean; };
+
+async function downloadFullArchive(sha: string, token: string, stage: string): Promise<number> {
+  const archiveUrl = "https://api.github.com/repos/" + UPDATE_REPOSITORY + "/zipball/" + sha;
+  const archiveResponse = await fetch(archiveUrl, {
+    headers: githubHeaders(token),
+    cache: "no-store",
+    signal: AbortSignal.timeout(90_000),
+  });
+  if (!archiveResponse.ok) throw new Error("UPDATE_DOWNLOAD_FAILED_" + archiveResponse.status);
+  const archiveBuffer = Buffer.from(await archiveResponse.arrayBuffer());
+  if (archiveBuffer.byteLength < 100 || archiveBuffer.byteLength > 100 * 1024 * 1024) {
+    throw new Error("UPDATE_ARCHIVE_SIZE_INVALID");
+  }
+  const zip = await JSZip.loadAsync(archiveBuffer);
+  const entries = Object.values(zip.files).filter((entry) => !entry.dir);
+  if (!entries.length || entries.length > 5000) throw new Error("UPDATE_ARCHIVE_CONTENT_INVALID");
+  const rootPrefix = entries[0].name.split("/")[0] + "/";
+  let writtenFiles = 0;
+  let uncompressedBytes = 0;
+  for (const entry of entries) {
+    if (!entry.name.startsWith(rootPrefix)) continue;
+    const relative = entry.name.slice(rootPrefix.length).replace(/\\/g, "/");
+    if (!relative || !safeArchivePath(relative)) continue;
+    const target = path.resolve(stage, relative);
+    if (!target.startsWith(stage + path.sep)) throw new Error("UPDATE_ARCHIVE_PATH_INVALID");
+    const fileBuffer = await entry.async("nodebuffer");
+    uncompressedBytes += fileBuffer.byteLength;
+    if (uncompressedBytes > 250 * 1024 * 1024) throw new Error("UPDATE_ARCHIVE_TOO_LARGE");
+    await fs.mkdir(path.dirname(target), { recursive: true });
+    await fs.writeFile(target, fileBuffer);
+    writtenFiles += 1;
+  }
+  if (writtenFiles < 10 || !await fs.stat(path.join(stage, "package.json")).catch(() => null)) {
+    throw new Error("UPDATE_ARCHIVE_CONTENT_INVALID");
+  }
+  return writtenFiles;
+}
+
+async function downloadDelta(baseSha: string, latestSha: string, token: string, stage: string): Promise<{ files: number; deleted: string[]; fallback: boolean; reason?: string }> {
+  const compareUrl = "https://api.github.com/repos/" + UPDATE_REPOSITORY + "/compare/" + baseSha + "..." + latestSha;
+  const compareResponse = await fetch(compareUrl, {
+    headers: githubHeaders(token),
+    cache: "no-store",
+    signal: AbortSignal.timeout(30_000),
+  });
+  if (!compareResponse.ok) return { files: 0, deleted: [], fallback: true, reason: "COMPARE_HTTP_" + compareResponse.status };
+  const comparison = await compareResponse.json() as CompareResponse;
+  if (comparison.too_large || !Array.isArray(comparison.files) || comparison.files.length > 40) {
+    return { files: 0, deleted: [], fallback: true, reason: "DIFF_TOO_LARGE" };
+  }
+  const changed = comparison.files;
+  if (changed.some((file) => ["package.json", "package-lock.json", "npm-shrinkwrap.json"].includes(file.filename)
+    || ["package.json", "package-lock.json", "npm-shrinkwrap.json"].includes(file.previous_filename || ""))) {
+    return { files: 0, deleted: [], fallback: true, reason: "DEPENDENCIES_CHANGED" };
+  }
+
+  const deleted: string[] = [];
+  const toDownload: string[] = [];
+  for (const file of changed) {
+    if (!safeArchivePath(file.filename)) return { files: 0, deleted: [], fallback: true, reason: "UNSAFE_DIFF_PATH" };
+    if (file.status === "removed") deleted.push(file.filename);
+    else {
+      toDownload.push(file.filename);
+      if (file.status === "renamed" && file.previous_filename) deleted.push(file.previous_filename);
+    }
+  }
+  // Always stage package.json so the installer can update the displayed app version.
+  if (!toDownload.includes("package.json")) toDownload.push("package.json");
+
+  let written = 0;
+  for (let offset = 0; offset < toDownload.length; offset += 4) {
+    const batch = toDownload.slice(offset, offset + 4);
+    const results = await Promise.all(batch.map(async (relative) => {
+      const encodedPath = relative.split("/").map(encodeURIComponent).join("/");
+      const url = "https://api.github.com/repos/" + UPDATE_REPOSITORY + "/contents/" + encodedPath + "?ref=" + latestSha;
+      const response = await fetch(url, {
+        headers: githubHeaders(token),
+        cache: "no-store",
+        signal: AbortSignal.timeout(30_000),
+      });
+      if (!response.ok) throw new Error("DELTA_FILE_HTTP_" + response.status);
+      const item = await response.json() as { content?: string; encoding?: string; size?: number; type?: string };
+      if (item.type !== "file" || item.encoding !== "base64" || typeof item.content !== "string" || (item.size || 0) > 900_000) {
+        throw new Error("DELTA_FILE_NOT_TEXT_OR_TOO_LARGE");
+      }
+      const data = Buffer.from(item.content.replace(/\n/g, ""), "base64");
+      const target = path.resolve(stage, relative);
+      if (!target.startsWith(stage + path.sep)) throw new Error("UPDATE_ARCHIVE_PATH_INVALID");
+      await fs.mkdir(path.dirname(target), { recursive: true });
+      await fs.writeFile(target, data);
+      return 1;
+    }));
+    written += results.reduce((sum, value) => sum + value, 0);
+  }
+  return { files: written, deleted, fallback: false };
+}
+
+function makeInstallScript(root: string, stage: string, tempDirectory: string, latestSha: string, deletedPaths: string[], fullArchive: boolean): string {
   const configPath = path.join(process.env.APPDATA || path.join(os.homedir(), "AppData", "Roaming"), "AtelierRoman", "update-config.json");
   const logDirectory = path.join(path.dirname(configPath), "Logs");
   const logPath = path.join(logDirectory, "update-latest.log");
@@ -42,6 +142,8 @@ function makeInstallScript(root: string, stage: string, tempDirectory: string, l
     "$configPath = " + psQuote(configPath),
     "$logDirectory = " + psQuote(logDirectory),
     "$latestSha = " + psQuote(latestSha),
+    "$deletedPaths = ConvertFrom-Json " + psQuote(JSON.stringify(deletedPaths)) ,
+    "$fullArchive = " + (fullArchive ? "$true" : "$false"),
     "$preserve = @('.env.local', 'node_modules', '.git')",
     "function Remove-UpdatePath([string]$target) {",
     "  if ([IO.Directory]::Exists($target)) {",
@@ -93,8 +195,13 @@ function makeInstallScript(root: string, stage: string, tempDirectory: string, l
     "  $oldPackageHash = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($oldDependencySpec))",
     "  $newPackageHash = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($newDependencySpec))",
     "  $replacementStarted = $true",
-    "  Write-UpdateLog 'Replacing application files...'",
-    "  Get-ChildItem -LiteralPath $root -Force | Where-Object { $preserve -notcontains $_.Name } | ForEach-Object { Remove-UpdatePath $_.FullName }",
+    "  Write-UpdateLog 'Applying application file changes...'",
+    "  if ($fullArchive) {",
+    "    Get-ChildItem -LiteralPath $root -Force | Where-Object { $preserve -notcontains $_.Name } | ForEach-Object { Remove-UpdatePath $_.FullName }",
+    "  } else {",
+    "    foreach ($relative in $deletedPaths) { $target = [IO.Path]::GetFullPath((Join-Path $root ([string]$relative))); if (-not $target.StartsWith([IO.Path]::GetFullPath($root) + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) { throw ('UNSAFE_DELETE_PATH: ' + $relative) }; if (Test-Path -LiteralPath $target) { Remove-UpdatePath $target } }",
+    "    foreach ($entry in (Get-ChildItem -LiteralPath $stage -Force -Recurse -File)) { $relative = $entry.FullName.Substring($stage.Length).TrimStart([IO.Path]::DirectorySeparatorChar); $target = Join-Path $root $relative; if (Test-Path -LiteralPath $target) { Remove-UpdatePath $target } }",
+    "  }",
     "  Get-ChildItem -LiteralPath $stage -Force | ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $root -Recurse -Force }",
     "  # Windows scripts need CRLF line endings (labels and goto break with LF only), whatever the archive contained.",
     "  Get-ChildItem -LiteralPath $root -File | Where-Object { $_.Extension -eq '.bat' -or $_.Extension -eq '.vbs' } | ForEach-Object { $text = [IO.File]::ReadAllText($_.FullName); [IO.File]::WriteAllText($_.FullName, ($text -replace '\\r?\\n', \"`r`n\")) }",
@@ -177,46 +284,38 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "UPDATE_NOT_AVAILABLE", ...status }, { status: 409 });
     }
 
-    const archiveUrl = "https://api.github.com/repos/" + UPDATE_REPOSITORY + "/zipball/" + status.latestSha;
-    const archiveResponse = await fetch(archiveUrl, {
-      headers: githubHeaders(config.token),
-      cache: "no-store",
-      signal: AbortSignal.timeout(90_000),
-    });
-    if (!archiveResponse.ok) {
-      return NextResponse.json({ error: "UPDATE_DOWNLOAD_FAILED_" + archiveResponse.status }, { status: 502 });
-    }
-    const archiveBuffer = Buffer.from(await archiveResponse.arrayBuffer());
-    if (archiveBuffer.byteLength < 100 || archiveBuffer.byteLength > 100 * 1024 * 1024) {
-      return NextResponse.json({ error: "UPDATE_ARCHIVE_SIZE_INVALID" }, { status: 502 });
-    }
-
     tempDirectory = await fs.mkdtemp(path.join(os.tmpdir(), "atelier-roman-update-"));
     const stage = path.join(tempDirectory, "stage");
     await fs.mkdir(stage, { recursive: true });
 
-    const zip = await JSZip.loadAsync(archiveBuffer);
-    const entries = Object.values(zip.files).filter((entry) => !entry.dir);
-    if (!entries.length || entries.length > 5000) throw new Error("UPDATE_ARCHIVE_CONTENT_INVALID");
-
-    const rootPrefix = entries[0].name.split("/")[0] + "/";
     let writtenFiles = 0;
-    let uncompressedBytes = 0;
-    for (const entry of entries) {
-      if (!entry.name.startsWith(rootPrefix)) continue;
-      const relative = entry.name.slice(rootPrefix.length).replace(/\\/g, "/");
-      if (!relative || !safeArchivePath(relative)) continue;
-      const target = path.resolve(stage, relative);
-      if (!target.startsWith(stage + path.sep)) throw new Error("UPDATE_ARCHIVE_PATH_INVALID");
-      const fileBuffer = await entry.async("nodebuffer");
-      uncompressedBytes += fileBuffer.byteLength;
-      if (uncompressedBytes > 250 * 1024 * 1024) throw new Error("UPDATE_ARCHIVE_TOO_LARGE");
-      await fs.mkdir(path.dirname(target), { recursive: true });
-      await fs.writeFile(target, fileBuffer);
-      writtenFiles += 1;
+    let deletedPaths: string[] = [];
+    let fullArchive = !config.installedSha;
+    let updateMode = "delta";
+    let fallbackReason = fullArchive ? "NO_BASE_COMMIT" : "";
+    if (!fullArchive) {
+      try {
+        const delta = await downloadDelta(config.installedSha as string, status.latestSha, config.token, stage);
+        if (delta.fallback) {
+          fullArchive = true;
+          fallbackReason = delta.reason || "DELTA_UNAVAILABLE";
+        } else {
+          writtenFiles = delta.files;
+          deletedPaths = delta.deleted;
+        }
+      } catch (error) {
+        fullArchive = true;
+        fallbackReason = error instanceof Error ? error.message : "DELTA_DOWNLOAD_FAILED";
+      }
     }
-    if (writtenFiles < 10 || !await fs.stat(path.join(stage, "package.json")).catch(() => null)) {
-      throw new Error("UPDATE_ARCHIVE_CONTENT_INVALID");
+    if (fullArchive) {
+      await fs.rm(stage, { recursive: true, force: true });
+      await fs.mkdir(stage, { recursive: true });
+      writtenFiles = await downloadFullArchive(status.latestSha, config.token, stage);
+      updateMode = "full";
+    }
+    if (!await fs.stat(path.join(stage, "package.json")).catch(() => null)) {
+      throw new Error("UPDATE_PACKAGE_METADATA_MISSING");
     }
 
     const root = process.cwd();
@@ -228,7 +327,7 @@ export async function POST(request: Request) {
     const bootstrapLog = path.join(logDirectory, "bootstrap-latest.log");
     const powershellOutputLog = path.join(logDirectory, "powershell-output-latest.log");
     const powershellErrorLog = path.join(logDirectory, "powershell-error-latest.log");
-    await fs.writeFile(scriptPath, makeInstallScript(root, stage, tempDirectory, status.latestSha), "utf8");
+    await fs.writeFile(scriptPath, makeInstallScript(root, stage, tempDirectory, status.latestSha, deletedPaths, fullArchive), "utf8");
     await fs.writeFile(powershellOutputLog, "PowerShell installer output\r\n", "utf8");
     await fs.writeFile(powershellErrorLog, "PowerShell installer errors\r\n", "utf8");
     await fs.writeFile(bootstrapLog, "Windows update bootstrap created: " + new Date().toISOString() + "\r\n", "utf8");
@@ -267,6 +366,8 @@ export async function POST(request: Request) {
       latestVersion: status.latestVersion,
       latestSha: status.latestSha,
       filesPrepared: writtenFiles,
+      updateMode,
+      fallbackReason,
       logPath,
       powershellErrorLog,
       bootstrapLog,
