@@ -525,7 +525,7 @@ async function* groqStream(request: GenerateRequest, options: AIOptions, outputT
 
     let response = await call(request.json);
     // Some Groq models reject JSON mode: fall back to plain text, the parser copes with it.
-    if (request.json && response.status === 400) response = await call(false);
+    if (request.json && response.status === 400 && await jsonModeUnsupported(response)) response = await call(false);
     if (!response.ok || !response.body) {
       const payload = (await response.json().catch(() => null)) as { error?: { message?: string } } | null;
       const detail = payload?.error?.message || `HTTP ${response.status}`;
@@ -573,6 +573,14 @@ async function* groqStream(request: GenerateRequest, options: AIOptions, outputT
 
 // Shared OpenAI-compatible transport used by Mistral, OpenRouter and NVIDIA NIM.
 // Keep this dependency-free: the same provider engine runs in the Windows app and in the browser build.
+/** Avoid sending a second request for unrelated HTTP 400 errors; retry plain text only when JSON mode itself is rejected. */
+async function jsonModeUnsupported(response: Response): Promise<boolean> {
+  const payload = await response.clone().json().catch(() => null) as { error?: { message?: string } | string; message?: string } | null;
+  const detail = typeof payload?.error === "string" ? payload.error : payload?.error?.message || payload?.message || "";
+  return /response_format|json_object|json mode|structured output/i.test(detail)
+    && /unsupported|not support|does not support|invalid|unavailable|unknown/i.test(detail);
+}
+
 const OPENAI_ENDPOINTS: Partial<Record<ProviderName, string>> = {
   Mistral: "https://api.mistral.ai/openai/v1/chat/completions",
   OpenRouter: "https://openrouter.ai/api/v1/chat/completions",
