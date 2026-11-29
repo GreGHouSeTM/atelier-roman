@@ -38,7 +38,7 @@ export function AISettings() {
   const [testing, setTesting] = useState(false);
   const [testProvider, setTestProvider] = useState<ProviderId>("gemini");
   const [testError, setTestError] = useState(false);
-  const [memory, setMemory] = useState(true);
+  const [memory, setMemory] = useState(false);
   const [models, setModels] = useState({ gemini: "", groq: "", mistral: "", openrouter: "", nvidia: "" });
 
   const load = useCallback(async () => {
@@ -56,7 +56,7 @@ export function AISettings() {
 
   useEffect(() => {
     void load();
-    try { setMemory(window.localStorage.getItem(MEMORY_KEY) !== "off"); } catch { /* storage unavailable: default on */ }
+    try { setMemory(window.localStorage.getItem(MEMORY_KEY) === "on"); } catch { /* storage unavailable: default on */ }
   }, [load]);
 
   async function save(change: SettingsChange, success: string): Promise<boolean> {
@@ -362,9 +362,9 @@ export function AISettings() {
           label={tr("Mémoire du roman", "Novel memory", "Память романа")}
           labelFor="auto-memory"
           description={tr(
-            "En arrière-plan, l'IA résume chaque scène écrite pour que l'assistant se souvienne des faits de votre histoire. Désactivez-la pour économiser votre quota.",
-            "In the background, the AI summarizes each written scene so the assistant remembers the facts of your story. Turn it off to save your quota.",
-            "В фоне ИИ кратко пересказывает каждую сцену, чтобы ассистент помнил факты истории. Отключите, чтобы сэкономить квоту.",
+            "En arrière-plan, l'IA résume les scènes et consomme des requêtes supplémentaires. Désactivée par défaut pour préserver votre quota.",
+            "In the background, the AI summarizes scenes and consumes additional requests. Off by default to preserve your quota.",
+            "В фоне ИИ пересказывает сцены и расходует дополнительные запросы. По умолчанию отключено для экономии квоты.",
           )}
         >
           <span className="switch">
