@@ -299,7 +299,7 @@ export function aiErrorCode(error: unknown): AIErrorCode {
   if (/EMPTY_AI_RESPONSE|AI_EMPTY_RESPONSE/.test(message) && !/AI_ALL_PROVIDERS_FAILED/.test(message)) return "AI_EMPTY_RESPONSE";
   const status = getErrorStatus(error);
   if (status === 401) return "AI_KEY_INVALID";
-  if (status === 403) return /subscription tier|not available in your|endpoint access|permission.*model|model.*permission/i.test(message) ? "AI_ACCESS_DENIED" : "AI_ACCESS_DENIED";
+  if (status === 403) return "AI_ACCESS_DENIED";
   if (status === 413) return "AI_REQUEST_TOO_LARGE";
   if (status === 429) return "AI_RATE_LIMITED";
   if (status === 504 || status === 408) return "AI_TIMEOUT";
