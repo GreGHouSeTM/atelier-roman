@@ -36,8 +36,9 @@ export function AISettings() {
   const [loadError, setLoadError] = useState(false);
   const [health, setHealth] = useState<Health | null>(null);
   const [testing, setTesting] = useState(false);
+  const [testProvider, setTestProvider] = useState<ProviderId>("gemini");
   const [testError, setTestError] = useState(false);
-  const [memory, setMemory] = useState(true);
+  const [memory, setMemory] = useState(false);
   const [models, setModels] = useState({ gemini: "", groq: "", mistral: "", openrouter: "", nvidia: "" });
 
   const load = useCallback(async () => {
@@ -55,7 +56,7 @@ export function AISettings() {
 
   useEffect(() => {
     void load();
-    try { setMemory(window.localStorage.getItem(MEMORY_KEY) !== "off"); } catch { /* storage unavailable: default on */ }
+    try { setMemory(window.localStorage.getItem(MEMORY_KEY) === "on"); } catch { /* storage unavailable: default on */ }
   }, [load]);
 
   async function save(change: SettingsChange, success: string): Promise<boolean> {
@@ -110,7 +111,8 @@ export function AISettings() {
     setTesting(true);
     setTestError(false);
     try {
-      const response = await apiFetch("/api/ai/status", { method: "POST", cache: "no-store" });
+      const providerNames: Record<ProviderId, string> = { gemini: "Gemini", groq: "Groq", mistral: "Mistral", openrouter: "OpenRouter", nvidia: "NVIDIA NIM" };
+      const response = await apiFetch("/api/ai/status", { method: "POST", cache: "no-store", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ provider: providerNames[testProvider] }) });
       if (!response.ok) throw new Error("AI_HEALTH_CHECK_FAILED");
       setHealth((await response.json()) as Health);
     } catch {
@@ -138,7 +140,8 @@ export function AISettings() {
     switch (status) {
       case "valid": return { tone: "dot-success", text: tr(`Fonctionne${latency}.`, `Working${latency}.`, `Работает${latency}.`) };
       case "missing": return { tone: "", text: tr("Aucune clé enregistrée.", "No key saved.", "Ключ не сохранён.") };
-      case "invalid": return { tone: "dot-danger", text: tr("Clé refusée : vérifiez-la ou créez-en une nouvelle.", "Key rejected: check it or create a new one.", "Ключ отклонён: проверьте его или создайте новый.") };
+      case "invalid": return { tone: "dot-danger", text: tr("Clé refusée (HTTP 401).", "Key rejected (HTTP 401).", "Ключ отклонён (HTTP 401).") };
+      case "restricted": return { tone: "dot-warning", text: tr("Accès refusé par le fournisseur (HTTP 403) : droits du compte, modèle ou endpoint à vérifier.", "Provider denied access (HTTP 403): check account permissions, model or endpoint.", "Провайдер отказал в доступе (HTTP 403): проверьте права аккаунта, модель или endpoint.") };
       case "limited": return { tone: "dot-warning", text: tr("Limite d'utilisation atteinte : réessayez dans quelques minutes.", "Usage limit reached: try again in a few minutes.", "Достигнут лимит: повторите через несколько минут.") };
       case "configuration": return { tone: "dot-warning", text: tr("Modèle introuvable : vérifiez son nom dans « Avancé ».", "Model not found: check its name under “Advanced”.", "Модель не найдена: проверьте имя в разделе «Дополнительно».") };
       case "unavailable": return { tone: "dot-warning", text: tr("Service momentanément indisponible.", "Service temporarily unavailable.", "Сервис временно недоступен.") };
@@ -261,9 +264,9 @@ export function AISettings() {
                 const hold = settings.usage.onHold[name];
                 const spent = entry
                   ? tr(
-                    `${entry.requests} demande${entry.requests > 1 ? "s" : ""}, environ ${(entry.inputTokens + entry.outputTokens).toLocaleString("fr-FR")} jetons`,
-                    `${entry.requests} request${entry.requests > 1 ? "s" : ""}, about ${(entry.inputTokens + entry.outputTokens).toLocaleString("en-US")} tokens`,
-                    `запросов: ${entry.requests}, около ${(entry.inputTokens + entry.outputTokens).toLocaleString("ru-RU")} токенов`,
+                    `${entry.attempts ?? entry.requests} tentative${(entry.attempts ?? entry.requests) > 1 ? "s" : ""} (${entry.requests} réussie${entry.requests > 1 ? "s" : ""}, ${entry.failed ?? 0} échec${(entry.failed ?? 0) > 1 ? "s" : ""}), environ ${(entry.inputTokens + entry.outputTokens).toLocaleString("fr-FR")} jetons`,
+                    `${entry.attempts ?? entry.requests} attempt${(entry.attempts ?? entry.requests) > 1 ? "s" : ""} (${entry.requests} succeeded, ${entry.failed ?? 0} failed), about ${(entry.inputTokens + entry.outputTokens).toLocaleString("en-US")} tokens`,
+                    `попыток: ${entry.attempts ?? entry.requests} (${entry.requests} успешных, ${entry.failed ?? 0} ошибок), около ${(entry.inputTokens + entry.outputTokens).toLocaleString("ru-RU")} токенов`,
                   )
                   : tr("aucune demande", "no request", "нет запросов");
                 const paused = hold ? tr(` (quota atteint, repris dans ${Math.ceil(hold / 60)} min)`, ` (quota reached, resumes in ${Math.ceil(hold / 60)} min)`, ` (квота исчерпана, возобновится через ${Math.ceil(hold / 60)} мин)`) : "";
@@ -276,12 +279,17 @@ export function AISettings() {
               <div className="row row-between row-wrap">
                 <div className={styles.rowText}>
                   <span className={styles.rowLabel}>{tr("Connexion", "Connection", "Соединение")}</span>
-                  <span className={styles.rowDescription}>{tr("Envoie un court message à chaque fournisseur pour vérifier vos clés.", "Sends a short message to each provider to check your keys.", "Отправляет короткое сообщение каждому провайдеру, чтобы проверить ключи.")}</span>
+                  <span className={styles.rowDescription}>{tr("Envoie une vraie requête au fournisseur sélectionné : ce test consomme du quota.", "Sends a real request to the selected provider and consumes quota.", "Отправляет реальный запрос выбранному провайдеру и расходует квоту.")}</span>
                 </div>
+                <div className="row row-wrap">
+                  <select className="input" aria-label={tr("Fournisseur à tester", "Provider to test", "Провайдер для проверки")} value={testProvider} onChange={(event) => { setTestProvider(event.target.value as ProviderId); setHealth(null); }} style={{ width: "auto", minWidth: "150px" }}>
+                    <option value="gemini">Gemini</option><option value="groq">Groq</option><option value="mistral">Mistral</option><option value="openrouter">OpenRouter</option><option value="nvidia">NVIDIA NIM</option>
+                  </select>
                 <button type="button" className="btn btn-secondary" onClick={() => void testConnection()} disabled={testing}>
                   {testing && <Spinner size={15} />}
                   {testing ? tr("Test en cours…", "Testing…", "Проверка…") : tr("Tester la connexion", "Test the connection", "Проверить соединение")}
                 </button>
+                </div>
               </div>
               <div aria-live="polite">
                 {testError && <p className={styles.error}>{tr("Le test n'a pas pu être lancé. Vérifiez qu'Atelier Roman est toujours ouvert.", "The test could not run. Check that Atelier Roman is still running.", "Не удалось запустить проверку. Убедитесь, что Atelier Roman запущен.")}</p>}
@@ -292,7 +300,7 @@ export function AISettings() {
                       return (
                         <div key={item.provider} className={styles.healthRow}>
                           <span className={`dot ${state.tone}`} aria-hidden="true" />
-                          <span><strong>{item.provider}</strong> — {state.text}</span>
+                          <span><strong>{item.provider}</strong> — {state.text}{item.detail && <small className="caption" style={{ display: "block" }}>{item.detail}</small>}</span>
                         </div>
                       );
                     })}
@@ -354,9 +362,9 @@ export function AISettings() {
           label={tr("Mémoire du roman", "Novel memory", "Память романа")}
           labelFor="auto-memory"
           description={tr(
-            "En arrière-plan, l'IA résume chaque scène écrite pour que l'assistant se souvienne des faits de votre histoire. Désactivez-la pour économiser votre quota.",
-            "In the background, the AI summarizes each written scene so the assistant remembers the facts of your story. Turn it off to save your quota.",
-            "В фоне ИИ кратко пересказывает каждую сцену, чтобы ассистент помнил факты истории. Отключите, чтобы сэкономить квоту.",
+            "En arrière-plan, l'IA résume les scènes et consomme des requêtes supplémentaires. Désactivée par défaut pour préserver votre quota.",
+            "In the background, the AI summarizes scenes and consumes additional requests. Off by default to preserve your quota.",
+            "В фоне ИИ пересказывает сцены и расходует дополнительные запросы. По умолчанию отключено для экономии квоты.",
           )}
         >
           <span className="switch">

@@ -122,7 +122,7 @@ export function ProjectProvider({ projectId, children }: { projectId: string; ch
   const saveTimer = useRef<number | null>(null);
   const savingRef = useRef<Promise<void> | null>(null);
 
-  const [memoryEnabled, setMemoryEnabledState] = useState(true);
+  const [memoryEnabled, setMemoryEnabledState] = useState(false);
   const [memoryRunning, setMemoryRunning] = useState(false);
   const memoryTimer = useRef<number | null>(null);
   const memoryBlockedUntil = useRef(0);
@@ -143,7 +143,7 @@ export function ProjectProvider({ projectId, children }: { projectId: string; ch
         setLoadState("ready");
       })
       .catch(() => { if (!cancelled) setLoadState("missing"); });
-    try { setMemoryEnabledState(window.localStorage.getItem(MEMORY_KEY) !== "off"); } catch { /* ignore */ }
+    try { setMemoryEnabledState(window.localStorage.getItem(MEMORY_KEY) === "on"); } catch { /* ignore */ }
     return () => { cancelled = true; };
   }, [projectId]);
 

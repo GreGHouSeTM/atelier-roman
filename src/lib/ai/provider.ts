@@ -84,6 +84,7 @@ export type AIJsonOptions<T> = Omit<AIOptions, "mock"> & {
 export type AIErrorCode =
   | "AI_KEYS_MISSING"
   | "AI_KEY_INVALID"
+  | "AI_ACCESS_DENIED"
   | "AI_RATE_LIMITED"
   | "AI_REQUEST_TOO_LARGE"
   | "AI_TIMEOUT"
@@ -297,7 +298,8 @@ export function aiErrorCode(error: unknown): AIErrorCode {
   if (/AI_INVALID_JSON/.test(message)) return "AI_INVALID_JSON";
   if (/EMPTY_AI_RESPONSE|AI_EMPTY_RESPONSE/.test(message) && !/AI_ALL_PROVIDERS_FAILED/.test(message)) return "AI_EMPTY_RESPONSE";
   const status = getErrorStatus(error);
-  if (status === 401 || status === 403) return "AI_KEY_INVALID";
+  if (status === 401) return "AI_KEY_INVALID";
+  if (status === 403) return "AI_ACCESS_DENIED";
   if (status === 413) return "AI_REQUEST_TOO_LARGE";
   if (status === 429) return "AI_RATE_LIMITED";
   if (status === 504 || status === 408) return "AI_TIMEOUT";
@@ -363,7 +365,7 @@ function cooldownRemaining(provider: ProviderName): number {
   return Math.max(0, (cooldownUntil[provider] ?? 0) - Date.now()) / 1000;
 }
 
-type UsageEntry = { requests: number; inputTokens: number; outputTokens: number };
+type UsageEntry = { requests: number; attempts?: number; failed?: number; inputTokens: number; outputTokens: number };
 export type AIUsage = { date: string; providers: Partial<Record<ProviderName, UsageEntry>> };
 
 let usage: AIUsage | undefined;
@@ -392,8 +394,20 @@ function recordUsage(provider: ProviderName, inputChars: number, outputChars: nu
   const state = currentUsage();
   const entry = state.providers[provider] || { requests: 0, inputTokens: 0, outputTokens: 0 };
   entry.requests += 1;
+  entry.attempts = (entry.attempts ?? entry.requests - 1) + 1;
   entry.inputTokens += Math.round(inputChars / 3.6);
   entry.outputTokens += Math.round(outputChars / 3.6);
+  state.providers[provider] = entry;
+  if (usageTimer) clearTimeout(usageTimer);
+  usageTimer = setTimeout(() => getUsageStore().save(state), 1500);
+}
+
+function recordFailedUsage(provider: ProviderName, inputChars: number) {
+  const state = currentUsage();
+  const entry = state.providers[provider] || { requests: 0, attempts: 0, failed: 0, inputTokens: 0, outputTokens: 0 };
+  entry.attempts = (entry.attempts ?? entry.requests) + 1;
+  entry.failed = (entry.failed ?? 0) + 1;
+  entry.inputTokens += Math.round(inputChars / 3.6);
   state.providers[provider] = entry;
   if (usageTimer) clearTimeout(usageTimer);
   usageTimer = setTimeout(() => getUsageStore().save(state), 1500);
@@ -511,7 +525,7 @@ async function* groqStream(request: GenerateRequest, options: AIOptions, outputT
 
     let response = await call(request.json);
     // Some Groq models reject JSON mode: fall back to plain text, the parser copes with it.
-    if (request.json && response.status === 400) response = await call(false);
+    if (request.json && response.status === 400 && await jsonModeUnsupported(response)) response = await call(false);
     if (!response.ok || !response.body) {
       const payload = (await response.json().catch(() => null)) as { error?: { message?: string } } | null;
       const detail = payload?.error?.message || `HTTP ${response.status}`;
@@ -559,6 +573,14 @@ async function* groqStream(request: GenerateRequest, options: AIOptions, outputT
 
 // Shared OpenAI-compatible transport used by Mistral, OpenRouter and NVIDIA NIM.
 // Keep this dependency-free: the same provider engine runs in the Windows app and in the browser build.
+/** Avoid sending a second request for unrelated HTTP 400 errors; retry plain text only when JSON mode itself is rejected. */
+async function jsonModeUnsupported(response: Response): Promise<boolean> {
+  const payload = await response.clone().json().catch(() => null) as { error?: { message?: string } | string; message?: string } | null;
+  const detail = typeof payload?.error === "string" ? payload.error : payload?.error?.message || payload?.message || "";
+  return /response_format|json_object|json mode|structured output/i.test(detail)
+    && /unsupported|not support|does not support|invalid|unavailable|unknown/i.test(detail);
+}
+
 const OPENAI_ENDPOINTS: Partial<Record<ProviderName, string>> = {
   Mistral: "https://api.mistral.ai/openai/v1/chat/completions",
   OpenRouter: "https://openrouter.ai/api/v1/chat/completions",
@@ -748,7 +770,7 @@ async function* generate(build: RequestBuilder, options: AIOptions): AsyncGenera
     let scale = 1;
     let waited = false;
     let retried = false;
-    for (let tries = 0; tries < 4; tries += 1) {
+    for (let tries = 0; tries < 3; tries += 1) {
       const budget = scaledBudget(aiBudget(provider), scale);
       const request = build(budget);
       let produced = 0;
@@ -767,6 +789,8 @@ async function* generate(build: RequestBuilder, options: AIOptions): AsyncGenera
         return;
       } catch (error) {
         if (produced) recordUsage(provider, requestSize(request), produced);
+        else if (aiErrorCode(error) !== "AI_CANCELLED") recordFailedUsage(provider, requestSize(request));
+        console.warn(`[Atelier Roman] AI attempt failed ${provider} model=${providerModel(provider)} status=${getErrorStatus(error)} detail=${safeErrorDetail(error)}`);
         if (produced || aiErrorCode(error) === "AI_CANCELLED") throw error;
         lastError = error;
         failures.push(`${provider}: ${getErrorMessage(error)}`);
@@ -779,7 +803,7 @@ async function* generate(build: RequestBuilder, options: AIOptions): AsyncGenera
         if (status === 429) {
           const message = getErrorMessage(error);
           const delay = error instanceof AIProviderError ? error.retryAfter : parseRetryAfter(message);
-          if (delay !== undefined && delay <= 20 && !waited) {
+          if (delay !== undefined && delay <= 3 && !waited) {
             waited = true;
             await wait((delay + 1) * 1000, options.signal);
             continue;
@@ -1022,7 +1046,7 @@ export async function askAIJson<T>(input: AIPrompt, options: AIJsonOptions<T> = 
   throw lastError ?? new AIProviderError("Auto", 502, "AI_INVALID_JSON");
 }
 
-export type AIProviderHealthStatus = "valid" | "missing" | "invalid" | "limited" | "unavailable" | "configuration" | "error";
+export type AIProviderHealthStatus = "valid" | "missing" | "invalid" | "limited" | "restricted" | "unavailable" | "configuration" | "error";
 
 export type AIProviderHealth = {
   provider: ProviderName;
@@ -1053,18 +1077,20 @@ async function testProvider(provider: ProviderName): Promise<AIProviderHealth> {
   } catch (error) {
     const status = getErrorStatus(error);
     let health: AIProviderHealthStatus = "error";
-    if (status === 401 || status === 403) health = "invalid";
+    if (status === 401) health = "invalid";
+    else if (status === 403) health = /subscription tier|not available in your|endpoint access|permission.*model|model.*permission/i.test(safeErrorDetail(error)) ? "restricted" : "error";
     else if (status === 429) health = "limited";
     else if (status === 400 || status === 404 || status === 422) health = "configuration";
     else if (status >= 500) health = "unavailable";
+    recordFailedUsage(provider, 20);
     return { provider, status: health, model, keyConfigured: true, detail: `HTTP ${status} · ${safeErrorDetail(error)}` };
   }
 }
 
 /** Sends a tiny real request to each provider. Keys never leave the server. */
-export async function testAIProviders(): Promise<AIProviderHealth[]> {
+export async function testAIProviders(selected?: ProviderName[]): Promise<AIProviderHealth[]> {
   if (isMockAI()) {
-    const providers: ProviderName[] = ["Gemini", "Groq", "Mistral", "OpenRouter", "NVIDIA NIM"];
+    const providers: ProviderName[] = selected || ["Gemini", "Groq", "Mistral", "OpenRouter", "NVIDIA NIM"];
     return providers.map((provider): AIProviderHealth => ({
       provider,
       status: provider === "Gemini" ? "valid" : "missing",
@@ -1073,7 +1099,7 @@ export async function testAIProviders(): Promise<AIProviderHealth[]> {
       keyConfigured: provider === "Gemini",
     }));
   }
-  return Promise.all((["Gemini", "Groq", "Mistral", "OpenRouter", "NVIDIA NIM"] as ProviderName[]).map(testProvider));
+  return Promise.all((selected || ["Gemini", "Groq", "Mistral", "OpenRouter", "NVIDIA NIM"] as ProviderName[]).map(testProvider));
 }
 
 /** Whether at least one provider can be called (used to show a friendly setup hint). */
