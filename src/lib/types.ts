@@ -73,6 +73,12 @@ export type SceneMemory = {
   updatedAt: string;
 };
 
+export type SceneGenerationMeta = {
+  provider: string;
+  model: string;
+  generatedAt: string;
+};
+
 export type Scene = {
   id: string;
   title: string;
@@ -87,6 +93,8 @@ export type Scene = {
   annotations?: SceneAnnotation[];
   /** Novel memory: a factual digest of what the written text establishes, kept in sync automatically. */
   memory?: SceneMemory;
+  /** Provider/model that produced the current scene text. Optional for older projects. */
+  generation?: SceneGenerationMeta;
 };
 
 /**
