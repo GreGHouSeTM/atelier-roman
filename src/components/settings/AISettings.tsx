@@ -300,7 +300,7 @@ export function AISettings() {
                       return (
                         <div key={item.provider} className={styles.healthRow}>
                           <span className={`dot ${state.tone}`} aria-hidden="true" />
-                          <span><strong>{item.provider}</strong> — {state.text}</span>
+                          <span><strong>{item.provider}</strong> — {state.text}{item.detail && <small className="caption" style={{ display: "block" }}>{item.detail}</small>}</span>
                         </div>
                       );
                     })}
