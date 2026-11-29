@@ -237,9 +237,8 @@ export async function POST(request: Request) {
     await fs.appendFile(bootstrapLog, "Launching Windows PowerShell directly: " + new Date().toISOString() + "\\r\\n", "utf8");
     const outputHandle = await fs.open(powershellOutputLog, "a");
     const errorHandle = await fs.open(powershellErrorLog, "a");
-    let child;
     try {
-      child = spawn(powershellPath, [
+      const child = spawn(powershellPath, [
         "-NoLogo",
         "-NoProfile",
         "-NonInteractive",
@@ -255,12 +254,12 @@ export async function POST(request: Request) {
 
       await new Promise<void>((resolve, reject) => {
         child.once("spawn", () => resolve());
-        child.once("error", (error) => reject(error));
+        child.once("error", (error: Error) => reject(error));
       });
+      child.unref();
     } finally {
       await Promise.all([outputHandle.close(), errorHandle.close()]);
     }
-    child.unref();
 
     return NextResponse.json({
       started: true,
