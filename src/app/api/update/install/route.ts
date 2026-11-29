@@ -45,7 +45,7 @@ function makeInstallScript(root: string, stage: string, tempDirectory: string, l
     "$preserve = @('.env.local', 'node_modules', '.git')",
     "function Remove-UpdatePath([string]$target) {",
     "  if ([IO.Directory]::Exists($target)) {",
-    "    $quotedTarget = '"' + $target.Replace('"', '""') + '"'",
+    "    $quotedTarget = [char]34 + $target + [char]34",
     "    & $env:ComSpec /d /c ('rd /s /q ' + $quotedTarget) 2>&1 | Out-File -Append -FilePath $log -Encoding UTF8",
     "  } elseif ([IO.File]::Exists($target)) { [IO.File]::Delete($target) }",
     "  if (Test-Path -LiteralPath $target) { throw ('PATH_REMOVE_FAILED: ' + $target) }",
