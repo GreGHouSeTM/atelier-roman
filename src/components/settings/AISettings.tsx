@@ -36,6 +36,7 @@ export function AISettings() {
   const [loadError, setLoadError] = useState(false);
   const [health, setHealth] = useState<Health | null>(null);
   const [testing, setTesting] = useState(false);
+  const [testProvider, setTestProvider] = useState<ProviderId>("gemini");
   const [testError, setTestError] = useState(false);
   const [memory, setMemory] = useState(true);
   const [models, setModels] = useState({ gemini: "", groq: "", mistral: "", openrouter: "", nvidia: "" });
@@ -110,7 +111,8 @@ export function AISettings() {
     setTesting(true);
     setTestError(false);
     try {
-      const response = await apiFetch("/api/ai/status", { method: "POST", cache: "no-store" });
+      const providerNames: Record<ProviderId, string> = { gemini: "Gemini", groq: "Groq", mistral: "Mistral", openrouter: "OpenRouter", nvidia: "NVIDIA NIM" };
+      const response = await apiFetch("/api/ai/status", { method: "POST", cache: "no-store", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ provider: providerNames[testProvider] }) });
       if (!response.ok) throw new Error("AI_HEALTH_CHECK_FAILED");
       setHealth((await response.json()) as Health);
     } catch {
@@ -138,7 +140,8 @@ export function AISettings() {
     switch (status) {
       case "valid": return { tone: "dot-success", text: tr(`Fonctionne${latency}.`, `Working${latency}.`, `Работает${latency}.`) };
       case "missing": return { tone: "", text: tr("Aucune clé enregistrée.", "No key saved.", "Ключ не сохранён.") };
-      case "invalid": return { tone: "dot-danger", text: tr("Clé refusée : vérifiez-la ou créez-en une nouvelle.", "Key rejected: check it or create a new one.", "Ключ отклонён: проверьте его или создайте новый.") };
+      case "invalid": return { tone: "dot-danger", text: tr("Clé refusée (HTTP 401).", "Key rejected (HTTP 401).", "Ключ отклонён (HTTP 401).") };
+      case "restricted": return { tone: "dot-warning", text: tr("Accès refusé par le fournisseur (HTTP 403) : droits du compte, modèle ou endpoint à vérifier.", "Provider denied access (HTTP 403): check account permissions, model or endpoint.", "Провайдер отказал в доступе (HTTP 403): проверьте права аккаунта, модель или endpoint.") };
       case "limited": return { tone: "dot-warning", text: tr("Limite d'utilisation atteinte : réessayez dans quelques minutes.", "Usage limit reached: try again in a few minutes.", "Достигнут лимит: повторите через несколько минут.") };
       case "configuration": return { tone: "dot-warning", text: tr("Modèle introuvable : vérifiez son nom dans « Avancé ».", "Model not found: check its name under “Advanced”.", "Модель не найдена: проверьте имя в разделе «Дополнительно».") };
       case "unavailable": return { tone: "dot-warning", text: tr("Service momentanément indisponible.", "Service temporarily unavailable.", "Сервис временно недоступен.") };
@@ -276,12 +279,17 @@ export function AISettings() {
               <div className="row row-between row-wrap">
                 <div className={styles.rowText}>
                   <span className={styles.rowLabel}>{tr("Connexion", "Connection", "Соединение")}</span>
-                  <span className={styles.rowDescription}>{tr("Envoie un court message à chaque fournisseur pour vérifier vos clés.", "Sends a short message to each provider to check your keys.", "Отправляет короткое сообщение каждому провайдеру, чтобы проверить ключи.")}</span>
+                  <span className={styles.rowDescription}>{tr("Envoie une vraie requête au fournisseur sélectionné : ce test consomme du quota.", "Sends a real request to the selected provider and consumes quota.", "Отправляет реальный запрос выбранному провайдеру и расходует квоту.")}</span>
                 </div>
+                <div className="row row-wrap">
+                  <select className="input" aria-label={tr("Fournisseur à tester", "Provider to test", "Провайдер для проверки")} value={testProvider} onChange={(event) => { setTestProvider(event.target.value as ProviderId); setHealth(null); }} style={{ width: "auto", minWidth: "150px" }}>
+                    <option value="gemini">Gemini</option><option value="groq">Groq</option><option value="mistral">Mistral</option><option value="openrouter">OpenRouter</option><option value="nvidia">NVIDIA NIM</option>
+                  </select>
                 <button type="button" className="btn btn-secondary" onClick={() => void testConnection()} disabled={testing}>
                   {testing && <Spinner size={15} />}
                   {testing ? tr("Test en cours…", "Testing…", "Проверка…") : tr("Tester la connexion", "Test the connection", "Проверить соединение")}
                 </button>
+                </div>
               </div>
               <div aria-live="polite">
                 {testError && <p className={styles.error}>{tr("Le test n'a pas pu être lancé. Vérifiez qu'Atelier Roman est toujours ouvert.", "The test could not run. Check that Atelier Roman is still running.", "Не удалось запустить проверку. Убедитесь, что Atelier Roman запущен.")}</p>}
